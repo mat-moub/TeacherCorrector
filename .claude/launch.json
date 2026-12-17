@@ -1,0 +1,19 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "api",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/TeacherCorrector.Api"],
+      "port": 5100,
+      "url": "http://127.0.0.1:5100"
+    },
+    {
+      "name": "web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--prefix", "web", "--", "--host", "127.0.0.1", "--strictPort"],
+      "port": 5200,
+      "url": "http://127.0.0.1:5200"
+    }
+  ]
+}

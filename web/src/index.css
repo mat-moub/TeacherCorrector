@@ -1,0 +1,46 @@
+@import '@fontsource/andika/400.css';
+@import '@fontsource/andika/700.css';
+@import '@fontsource-variable/atkinson-hyperlegible-next';
+@import 'tailwindcss';
+
+/* The French school notebook: fountain-pen ink on white paper, a red margin, violet and blue ruling. */
+@theme {
+  --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
+  /* Andika is drawn for people learning to read; it carries titles and pupils' names. */
+  --font-school: 'Andika', var(--font-sans);
+  --color-paper: #ffffff;
+  --color-blotter: #eef2fa;
+  --color-ink: #1d2a5e;
+  --color-pencil: #5a6387;
+  --color-rule: #cbd6ec;
+  --color-violet: #a594d3;
+  --color-margin: #d92b56;
+  --color-done: #17714f;
+  --color-done-soft: #e2f3ec;
+  --color-margin-soft: #fdecf0;
+}
+
+@layer base {
+  html { color-scheme: light; background: var(--color-paper); }
+  body { margin: 0; color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
+  h1, h2, h3 { font-family: var(--font-school); font-weight: 700; text-wrap: balance; }
+  button:not(:disabled), summary, select { cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--color-ink); outline-offset: 2px; }
+  dialog::backdrop { background: rgb(29 42 94 / 45%); }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+@layer components {
+  /* Grands carreaux: one strong violet line every 8 mm, three light blue ones between. */
+  .seyes {
+    --square: 40px;
+    background-color: var(--color-paper);
+    background-image:
+      linear-gradient(to right, transparent calc(100% - 1px), color-mix(in srgb, var(--color-violet) 55%, transparent) 0),
+      linear-gradient(to bottom, transparent calc(100% - 1px), color-mix(in srgb, var(--color-violet) 75%, transparent) 0),
+      linear-gradient(to bottom, transparent calc(100% - 1px), var(--color-blotter) 0);
+    background-size: var(--square) var(--square), var(--square) var(--square), var(--square) calc(var(--square) / 4);
+  }
+}

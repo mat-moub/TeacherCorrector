@@ -1,0 +1,52 @@
+using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
+
+namespace TeacherCorrector.Api.Data;
+
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser>(options)
+{
+    public DbSet<Classroom> Classrooms => Set<Classroom>();
+    public DbSet<Student> Students => Set<Student>();
+    public DbSet<Assignment> Assignments => Set<Assignment>();
+    public DbSet<Submission> Submissions => Set<Submission>();
+    public DbSet<SubmissionPage> SubmissionPages => Set<SubmissionPage>();
+
+    protected override void OnModelCreating(ModelBuilder builder)
+    {
+        base.OnModelCreating(builder);
+        builder.Entity<ApplicationUser>(user =>
+        {
+            user.Property(u => u.FirstName).HasMaxLength(100);
+            user.Property(u => u.LastName).HasMaxLength(100);
+        });
+        builder.Entity<Classroom>(classroom =>
+        {
+            classroom.Property(c => c.Name).HasMaxLength(100);
+            // Stored by number: names would sort CP after CM2.
+            classroom.HasOne(c => c.Teacher).WithMany().HasForeignKey(c => c.TeacherId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Student>(student =>
+        {
+            student.Property(s => s.FirstName).HasMaxLength(100);
+            student.Property(s => s.LastName).HasMaxLength(100);
+            student.HasOne(s => s.Classroom).WithMany(c => c.Students).HasForeignKey(s => s.ClassroomId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Assignment>(assignment =>
+        {
+            assignment.Property(a => a.Title).HasMaxLength(200);
+            assignment.Property(a => a.Kind).HasConversion<string>().HasMaxLength(20);
+            assignment.HasOne(a => a.Classroom).WithMany(c => c.Assignments).HasForeignKey(a => a.ClassroomId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<Submission>(submission =>
+        {
+            submission.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            submission.HasIndex(s => new { s.AssignmentId, s.StudentId }).IsUnique();
+        });
+        builder.Entity<SubmissionPage>(page =>
+        {
+            page.Property(p => p.StorageKey).HasMaxLength(100);
+            page.Property(p => p.ContentType).HasMaxLength(50);
+            page.HasIndex(p => new { p.SubmissionId, p.Number }).IsUnique();
+        });
+    }
+}

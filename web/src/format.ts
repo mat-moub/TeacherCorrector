@@ -1,0 +1,27 @@
+import type { StudentInput } from './api'
+
+/** "3 élèves", "1 élève", "0 élève": French keeps the singular below two. */
+export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n < 2 ? one : many}`
+
+/** A calendar day from the API ("2026-12-17"), read as a local day so that no time zone shifts it. */
+export const formatDay = (day: string) =>
+  new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
+
+export const today = () => new Date().toLocaleDateString('sv-SE')
+
+/**
+ * Reads a pasted class list, one pupil per line. "Nom;Prénom" (also with a tab or a comma, as copied from a
+ * spreadsheet) or "Prénom Nom", where the first word is the first name.
+ */
+export function parseStudents(text: string): { students: StudentInput[]; rejected: string[] } {
+  const students: StudentInput[] = []
+  const rejected: string[] = []
+  for (const line of text.split('\n').map(l => l.trim()).filter(Boolean)) {
+    const columns = line.split(/[;\t,]/).map(c => c.trim()).filter(Boolean)
+    const words = line.split(/\s+/)
+    if (columns.length === 2) students.push({ lastName: columns[0], firstName: columns[1] })
+    else if (columns.length === 1 && words.length > 1) students.push({ firstName: words[0], lastName: words.slice(1).join(' ') })
+    else rejected.push(line)
+  }
+  return { students, rejected }
+}
