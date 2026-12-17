@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api, kindLabels } from '../api'
 import type { AssignmentDetail, AssignmentKind, Classroom } from '../api'
-import { Field, FormDialog, Select, TextArea } from '../components/ui'
+import { FormDialog } from '../components/dialogs'
+import { Field, Select, TextArea } from '../components/fields'
 import { today } from '../format'
 
 export function AssignmentForm({ detail, classrooms, onSaved, onClose }:

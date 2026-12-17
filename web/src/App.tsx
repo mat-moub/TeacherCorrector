@@ -11,7 +11,7 @@ import { ClassroomPage } from './features/ClassroomPage'
 import { Classrooms } from './features/Classrooms'
 import { Dashboard } from './features/Dashboard'
 import { Login } from './features/Login'
-import { SendCopies } from './features/SendCopies'
+import { SendCopies } from './features/sending/SendCopies'
 import { Teachers } from './features/Teachers'
 
 export default function App() {

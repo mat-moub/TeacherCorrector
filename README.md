@@ -51,3 +51,5 @@ npm run lint --prefix web
 npm test --prefix web
 npm run build --prefix web
 ```
+
+Les règles de développement (architecture, Clean Code, SOLID, tests) sont dans [AGENTS.md](AGENTS.md).

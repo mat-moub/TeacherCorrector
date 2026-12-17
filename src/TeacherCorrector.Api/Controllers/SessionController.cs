@@ -1,15 +1,11 @@
-using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Controllers;
-
-public sealed record LoginRequest([Required] string Email, [Required] string Password, bool Remember);
-public sealed record PasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
-public sealed record SessionDto(string Id, string FirstName, string LastName, string Email, bool IsAdministrator);
 
 [ApiController]
 [Route("api/session")]

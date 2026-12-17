@@ -1,0 +1,74 @@
+import { useEffect } from 'react'
+import { Link } from 'react-router'
+import type { AssignmentDetail, Copy } from '../../api'
+import { Button, ErrorNote } from '../../components/ui'
+import { count } from '../../format'
+import type { PendingPhoto } from './distribute'
+import { PhotoPicker } from './PhotoPicker'
+import { PhotoThumb } from './PhotoThumb'
+import { usePhotoPile } from './usePhotoPile'
+
+/** The pile of photos being sorted, pupil by pupil, before it is sent. */
+export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDetail; onSent: () => Promise<void>; onPending: (pending: boolean) => void }) {
+  const pile = usePhotoPile(detail, onSent)
+  const { progress, sentCount, readyCount } = pile
+  const sending = progress !== undefined
+  const pending = pile.photos.length > 0
+  useEffect(() => onPending(pending), [pending, onPending])
+
+  const loose = pile.photosOf(null)
+  const thumbs = (photos: PendingPhoto[], studentId: number | null) => photos.map(photo =>
+    <PhotoThumb key={photo.id} photo={photo} copies={detail.copies} studentId={studentId} disabled={sending} onMove={pile.move} onRemove={pile.remove} />)
+  return (
+    <>
+      <PhotoPicker disabled={sending} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} onAdd={pile.add} />
+
+      {sentCount > 0 && !sending && (
+        <output className="mb-6 block rounded-md bg-done-soft px-4 py-3 font-semibold text-done">
+          {count(sentCount, 'photo envoyée', 'photos envoyées')}. <Link className="underline" to={`/devoirs/${detail.assignment.id}`}>Voir les copies</Link>
+        </output>
+      )}
+      {pile.photos.some(p => p.error) && !sending && <div className="mb-6"><ErrorNote>Certaines photos ne sont pas parties. Elles restent dans la liste, avec la raison : corrigez, puis renvoyez.</ErrorNote></div>}
+      {loose.length > 0 && (
+        <section className="mb-8 rounded-lg bg-margin-soft p-5">
+          <h2 className="text-xl">{count(loose.length, 'photo')} à attribuer</h2>
+          <p className="mb-4">Il n'y a plus d'élève sans copie. Choisissez un élève, ou retirez la photo.</p>
+          <div className="flex flex-wrap gap-4">{thumbs(loose, null)}</div>
+        </section>
+      )}
+
+      <ul className="border-t border-violet">
+        {detail.copies.map(copy => {
+          const own = pile.photosOf(copy.studentId)
+          const absent = pile.absent.has(copy.studentId)
+          return (
+            <li key={copy.studentId} className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-3 border-b border-rule py-2">
+              <span className={`min-w-44 flex-1 font-school text-lg ${absent ? 'text-pencil line-through' : ''}`}><b>{copy.lastName}</b> {copy.firstName}</span>
+              {own.length > 0 && <div className="flex flex-wrap gap-4">{thumbs(own, copy.studentId)}</div>}
+              {copy.pageIds.length > 0
+                ? <span className="rounded bg-done-soft px-2 py-0.5 text-sm font-semibold text-done">Reçue, {count(copy.pageIds.length, 'page')}</span>
+                : <AbsentToggle copy={copy} absent={absent} disabled={sending} onToggle={pile.toggleAbsent} />}
+            </li>
+          )
+        })}
+      </ul>
+
+      {pending && (
+        <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
+          <p aria-live="polite">{progress ? `Envoi en cours : ${progress.done} sur ${progress.total}` : count(readyCount, 'photo prête', 'photos prêtes')}</p>
+          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink">Envoyer {count(readyCount, 'photo')}</Button>
+        </div>
+      )}
+    </>
+  )
+}
+
+function AbsentToggle({ copy, absent, disabled, onToggle }: { copy: Copy; absent: boolean; disabled: boolean; onToggle: (studentId: number) => void }) {
+  return (
+    <label className="flex min-h-11 items-center gap-2 text-pencil">
+      <input type="checkbox" className="size-5 accent-ink" disabled={disabled} checked={absent}
+        aria-label={`Pas de copie pour ${copy.firstName} ${copy.lastName}`} onChange={() => onToggle(copy.studentId)} />
+      Pas de copie
+    </label>
+  )
+}

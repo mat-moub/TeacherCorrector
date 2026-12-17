@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api, levels } from '../api'
 import type { Classroom, Level } from '../api'
-import { Field, FormDialog, Select } from '../components/ui'
+import { FormDialog } from '../components/dialogs'
+import { Field, Select } from '../components/fields'
 import { useLoad } from '../useLoad'
 
 export function ClassroomForm({ classroom, isAdministrator, onSaved, onClose }:

@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api'
 import type { Session } from '../api'
-import { Button, ErrorNote, Field, PageHead } from '../components/ui'
+import { Field } from '../components/fields'
+import { Button, ErrorNote, PageHead } from '../components/ui'
 
 export function Account({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const [current, setCurrent] = useState('')

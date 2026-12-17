@@ -3,8 +3,8 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
-import { distribute } from '../features/distribute'
-import type { PendingPhoto } from '../features/distribute'
+import { distribute } from '../features/sending/distribute'
+import type { PendingPhoto } from '../features/sending/distribute'
 import { parseStudents } from '../format'
 
 const photo = (id: string, studentId: number | null = null): PendingPhoto => ({ id, file: new File(['x'], `${id}.jpg`, { type: 'image/jpeg' }), url: '', studentId })

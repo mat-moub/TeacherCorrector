@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { api } from '../api'
 import type { Session } from '../api'
-import { Button, ErrorNote, Field } from '../components/ui'
+import { Field } from '../components/fields'
+import { Button, ErrorNote } from '../components/ui'
 
 export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
   const [email, setEmail] = useState('')
