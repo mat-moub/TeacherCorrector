@@ -7,8 +7,10 @@ import { buttonClass } from '../components/buttonClass'
 import { ConfirmDialog, Dialog } from '../components/dialogs'
 import { Button, ErrorNote, Loading, PageHead, Received } from '../components/ui'
 import { count, formatDay } from '../format'
-import { useLoad } from '../useLoad'
+import { useLoad, useRefresh } from '../useLoad'
 import { AssignmentForm } from './AssignmentForm'
+import { CopyGrade } from './CopyGrade'
+import { CopyReading } from './CopyReading'
 
 export function AssignmentPage() {
   const id = Number(useParams().id)
@@ -16,8 +18,10 @@ export function AssignmentPage() {
   const { data, error, reload } = useLoad(() => api.assignment(id), String(id))
   const [open, setOpen] = useState<'edit' | 'delete'>()
   const [viewing, setViewing] = useState<{ copy: Copy; page: number }>()
+  useRefresh(data?.copies.some(c => c.reading === 'Pending') ?? false, reload)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
   const { assignment, copies, referenceText } = data
+  const approved = copies.filter(c => c.score?.isApproved).length
   return (
     <>
       <PageHead title={assignment.title} note={`${kindLabels[assignment.kind]}, ${assignment.classroomName}, ${formatDay(assignment.givenOn)}, noté sur ${assignment.maxScore}`}>
@@ -32,6 +36,7 @@ export function AssignmentPage() {
       </details>
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
+        {approved > 0 && <p className="font-semibold text-done">{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
         <Received received={assignment.received} students={assignment.students} />
       </div>
       {copies.length === 0 && <p className="text-pencil">Cette classe n'a pas encore d'élèves. <Link className="font-semibold text-ink underline" to={`/classes/${assignment.classroomId}`}>Ajouter des élèves</Link></p>}
@@ -44,6 +49,8 @@ export function AssignmentPage() {
               : (
                 <>
                   <span className="rounded bg-done-soft px-2 py-0.5 text-sm font-semibold text-done">Reçue, {count(c.pageIds.length, 'page')}</span>
+                  <CopyReading assignmentId={id} copy={c} onRetried={reload} />
+                  {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
                   <span className="flex gap-2">
                     {c.pageIds.map((page, i) => (
                       <button key={page} type="button" aria-label={`Voir la page ${i + 1} de ${c.firstName} ${c.lastName}`} onClick={() => setViewing({ copy: c, page: i })}

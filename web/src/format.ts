@@ -3,6 +3,9 @@ import type { StudentInput } from './api'
 /** "3 élèves", "1 élève", "0 élève": French keeps the singular below two. */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n < 2 ? one : many}`
 
+/** A score as teachers write it: 16,9. */
+export const formatScore = (score: number) => score.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
+
 /** A calendar day from the API ("2026-12-17"), read as a local day so that no time zone shifts it. */
 export const formatDay = (day: string) =>
   new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })

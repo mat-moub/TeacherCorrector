@@ -1,0 +1,27 @@
+using TeacherCorrector.Api.Foundry;
+
+namespace TeacherCorrector.Api.Reading;
+
+/// <summary>The part a reader plays when a page is read.</summary>
+public enum ReaderRole
+{
+    Main,
+    Second
+}
+
+public static class ReadingSetup
+{
+    /// <summary>The reading of the pages, and the choice of the two readers.</summary>
+    public static IServiceCollection AddPageReading(this IServiceCollection services)
+    {
+        services.AddFoundryClient<DocumentIntelligenceReader>();
+        services.AddFoundryClient<MistralReader>();
+        services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => provider.GetRequiredService<DocumentIntelligenceReader>());
+        services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => provider.GetRequiredService<MistralReader>());
+        services.AddScoped<PageReader>();
+        services.AddScoped<PageReadingQueue>();
+        services.AddScoped<PageReadingService>();
+        services.AddHostedService<PageReadingWorker>();
+        return services;
+    }
+}

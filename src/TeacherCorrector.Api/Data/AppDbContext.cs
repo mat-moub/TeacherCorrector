@@ -11,6 +11,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<Assignment> Assignments => Set<Assignment>();
     public DbSet<Submission> Submissions => Set<Submission>();
     public DbSet<SubmissionPage> SubmissionPages => Set<SubmissionPage>();
+    public DbSet<PageReading> PageReadings => Set<PageReading>();
+    public DbSet<CopyGrading> CopyGradings => Set<CopyGrading>();
 
     /// <summary>The keys that protect the session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -45,12 +47,18 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         {
             submission.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
             submission.HasIndex(s => new { s.AssignmentId, s.StudentId }).IsUnique();
+            submission.HasOne(s => s.Grading).WithOne(g => g.Submission).HasForeignKey<CopyGrading>(g => g.SubmissionId).OnDelete(DeleteBehavior.Cascade);
         });
         builder.Entity<SubmissionPage>(page =>
         {
             page.Property(p => p.StorageKey).HasMaxLength(100);
             page.Property(p => p.ContentType).HasMaxLength(50);
             page.HasIndex(p => new { p.SubmissionId, p.Number }).IsUnique();
+            page.Property(p => p.ReadingStatus).HasConversion<string>().HasMaxLength(20);
+            page.HasIndex(p => new { p.ReadingStatus, p.ReadAfterUtc });
+            page.HasOne(p => p.Reading).WithOne().HasForeignKey<PageReading>(r => r.PageId).OnDelete(DeleteBehavior.Cascade);
         });
+        builder.Entity<PageReading>().HasKey(r => r.PageId);
+        builder.Entity<CopyGrading>().HasKey(g => g.SubmissionId);
     }
 }

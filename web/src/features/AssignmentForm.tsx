@@ -31,7 +31,7 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
         <Field label="Noté sur" type="number" min={1} max={100} required value={form.maxScore} onChange={e => set({ maxScore: Number(e.target.value) })} />
       </div>
       <TextArea label={dictation ? 'Texte dicté' : 'Énoncé et réponses attendues'} maxLength={20000}
-        hint={dictation ? 'Il servira de référence pour repérer les fautes. Vous pouvez le compléter plus tard.' : 'Ils serviront de référence pour la correction. Vous pouvez les compléter plus tard.'}
+        hint={dictation ? 'Il servira de référence pour repérer les fautes. Vous pouvez le compléter plus tard. Si vous le changez, les corrections pas encore validées seront à refaire.' : 'Ils serviront de référence pour la correction. Vous pouvez les compléter plus tard.'}
         value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />
     </FormDialog>
   )

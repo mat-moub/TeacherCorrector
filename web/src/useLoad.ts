@@ -1,5 +1,16 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 
+const REFRESH_MS = 5000
+
+/** Refreshes the screen regularly while the server is still working on what it shows. */
+export function useRefresh(active: boolean, reload: () => Promise<void>) {
+  useEffect(() => {
+    if (!active) return
+    const timer = setInterval(() => void reload(), REFRESH_MS)
+    return () => clearInterval(timer)
+  }, [active, reload])
+}
+
 /** Loads data for a screen. `key` names what is loaded: a new key loads again; `reload` refreshes without emptying the screen. */
 export function useLoad<T>(load: () => Promise<T>, key = '') {
   const [state, setState] = useState<{ key: string; data?: T; error?: string }>({ key })

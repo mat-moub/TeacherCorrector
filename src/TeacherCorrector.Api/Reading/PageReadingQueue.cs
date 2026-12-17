@@ -1,0 +1,85 @@
+using Microsoft.EntityFrameworkCore;
+using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Services;
+
+namespace TeacherCorrector.Api.Reading;
+
+/// <summary>
+/// The pages waiting to be read. The queue is the database itself, so a restart loses nothing. It works for the
+/// application and not for a user: this is the one place that reaches pages without <see cref="SchoolAccess"/>.
+/// </summary>
+public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageReader reader, TimeProvider clock, ILogger<PageReadingQueue> logger)
+{
+    /// <summary>Accepted when a page is sent, but unknown to Document Intelligence: trying again would not help.</summary>
+    private const string UnreadableType = "image/webp";
+
+    /// <summary>After this, a reading that was started is taken for lost, with the application that ran it.</summary>
+    private static readonly TimeSpan LostAfter = TimeSpan.FromMinutes(10);
+
+    /// <summary>The wait after each failed attempt; the attempt that follows the last one is final.</summary>
+    private static readonly TimeSpan[] RetryDelays = [TimeSpan.FromMinutes(1), TimeSpan.FromMinutes(3), TimeSpan.FromMinutes(10), TimeSpan.FromMinutes(30)];
+
+    /// <summary>Reads the next page, if there is one.</summary>
+    /// <returns>Whether there was a page to read, even if its reading failed.</returns>
+    public async Task<bool> ReadNextAsync(CancellationToken ct)
+    {
+        if (await TakeNextAsync(ct) is not { } page) return false;
+        try
+        {
+            if (page.ContentType == UnreadableType) page.ReadingStatus = ReadingStatus.Failed;
+            else await ReadAsync(page, ct);
+        }
+        catch (Exception e) when (!ct.IsCancellationRequested)
+        {
+            // Whatever the cause, one page must not stop the others.
+            logger.LogWarning(e, "Page {PageId} could not be read, attempt {Attempt}", page.Id, page.ReadingAttempts);
+            Postpone(page);
+        }
+
+        await SaveAsync(page, ct);
+        return true;
+    }
+
+    private async Task<SubmissionPage?> TakeNextAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        var page = await db.SubmissionPages.Where(p => p.ReadingStatus == ReadingStatus.Pending && (p.ReadAfterUtc == null || p.ReadAfterUtc <= now))
+            .OrderBy(p => p.Id).FirstOrDefaultAsync(ct);
+        if (page is null) return null;
+
+        // Two applications overlap while the host restarts one: only the one that changes the row gets the page.
+        var (attempts, lostAt) = (page.ReadingAttempts, now + LostAfter);
+        var taken = await db.SubmissionPages.Where(p => p.Id == page.Id && p.ReadingStatus == ReadingStatus.Pending && p.ReadingAttempts == attempts)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingAttempts, attempts + 1).SetProperty(p => p.ReadAfterUtc, lostAt), ct);
+        if (taken == 0) return null;
+        await db.Entry(page).ReloadAsync(ct);
+        return page;
+    }
+
+    private async Task ReadAsync(SubmissionPage page, CancellationToken ct)
+    {
+        using var photo = new MemoryStream();
+        await using (var file = store.OpenRead(page.StorageKey)) await file.CopyToAsync(photo, ct);
+        var lines = await reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct);
+        page.Reading = new() { PageId = page.Id, Lines = ReadingText.Format(lines) };
+        page.ReadingStatus = ReadingStatus.Done;
+    }
+
+    private void Postpone(SubmissionPage page)
+    {
+        if (page.ReadingAttempts > RetryDelays.Length) page.ReadingStatus = ReadingStatus.Failed;
+        else page.ReadAfterUtc = clock.GetUtcNow().UtcDateTime + RetryDelays[page.ReadingAttempts - 1];
+    }
+
+    private async Task SaveAsync(SubmissionPage page, CancellationToken ct)
+    {
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException) when (!db.SubmissionPages.Any(p => p.Id == page.Id))
+        {
+            logger.LogInformation("Page {PageId} was deleted while it was being read", page.Id);
+        }
+    }
+}

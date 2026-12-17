@@ -15,8 +15,26 @@ export interface Assignment {
   classroomId: number; classroomName: string; students: number; received: number
 }
 export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
-export interface Copy { studentId: number; firstName: string; lastName: string; status: 'Received' | null; pageIds: number[] }
+export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
+/** A word read on a page. `alternative` is what the second reader saw instead. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean }
+export interface PageReading { status: ReadingStatus; lines: ReadWord[][] }
+/** Only proposed until the teacher approves it. */
+export interface CopyScore { value: number; isApproved: boolean }
+/** `reading` is null without a page, or while the server is not set up to read. `score` is null until the copy is graded. */
+export interface Copy { studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
 export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[] }
+
+export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
+export type MistakeCategory = (typeof mistakeCategories)[number]
+export interface Mistake { category: MistakeCategory | null; isCounted: boolean }
+/** `written` is null for a forgotten word, `expected` for an added one. */
+export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean }
+export interface Grading {
+  words: GradedWord[]; outside: string[]; textWords: number; length: number; hasCareBonus: boolean
+  countedMistakes: number; score: number; maxScore: number; percent: number; isApproved: boolean
+}
+export interface GradingInput { length: number; hasCareBonus: boolean; mistakes: (Mistake & { position: number })[] }
 
 export const signedOutEvent = 'teachercorrector:signed-out'
 
@@ -72,6 +90,15 @@ export const api = {
     return request<{ id: number }>('POST', `assignments/${assignmentId}/students/${studentId}/pages`, form)
   },
   deletePage: (id: number) => request<void>('DELETE', `pages/${id}`),
+  reading: (pageId: number) => request<PageReading>('GET', `pages/${pageId}/reading`),
+  saveReading: (pageId: number, lines: ReadWord[][], isChecked: boolean) => request<void>('PUT', `pages/${pageId}/reading`, { lines, isChecked }),
+  grading: (assignmentId: number, studentId: number) => request<Grading>('POST', `assignments/${assignmentId}/students/${studentId}/grading`),
+  classifyMistakes: (assignmentId: number, studentId: number) => request<Grading>('POST', `assignments/${assignmentId}/students/${studentId}/grading/categories`),
+  saveGrading: (assignmentId: number, studentId: number, input: GradingInput) =>
+    request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading`, input),
+  approveGrading: (assignmentId: number, studentId: number) => request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
+  reopenGrading: (assignmentId: number, studentId: number) => request<Grading>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
+  retryReading: (assignmentId: number, studentId: number) => request<void>('POST', `assignments/${assignmentId}/students/${studentId}/reading`),
 }
 
 export const pageUrl = (id: number) => `/api/pages/${id}/image`

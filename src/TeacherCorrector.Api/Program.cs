@@ -3,6 +3,9 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Foundry;
+using TeacherCorrector.Api.Grading;
+using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -13,6 +16,9 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
         : throw new InvalidOperationException("Connection string 'DefaultConnection' not found.")));
 builder.Services.AddSchoolIdentity();
 builder.Services.AddSchoolServices(builder.Configuration);
+builder.Services.AddFoundry(builder.Configuration);
+builder.Services.AddPageReading();
+builder.Services.AddGrading();
 
 builder.Services.AddExceptionHandler<SchoolExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -28,8 +34,9 @@ var app = builder.Build();
 
 await using (var scope = app.Services.CreateAsyncScope())
 {
-    // Production applies its migrations before a deployment, not while the application starts.
-    if (app.Environment.IsDevelopment()) await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    // The tests run on SQLite, created from the model: the migrations are written for SQL Server.
+    var database = scope.ServiceProvider.GetRequiredService<AppDbContext>().Database;
+    if (database.IsSqlServer()) await database.MigrateAsync();
     await scope.ServiceProvider.GetRequiredService<AdministratorSeeder>().SeedAsync();
 }
 

@@ -1,0 +1,58 @@
+import { Fragment, useState } from 'react'
+import type { ReadWord } from '../../api'
+import { Button, ErrorNote } from '../../components/ui'
+import { count } from '../../format'
+import { useChecking } from './useChecking'
+import { WordEditor } from './WordEditor'
+import { addAfter, countDoubts, keepAll, removeLine, replaceWord } from './words'
+import type { Word } from './words'
+
+/** The text read on a page, word by word, until the teacher approves it. */
+export function PageText({ pageId, read, onApproved }: { pageId: number; read: ReadWord[][]; onApproved: () => Promise<void> }) {
+  const { lines, selected, select, change, undo, canUndo, error, approve } = useChecking(pageId, read)
+  const [approving, setApproving] = useState(false)
+  const doubts = countDoubts(lines)
+  const finish = async () => {
+    setApproving(true)
+    if (await approve()) await onApproved()
+    setApproving(false)
+  }
+  return (
+    <div>
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+        <p aria-live="polite" className={`font-semibold ${doubts === 0 ? 'text-done' : ''}`}>{doubts === 0 ? 'Aucun mot à vérifier' : `Encore ${count(doubts, 'mot')} à vérifier`}</p>
+        <Button disabled={!canUndo} onClick={undo}>Annuler</Button>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      {lines.length === 0 && <p className="text-pencil">Aucun texte sur cette page.</p>}
+      {lines.map(line => {
+        const current = line.find(w => w.id === selected)
+        return (
+          <Fragment key={line[0].id}>
+            <p className="flex flex-wrap gap-x-1 border-b border-rule py-1">
+              {line.map(w => <WordButton key={w.id} word={w} selected={w.id === selected} onSelect={() => select(w.id === selected ? undefined : w.id)} />)}
+            </p>
+            {current && <WordEditor key={current.id} word={current}
+              onReplace={text => change(replaceWord(lines, current.id, text))}
+              onAdd={text => change(addAfter(lines, current.id, text))}
+              onRemoveLine={() => change(removeLine(lines, current.id))} />}
+          </Fragment>
+        )
+      })}
+      <div className="mt-6 flex flex-wrap gap-2">
+        <Button tone="primary" disabled={doubts > 0 || approving} onClick={() => void finish()}>Valider la lecture</Button>
+        {doubts > 0 && <Button onClick={() => change(keepAll(lines))}>Garder {doubts === 1 ? 'le mot restant' : `les ${doubts} mots restants`}</Button>}
+      </div>
+    </div>
+  )
+}
+
+function WordButton({ word, selected, onSelect }: { word: Word; selected: boolean; onSelect: () => void }) {
+  const look = word.isDoubtful ? 'bg-margin-soft underline decoration-margin decoration-dashed underline-offset-4' : 'hover:bg-blotter'
+  return (
+    <button type="button" aria-pressed={selected} aria-label={word.isDoubtful ? `${word.text}, à vérifier` : word.text} onClick={onSelect}
+      className={`min-h-10 rounded px-1.5 font-school text-lg ${look} ${selected ? 'ring-2 ring-ink' : ''}`}>
+      {word.text}
+    </button>
+  )
+}

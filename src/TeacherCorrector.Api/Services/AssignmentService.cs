@@ -1,10 +1,13 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Foundry;
+using TeacherCorrector.Api.Grading;
 
 namespace TeacherCorrector.Api.Services;
 
-public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService submissions)
+public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService submissions, GradingLock gradings, IOptions<FoundryOptions> foundry)
 {
     public Task<List<AssignmentDto>> ListAsync(CancellationToken ct) =>
         Summarize(access.Assignments.OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)).ToListAsync(ct);
@@ -17,7 +20,10 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var students = await db.Students.Where(s => s.ClassroomId == assignment.ClassroomId)
             .OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ThenBy(s => s.Id).ToListAsync(ct);
         var received = await db.Submissions.Include(s => s.Pages).Where(s => s.AssignmentId == id).ToDictionaryAsync(s => s.StudentId, ct);
-        return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id)))]);
+        var scores = await db.CopyGradings.Where(g => g.Submission!.AssignmentId == id)
+            .Select(g => new { g.Submission!.StudentId, g.Points, g.Length, g.IsApproved })
+            .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(DictationScore.Score(g.Points, g.Length, assignment.MaxScore), g.IsApproved), ct);
+        return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))]);
     }
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)
@@ -32,7 +38,15 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
 
     public async Task UpdateAsync(int id, AssignmentRequest request, CancellationToken ct)
     {
-        Apply(await access.AssignmentAsync(id, ct), request);
+        var assignment = await access.AssignmentAsync(id, ct);
+        var (kind, referenceText, maxScore) = (assignment.Kind, assignment.ReferenceText, assignment.MaxScore);
+        Apply(assignment, request);
+
+        // The copies were compared with another text.
+        if (assignment.Kind != kind || assignment.ReferenceText != referenceText)
+            await gradings.RemoveAsync(g => g.Submission!.AssignmentId == id, ct);
+        else if (assignment.MaxScore != maxScore)
+            await gradings.CheckAsync(g => g.Submission!.AssignmentId == id, ct);
         await db.SaveChangesAsync(ct);
     }
 
@@ -53,9 +67,22 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         assignment.MaxScore = request.MaxScore;
     }
 
-    private static CopyDto ToCopy(Student student, Submission? submission) =>
-        new(student.Id, student.FirstName, student.LastName, submission?.Status,
+    private CopyDto ToCopy(Student student, Submission? submission, CopyScore? score)
+    {
+        var reading = submission is null ? null : ReadingOf(submission.Pages);
+
+        // With a page still to check, the score no longer stands for the whole copy.
+        return new(student.Id, student.FirstName, student.LastName, submission?.Status, reading, reading == ReadingStatus.Checked ? score : null,
             [.. submission?.Pages.OrderBy(p => p.Number).Select(p => p.Id) ?? []]);
+    }
+
+    /// <summary>The page that is the furthest behind decides for the copy.</summary>
+    private ReadingStatus? ReadingOf(List<SubmissionPage> pages)
+    {
+        if (pages.Exists(p => p.ReadingStatus == ReadingStatus.Pending)) return foundry.Value.IsConfigured ? ReadingStatus.Pending : null;
+        if (pages.Exists(p => p.ReadingStatus == ReadingStatus.Failed)) return ReadingStatus.Failed;
+        return pages.Exists(p => p.ReadingStatus == ReadingStatus.Done) ? ReadingStatus.Done : ReadingStatus.Checked;
+    }
 
     private static IQueryable<AssignmentDto> Summarize(IQueryable<Assignment> assignments) =>
         assignments.Select(a => new AssignmentDto(a.Id, a.Title, a.Kind, a.GivenOn, a.MaxScore, a.ClassroomId, a.Classroom!.Name,

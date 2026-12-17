@@ -1,0 +1,103 @@
+import { render, screen } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { expect, it, vi } from 'vitest'
+import App from '../App'
+import type { Copy, CopyScore, Grading, GradingInput, MistakeCategory } from '../api'
+
+const json = (body: unknown) => new Response(JSON.stringify(body))
+const copy = (studentId: number, score: CopyScore | null): Copy => ({ studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading: 'Checked', score, pageIds: [studentId * 10] })
+
+function proposal(category: MistakeCategory | null, change: Partial<Grading> = {}): Grading {
+  return {
+    words: [
+      { written: 'Le', expected: 'Le', mistake: null, isWithinLength: true },
+      { written: 'cha', expected: 'chat', mistake: { category, isCounted: true }, isWithinLength: true },
+      { written: null, expected: 'dort', mistake: { category: 'Missing', isCounted: false }, isWithinLength: true },
+    ],
+    outside: ['Dictée'], textWords: 3, length: 3, hasCareBonus: false, countedMistakes: 1, score: 13.3, maxScore: 20, percent: 67, isApproved: false, ...change,
+  }
+}
+
+/** Opens the grading of a copy. `classify` answers for the chat model; what the teacher saves is returned. */
+function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/correction') {
+  const saved: GradingInput[] = []
+  const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
+  vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+    if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
+    if (url.endsWith('/categories')) return classify()
+    if (url.endsWith('/approval')) return json(proposal('Spelling', { isApproved: init.method === 'PUT' }))
+    if (url.endsWith('/grading') && init.method === 'PUT') {
+      const input = JSON.parse(init.body as string) as GradingInput
+      saved.push(input)
+      const result = proposal('Spelling', { length: input.length, hasCareBonus: input.hasCareBonus, score: 20, percent: 100, countedMistakes: 0 })
+      for (const m of input.mistakes) result.words[m.position].mistake = { category: m.category, isCounted: m.isCounted }
+      return json(result)
+    }
+    if (url.endsWith('/grading')) return json(proposal(url.includes('/2/') ? 'Spelling' : null, { isApproved: url.includes('/2/') }))
+    return json({ assignment, referenceText: 'Le chat dort', copies: [copy(1, null), copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })] })
+  }))
+  render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
+  return saved
+}
+
+it('shows the score before the kinds of mistakes, then saves what the teacher changes', async () => {
+  let answer: (response: Response) => void = () => {}
+  const saved = open(() => new Promise(resolve => { answer = resolve }))
+  expect(await screen.findByText('13,3 / 20')).toBeInTheDocument()
+  expect(screen.getByText('1 mot oublié')).toBeInTheDocument()
+  expect(screen.getByText(/Recherche du type/)).toBeInTheDocument()
+
+  answer(json(proposal('Spelling')))
+  await userEvent.click(await screen.findByRole('button', { name: '« cha », au lieu de « chat », Orthographe, compte' }))
+  await userEvent.click(screen.getByLabelText('Compter cette erreur'))
+  expect(await screen.findByText('20 / 20')).toBeInTheDocument()
+  await userEvent.click(screen.getByLabelText('+1 pour le soin'))
+  const length = screen.getByLabelText('Nombre de mots demandés à l’élève')
+  await userEvent.clear(length)
+  await userEvent.type(length, '2{Enter}')
+  expect(await screen.findByText('2 mots, 0 erreur comptée, +1 pour le soin')).toBeInTheDocument()
+  expect(saved).toEqual([
+    { length: 3, hasCareBonus: false, mistakes: [{ position: 1, category: 'Spelling', isCounted: false }] },
+    { length: 3, hasCareBonus: true, mistakes: [] },
+    { length: 2, hasCareBonus: true, mistakes: [] },
+  ])
+})
+
+it('keeps the grading usable when the kinds are not found, and tries again', async () => {
+  let category: MistakeCategory | null = null
+  const saved = open(async () => json(proposal(category)))
+  await userEvent.click(await screen.findByRole('button', { name: /type à préciser/ }))
+  category = 'Spelling'
+  await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
+  expect(await screen.findByRole('button', { name: /Orthographe/ })).toBeInTheDocument()
+
+  const length = screen.getByLabelText('Nombre de mots demandés à l’élève')
+  await userEvent.clear(length)
+  await userEvent.type(length, '9{Enter}')
+  expect(length).toHaveValue(3)
+  expect(saved).toEqual([])
+})
+
+it('the assignment offers to grade a checked copy, or shows its score', async () => {
+  open(async () => json(proposal(null)), '/devoirs/7')
+  expect(await screen.findByRole('link', { name: 'Corriger la copie de E1 Test' })).toHaveAttribute('href', '/devoirs/7/copies/1/correction')
+  expect(screen.getByRole('link', { name: 'Revoir la note validée de E2 Test, 16,9 / 20' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Valider la note de E3 Test, 12 / 20 proposé' })).toBeInTheDocument()
+  expect(screen.getByText('1 note validée sur 2')).toBeInTheDocument()
+})
+
+it('approving a score opens the next copy that waits for it', async () => {
+  open(async () => json(proposal('Spelling')))
+  await userEvent.click(await screen.findByRole('button', { name: 'Valider la note' }))
+  expect(await screen.findByRole('heading', { name: 'E3 Test' })).toBeInTheDocument()
+})
+
+it('an approved score is locked until it is reopened', async () => {
+  open(async () => json(proposal('Spelling')), '/devoirs/7/copies/2/correction')
+  expect(await screen.findByText('Note validée')).toBeInTheDocument()
+  expect(screen.getByLabelText('+1 pour le soin')).toBeDisabled()
+  await userEvent.click(screen.getByRole('button', { name: 'Modifier la note' }))
+  expect(await screen.findByRole('button', { name: 'Valider la note' })).toBeEnabled()
+  expect(screen.getByLabelText('+1 pour le soin')).toBeEnabled()
+})

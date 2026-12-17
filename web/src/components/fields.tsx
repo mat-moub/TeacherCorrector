@@ -1,7 +1,7 @@
 import { useId } from 'react'
 import type { ComponentProps, ReactNode } from 'react'
 
-const control = 'w-full min-h-11 rounded-md border border-pencil/60 bg-paper px-3 py-2 text-ink placeholder:text-pencil focus:border-ink'
+const control = 'w-full min-h-11 rounded-md border border-pencil/60 bg-paper px-3 py-2 text-ink placeholder:text-pencil focus:border-ink disabled:bg-blotter disabled:text-pencil'
 
 function Labelled({ label, hint, children }: { label: string; hint?: string; children: (ids: { id: string; hintId?: string }) => ReactNode }) {
   const id = useId()

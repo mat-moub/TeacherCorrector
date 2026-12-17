@@ -1,0 +1,78 @@
+import { useState } from 'react'
+import type { Grading } from '../../api'
+import { Field } from '../../components/fields'
+import { Button, ErrorNote } from '../../components/ui'
+import { count, formatScore } from '../../format'
+import { CheckField } from './CheckField'
+import { GradedText } from './GradedText'
+import { MistakeEditor } from './MistakeEditor'
+import { useGrading } from './useGrading'
+
+interface Props {
+  assignmentId: number
+  studentId: number
+  proposed: Grading
+  onApproved: () => Promise<void>
+}
+
+/** The proposed grading of a dictation, which the teacher adjusts, then approves. */
+export function GradingPanel({ assignmentId, studentId, proposed, onApproved }: Props) {
+  const { grading, classifying, hasUnknown, error, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
+  const [selected, setSelected] = useState<number>()
+  const [busy, setBusy] = useState(false)
+  const locked = grading.isApproved
+  const finish = async () => {
+    setBusy(true)
+    if (await approve()) await onApproved()
+    setBusy(false)
+  }
+  const word = selected === undefined ? undefined : grading.words[selected]
+  const forgotten = grading.words.filter(w => w.isWithinLength && w.mistake?.category === 'Missing').length
+  return (
+    <div>
+      <div className="mb-5 border-b border-violet pb-4">
+        <p aria-live="polite"><b className="font-school text-3xl">{formatScore(grading.score)} / {grading.maxScore}</b> <span className="text-lg text-pencil">({grading.percent} %)</span></p>
+        <p className="mt-1">{count(grading.length, 'mot')}, {count(grading.countedMistakes, 'erreur comptée', 'erreurs comptées')}{grading.hasCareBonus ? ', +1 pour le soin' : ''}</p>
+        {forgotten > 0 && <p className="mt-1 font-semibold text-[#9c1638]">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
+        <p className={`mt-1 font-semibold ${locked ? 'text-done' : 'text-pencil'}`}>{locked ? 'Note validée' : 'Note proposée, à valider'}</p>
+      </div>
+      <ErrorNote>{error}</ErrorNote>
+      {classifying && <output className="mb-3 block text-pencil">Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</output>}
+      {!classifying && hasUnknown && (
+        <div className="mb-3 flex flex-wrap items-center gap-3">
+          <p>Certains types d’erreurs n’ont pas été trouvés.</p>
+          <Button onClick={retryCategories}>Réessayer</Button>
+        </div>
+      )}
+      <GradedText words={grading.words} selected={selected} onSelect={p => setSelected(s => s === p ? undefined : p)} />
+      {word?.mistake && selected !== undefined && <MistakeEditor word={word} mistake={word.mistake} locked={locked} onChange={m => changeMistake(selected, m)} />}
+      {grading.outside.length > 0 && <p className="mt-4 text-sm text-pencil">Hors de la dictée, non corrigé : {grading.outside.join(' ')}</p>}
+      <div className="mt-6 grid gap-3 border-t border-rule pt-4">
+        <LengthField key={grading.length} length={grading.length} max={grading.textWords} disabled={locked} onChange={changeLength} />
+        <CheckField label="+1 pour le soin" checked={grading.hasCareBonus} disabled={locked} onChange={changeCare} />
+      </div>
+      <div className="mt-4">
+        {locked
+          ? <Button onClick={() => void reopen()}>Modifier la note</Button>
+          : <Button tone="primary" disabled={busy} onClick={() => void finish()}>Valider la note</Button>}
+      </div>
+    </div>
+  )
+}
+
+/** Saved when the teacher leaves the field or presses Enter: half a number is not a length. */
+function LengthField({ length, max, disabled, onChange }: { length: number; max: number; disabled: boolean; onChange: (length: number) => void }) {
+  const [text, setText] = useState(String(length))
+  const value = Number(text)
+  const valid = Number.isInteger(value) && value >= 1 && value <= max
+  const save = () => {
+    if (valid && value !== length) onChange(value)
+    else setText(String(length))
+  }
+  return (
+    <form onSubmit={e => { e.preventDefault(); save() }} noValidate className="max-w-sm">
+      <Field label="Nombre de mots demandés à l’élève" type="number" min={1} max={max} disabled={disabled} value={text} onChange={e => setText(e.target.value)} onBlur={save}
+        hint={`Le texte entier en compte ${max}. Les erreurs situées après ne comptent pas.`} />
+    </form>
+  )
+}

@@ -8,6 +8,8 @@ import { Account } from './features/Account'
 import { AssignmentPage } from './features/AssignmentPage'
 import { Assignments } from './features/Assignments'
 import { ClassroomPage } from './features/ClassroomPage'
+import { CheckCopy } from './features/checking/CheckCopy'
+import { GradeCopy } from './features/grading/GradeCopy'
 import { Classrooms } from './features/Classrooms'
 import { Dashboard } from './features/Dashboard'
 import { Login } from './features/Login'
@@ -33,6 +35,8 @@ export default function App() {
         <Route index element={<Dashboard session={session} />} />
         <Route path="devoirs" element={<Assignments />} />
         <Route path="devoirs/:id" element={<AssignmentPage />} />
+        <Route path="devoirs/:id/copies/:studentId" element={<CheckCopy />} />
+        <Route path="devoirs/:id/copies/:studentId/correction" element={<GradeCopy />} />
         <Route path="envoi" element={<SendCopies />} />
         <Route path="classes" element={<Classrooms session={session} />} />
         <Route path="classes/:id" element={<ClassroomPage />} />

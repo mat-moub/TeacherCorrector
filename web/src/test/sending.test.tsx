@@ -59,8 +59,8 @@ describe('the application', () => {
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
       if (url === '/api/assignments') return json([assignment])
       return json({ assignment, referenceText: '', copies: [
-        { studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: null, pageIds: sent.length ? [1] : [] },
-        { studentId: 2, firstName: 'Adam', lastName: 'Petit', status: null, pageIds: [] },
+        { studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: null, reading: null, score: null, pageIds: sent.length ? [1] : [] },
+        { studentId: 2, firstName: 'Adam', lastName: 'Petit', status: null, reading: null, score: null, pageIds: [] },
       ] })
     }))
     render(<MemoryRouter initialEntries={['/envoi?devoir=7']}><App /></MemoryRouter>)

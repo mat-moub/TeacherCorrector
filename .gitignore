@@ -10,6 +10,7 @@ private/
 *.p12
 *.key
 appsettings.*.local.json
+appsettings.Development.json
 appsettings.Production.json
 .claude/settings.local.json
 

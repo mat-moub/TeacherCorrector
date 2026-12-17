@@ -7,7 +7,13 @@ namespace TeacherCorrector.Api.Contracts;
 public sealed record AssignmentDto(int Id, string Title, AssignmentKind Kind, DateOnly GivenOn, int MaxScore, int ClassroomId, string ClassroomName,
     int Students, int Received);
 
-public sealed record CopyDto(int StudentId, string FirstName, string LastName, SubmissionStatus? Status, IReadOnlyList<int> PageIds);
+/// <param name="IsApproved">False while the score is only proposed.</param>
+public sealed record CopyScore(decimal Value, bool IsApproved);
+
+/// <param name="Reading">Where the reading of the whole copy stands. Null without a page, or while reading is not set up.</param>
+/// <param name="Score">Null until the copy is graded.</param>
+public sealed record CopyDto(int StudentId, string FirstName, string LastName, SubmissionStatus? Status, ReadingStatus? Reading, CopyScore? Score,
+    IReadOnlyList<int> PageIds);
 
 public sealed record AssignmentDetailDto(AssignmentDto Assignment, string ReferenceText, IReadOnlyList<CopyDto> Copies);
 

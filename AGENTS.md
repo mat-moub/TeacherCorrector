@@ -3,8 +3,10 @@
 TeacherCorrector helps primary school teachers grade their copies: they photograph the copies, the application files
 them by student, then (later) reads them and suggests a grading. See [README.md](README.md) to run it.
 
-**State: proof of concept of the user workflow.** Reading (OCR) and AI grading are planned, not started. Do not add them
-without an explicit request.
+**State: proof of concept of the user workflow.** Copies are read in the background after they are sent
+(`Reading/`), then checked by the teacher (`features/checking/`). Dictations are then graded (`Grading/`):
+the code finds the mistakes and computes the score, AI only proposes the kind of each mistake, and the teacher
+approves the score. The grading of maths is planned, not started. Do not add it without an explicit request.
 
 ## Where code belongs
 
@@ -15,13 +17,16 @@ src/TeacherCorrector.Api/
   Contracts/       API requests and responses (records), with field validation
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
+  Reading/         OCR of the pages: the two readers, their comparison, the background queue
+  Grading/         Comparison with the dictated text, scale, kinds of mistakes
+  Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
   Data/            Entities, AppDbContext, EF Core migrations
 tests/             xUnit tests: the real application on in-memory SQLite
 web/src/
   api.ts           The only place that calls the API
   useLoad.ts       Loads the data of a screen
   components/      Shared elements: ui, fields, dialogs, Layout
-  features/        One screen per file; a folder when it needs several (sending/)
+  features/        One screen per file; a folder when it needs several (sending/, checking/, grading/)
   test/            Vitest tests
 .github/workflows/ Deployment of main to production
 ```
@@ -46,17 +51,21 @@ the same way.
 ## Rules that must never be broken
 
 1. **Access rights.** `SchoolAccess` alone decides who sees what. Every read or change of school data requested by a user
-   starts with it. A forbidden item answers 404, like a missing one.
+   starts with it. A forbidden item answers 404, like a missing one. Only `PageReadingQueue`, which works for no user,
+   does without it.
 2. **Pupils' data.** They are minors. No name, photo or copy text in logs, tests, technical error messages or Git. A
-   photo is only served after an access check.
+   photo is only served, or sent to a reader, after an access check.
 3. **Received files.** The type is read from the content (`ImageFormat`), never from the name or the header. The stored
    name is generated.
 4. **Deletions.** Database rows first, files second (`SubmissionService.SaveDeletionAsync`).
-5. **Changing requests.** They carry the `X-TeacherCorrector` header, checked by the API. Do not enable CORS.
-6. **Secrets.** No real secret in Git. `appsettings.Development.json` only holds local values and is never published.
-7. **Database.** Every schema change is a migration. Do not edit a migration that was already shared. Deployment does not
-   apply migrations: point out every new one, to apply in production before the push.
-8. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`, and the photos (`Storage:Path`) outside `wwwroot`: a
+5. **Approved scores.** Whatever changes a text, a page or a scale goes through `GradingLock`: an approved score never moves
+   until the teacher reopens it.
+6. **Changing requests.** They carry the `X-TeacherCorrector` header, checked by the API. Do not enable CORS.
+7. **Secrets.** No real secret in Git. `appsettings.Development.json` holds local secrets: it is ignored by Git and
+   never published. Never display its values.
+8. **Database.** Every schema change is a migration. Do not edit a migration that was already shared. The application
+   applies them when it starts, in production too: point out every new one before the push, above all if it deletes data.
+9. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`, and the photos (`Storage:Path`) outside `wwwroot`: a
    deployment must never erase files on the server.
 
 ## SOLID, as applied here

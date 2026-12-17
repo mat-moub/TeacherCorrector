@@ -38,6 +38,15 @@ public enum SubmissionStatus
     Received
 }
 
+/// <summary>Where the reading of a page stands. A page waiting or being read is pending, a checked one was approved by the teacher.</summary>
+public enum ReadingStatus
+{
+    Pending,
+    Done,
+    Failed,
+    Checked
+}
+
 public sealed class Classroom
 {
     public int Id { get; set; }
@@ -85,6 +94,27 @@ public sealed class Submission
     public SubmissionStatus Status { get; set; }
     public DateTime CreatedUtc { get; set; }
     public List<SubmissionPage> Pages { get; } = [];
+    public CopyGrading? Grading { get; set; }
+}
+
+/// <summary>The grading proposed for a dictation, as the teacher left it. Removed when the text it compares changes.</summary>
+public sealed class CopyGrading
+{
+    public int SubmissionId { get; set; }
+    public Submission? Submission { get; set; }
+
+    /// <summary>The words of the copy next to the dictated ones, with their mistakes, as JSON.</summary>
+    public required string Dictation { get; set; }
+
+    /// <summary>The number of words asked of the pupil.</summary>
+    public int Length { get; set; }
+    public bool HasCareBonus { get; set; }
+
+    /// <summary>The words earned out of <see cref="Length"/>, kept to list the scores without reading the copies.</summary>
+    public int Points { get; set; }
+
+    /// <summary>The teacher made this score final. It no longer changes unless they reopen it.</summary>
+    public bool IsApproved { get; set; }
 }
 
 public sealed class SubmissionPage
@@ -95,4 +125,19 @@ public sealed class SubmissionPage
     public int Number { get; set; }
     public required string StorageKey { get; set; }
     public required string ContentType { get; set; }
+    public ReadingStatus ReadingStatus { get; set; }
+    public int ReadingAttempts { get; set; }
+
+    /// <summary>Not to be read before this moment: another attempt is running or has just failed. Null to read at once.</summary>
+    public DateTime? ReadAfterUtc { get; set; }
+    public PageReading? Reading { get; set; }
+}
+
+/// <summary>What was read on a page, then corrected by the teacher. Apart from the page, so that listing the copies does not load their text.</summary>
+public sealed class PageReading
+{
+    public int PageId { get; set; }
+
+    /// <summary>The lines of words and their doubts, as JSON.</summary>
+    public required string Lines { get; set; }
 }

@@ -37,6 +37,15 @@ public sealed class SchoolAccess(AppDbContext db, ICurrentUser user)
         }
     }
 
+    public IQueryable<Submission> Submissions
+    {
+        get
+        {
+            var (all, userId) = (user.IsAdministrator, user.Id);
+            return db.Submissions.Where(s => all || s.Assignment!.Classroom!.TeacherId == userId);
+        }
+    }
+
     public IQueryable<SubmissionPage> Pages
     {
         get

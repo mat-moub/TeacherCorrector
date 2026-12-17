@@ -317,6 +317,46 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.ToTable("Classrooms");
                 });
 
+            modelBuilder.Entity("TeacherCorrector.Api.Data.CopyGrading", b =>
+                {
+                    b.Property<int>("SubmissionId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Dictation")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("HasCareBonus")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsApproved")
+                        .HasColumnType("bit");
+
+                    b.Property<int>("Length")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Points")
+                        .HasColumnType("int");
+
+                    b.HasKey("SubmissionId");
+
+                    b.ToTable("CopyGradings");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.PageReading", b =>
+                {
+                    b.Property<int>("PageId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Lines")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("PageId");
+
+                    b.ToTable("PageReadings");
+                });
+
             modelBuilder.Entity("TeacherCorrector.Api.Data.Student", b =>
                 {
                     b.Property<int>("Id")
@@ -393,6 +433,17 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Property<int>("Number")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("ReadAfterUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ReadingAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ReadingStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
                     b.Property<string>("StorageKey")
                         .IsRequired()
                         .HasMaxLength(100)
@@ -402,6 +453,8 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .HasColumnType("int");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("ReadingStatus", "ReadAfterUtc");
 
                     b.HasIndex("SubmissionId", "Number")
                         .IsUnique();
@@ -482,6 +535,26 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Navigation("Teacher");
                 });
 
+            modelBuilder.Entity("TeacherCorrector.Api.Data.CopyGrading", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.Submission", "Submission")
+                        .WithOne("Grading")
+                        .HasForeignKey("TeacherCorrector.Api.Data.CopyGrading", "SubmissionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.PageReading", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.SubmissionPage", null)
+                        .WithOne("Reading")
+                        .HasForeignKey("TeacherCorrector.Api.Data.PageReading", "PageId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TeacherCorrector.Api.Data.Student", b =>
                 {
                     b.HasOne("TeacherCorrector.Api.Data.Classroom", "Classroom")
@@ -542,7 +615,14 @@ namespace TeacherCorrector.Api.Data.Migrations
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.Submission", b =>
                 {
+                    b.Navigation("Grading");
+
                     b.Navigation("Pages");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.SubmissionPage", b =>
+                {
+                    b.Navigation("Reading");
                 });
 #pragma warning restore 612, 618
         }

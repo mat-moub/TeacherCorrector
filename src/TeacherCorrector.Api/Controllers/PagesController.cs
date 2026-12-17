@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Controllers;
@@ -7,7 +9,7 @@ namespace TeacherCorrector.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api")]
-public sealed class PagesController(SubmissionService submissions) : ControllerBase
+public sealed class PagesController(SubmissionService submissions, PageReadingService readings) : ControllerBase
 {
     /// <summary>One photo per request, so that a failed one is sent again alone.</summary>
     [HttpPost("assignments/{assignmentId:int}/students/{studentId:int}/pages")]
@@ -25,6 +27,24 @@ public sealed class PagesController(SubmissionService submissions) : ControllerB
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(image.Content, image.ContentType);
+    }
+
+    [HttpGet("pages/{id:int}/reading")]
+    public Task<PageReadingDto> ReadingAsync(int id, CancellationToken ct) => readings.GetAsync(id, ct);
+
+    [HttpPut("pages/{id:int}/reading")]
+    public async Task<IActionResult> SaveReadingAsync(int id, PageReadingRequest request, CancellationToken ct)
+    {
+        await readings.SaveAsync(id, request, ct);
+        return NoContent();
+    }
+
+    /// <summary>Reads again the pages of a copy that could not be read.</summary>
+    [HttpPost("assignments/{assignmentId:int}/students/{studentId:int}/reading")]
+    public async Task<IActionResult> RetryReadingAsync(int assignmentId, int studentId, CancellationToken ct)
+    {
+        await readings.RetryAsync(assignmentId, studentId, ct);
+        return Accepted();
     }
 
     [HttpDelete("pages/{id:int}")]

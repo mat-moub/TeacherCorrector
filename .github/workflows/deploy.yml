@@ -42,21 +42,14 @@ jobs:
         run: dotnet build TeacherCorrector.slnx --configuration Release -warnaserror
       - name: Test backend
         run: dotnet test TeacherCorrector.slnx --configuration Release --no-build
-      # The workflow never touches the production database: this script is applied by hand. It can be run again safely.
-      - name: Script database migrations
+      # The application applies the migrations itself when it starts: here, only check that none was forgotten.
+      - name: Check database migrations
         env:
           # Only lets the tool build the model; nothing connects to it.
           ConnectionStrings__DefaultConnection: Server=unused
         run: |
           dotnet tool restore
           dotnet ef migrations has-pending-model-changes --project src/TeacherCorrector.Api --configuration Release --no-build
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet ef migrations script --idempotent --project src/TeacherCorrector.Api --configuration Release --no-build --output migrations.sql
-      - uses: actions/upload-artifact@v7
-        with:
-          name: database-migrations
-          path: migrations.sql
-          if-no-files-found: error
       - name: Publish API
         run: dotnet publish src/TeacherCorrector.Api/TeacherCorrector.Api.csproj --configuration Release --output ./publish
       - name: Include frontend
