@@ -30,7 +30,7 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 |---|---|
 | `ConnectionStrings:DefaultConnection` | SQL Server database. Locally: Windows authentication on `localhost`. |
 | `Admin:Email`, `Admin:Password` | First administrator, created at startup only while there is none. |
-| `Storage:Path` | Folder of the photos (`App_Data/copies` by default, ignored by Git). |
+| `Storage:Path` | Folder of the photos, relative to the application: `../private/copies` by default, `App_Data/copies` in Development (both ignored by Git). |
 | `Storage:MaxPageMegabytes` | Largest accepted photo, 15 MB by default. |
 
 The local administrator's credentials are in `src/TeacherCorrector.Api/appsettings.Development.json`. They are for
@@ -81,8 +81,10 @@ script can safely be run again: it only applies what is missing. Every workflow 
 
 ### Photos of the copies
 
-They stay on the server, in `App_Data/copies`, and deployments leave them alone (`target-delete: 'false'`). The site
-must be allowed to write to that folder. The application does not back them up.
+They stay on the server, in `private/copies`. MonsterASP.NET gives every site this
+[`private` folder](https://help.monsterasp.net/websites/configuration/data-protection-keys) next to `wwwroot`: the
+application can write to it, it is not reachable over HTTP and deployments do not touch it. On another host, set
+`Storage__Path` to a folder with the same properties. The application does not back the photos up.
 
 ## Access rights
 

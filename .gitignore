@@ -1,5 +1,6 @@
 # Pupils' data: photographed copies must never be committed
 App_Data/
+private/
 
 # Secrets and personal settings
 .env

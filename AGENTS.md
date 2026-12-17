@@ -56,7 +56,8 @@ the same way.
 6. **Secrets.** No real secret in Git. `appsettings.Development.json` only holds local values and is never published.
 7. **Database.** Every schema change is a migration. Do not edit a migration that was already shared. Deployment does not
    apply migrations: point out every new one, to apply in production before the push.
-8. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`: otherwise the photos on the server would be erased.
+8. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`, and the photos (`Storage:Path`) outside `wwwroot`: a
+   deployment must never erase files on the server.
 
 ## SOLID, as applied here
 

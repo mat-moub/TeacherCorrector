@@ -71,5 +71,5 @@ jobs:
           server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
           server-username: ${{ secrets.SERVER_USERNAME }}
           server-password: ${{ secrets.SERVER_PASSWORD }}
-          # Must stay false: the pupils' photos live in App_Data on the server and are not part of the delivery.
+          # Must stay false: never erase files on the server that are not part of the delivery.
           target-delete: 'false'
