@@ -1,48 +1,96 @@
 # TeacherCorrector
 
-Aide à la correction des copies pour les enseignants de l'école primaire.
+Helps primary school teachers grade their pupils' copies.
 
-**État actuel : POC du parcours utilisateur.** On peut se connecter, gérer les enseignants, les classes, les élèves
-et les devoirs, puis envoyer les photos des copies. La lecture des photos (OCR) et la correction par IA ne sont pas
-encore développées : une copie envoyée reste au statut « Reçue ».
+**Current state: proof of concept of the user workflow.** You can sign in, manage teachers, classes, students and
+assignments, then send the photographed copies. Reading the photos (OCR) and grading them with AI are not built yet: a
+copy that was sent stays in the "Received" status.
 
-## Organisation
+## Layout
 
-- `src/TeacherCorrector.Api` : API ASP.NET Core (.NET 10), EF Core sur SQL Server, ASP.NET Core Identity.
-- `tests/TeacherCorrector.Api.Tests` : tests xUnit, sur une base SQLite en mémoire.
-- `web` : interface React, TypeScript, Vite et Tailwind CSS.
+- `src/TeacherCorrector.Api`: ASP.NET Core API (.NET 10), EF Core on SQL Server, ASP.NET Core Identity.
+- `tests/TeacherCorrector.Api.Tests`: xUnit tests, on an in-memory SQLite database.
+- `web`: React, TypeScript, Vite and Tailwind CSS front end. The interface is in French.
 
-## Lancer en local
+## Run locally
 
-Prérequis : SDK .NET 10, Node.js 22 et SQL Server.
+Requirements: .NET 10 SDK, Node.js 22 and SQL Server.
 
-1. Démarrer SQL Server, dans un PowerShell ouvert en administrateur : `Start-Service MSSQLSERVER`.
-2. Lancer l'API : `dotnet run --project src/TeacherCorrector.Api`. En développement, elle crée la base
-   `TeacherCorrector`, applique les migrations et crée le compte administrateur.
-3. Lancer l'interface : `cd web`, `npm install`, `npm run dev`.
-4. Ouvrir <http://127.0.0.1:5200>.
+1. Start SQL Server, from a PowerShell opened as administrator: `Start-Service MSSQLSERVER`.
+2. Start the API: `dotnet run --project src/TeacherCorrector.Api`. In Development it creates the `TeacherCorrector`
+   database, applies the migrations and creates the administrator account.
+3. Start the front end: `cd web`, `npm install`, `npm run dev`.
+4. Open <http://127.0.0.1:5200>.
 
-L'API écoute sur le port 5100 et l'interface sur le 5200, pour cohabiter avec AgentRAG.
+The API listens on port 5100 and the front end on port 5200, so that both can run next to AgentRAG.
 
 ## Configuration
 
-| Clé | Rôle |
+| Key | Purpose |
 |---|---|
-| `ConnectionStrings:DefaultConnection` | Base SQL Server. En local : authentification Windows sur `localhost`. |
-| `Admin:Email`, `Admin:Password` | Premier administrateur, créé au démarrage seulement s'il n'en existe aucun. |
-| `Storage:Path` | Dossier des photos (`App_Data/copies` par défaut, ignoré par Git). |
-| `Storage:MaxPageMegabytes` | Taille maximale d'une photo, 15 Mo par défaut. |
+| `ConnectionStrings:DefaultConnection` | SQL Server database. Locally: Windows authentication on `localhost`. |
+| `Admin:Email`, `Admin:Password` | First administrator, created at startup only while there is none. |
+| `Storage:Path` | Folder of the photos (`App_Data/copies` by default, ignored by Git). |
+| `Storage:MaxPageMegabytes` | Largest accepted photo, 15 MB by default. |
 
-Les identifiants de l'administrateur local sont dans `src/TeacherCorrector.Api/appsettings.Development.json`. Ils ne
-servent qu'au développement : en production, définir ces clés par variables d'environnement (`Admin__Password`…) et
-appliquer les migrations avant le déploiement avec `dotnet ef database update --project src/TeacherCorrector.Api`.
+The local administrator's credentials are in `src/TeacherCorrector.Api/appsettings.Development.json`. They are for
+development only and are never delivered to the server. Do not reuse this password anywhere else.
 
-## Droits d'accès
+## Deployment
 
-Un enseignant ne voit que ses classes, avec leurs élèves, devoirs et copies. Un administrateur voit tout et gère les
-comptes. Cette règle est écrite à un seul endroit, `Services/SchoolAccess.cs` : toute nouvelle requête doit passer par lui.
+As for AgentRAG, GitHub Actions ([deploy.yml](.github/workflows/deploy.yml)) deploys `main` to the IIS site on every
+push, or on demand from the Actions tab. It checks and tests the front end and the API, puts them together, then sends
+them with WebDeploy. A build, lint or test error stops everything before anything is sent. The host must support
+ASP.NET Core 10, WebDeploy and SQL Server.
 
-## Vérifier
+### One-time setup
+
+1. In GitHub, under **Settings > Secrets and variables > Actions**, create four secrets from the site's WebDeploy
+   credentials (those of TeacherCorrector, not those of AgentRAG):
+
+   | Secret | Value |
+   |---|---|
+   | `WEBSITE_NAME` | Name of the IIS site |
+   | `SERVER_COMPUTER_NAME` | Address of the WebDeploy server, with `https://` and the port |
+   | `SERVER_USERNAME` | WebDeploy user name |
+   | `SERVER_PASSWORD` | WebDeploy password |
+
+2. On the host, set the site's environment variables:
+
+   | Variable | Value |
+   |---|---|
+   | `ConnectionStrings__DefaultConnection` | Connection string of the production SQL Server database |
+   | `Admin__Email` | Address of the first administrator |
+   | `Admin__Password` | Their password, at least 10 characters, to change after the first sign-in |
+
+3. Create the tables (see below) **before** the first deployment: the application does not start without them.
+
+### Update the database
+
+The workflow never changes the production database. When a delivery contains a migration, apply it before pushing to
+`main`:
+
+```powershell
+dotnet tool restore
+dotnet ef migrations script --idempotent --project src/TeacherCorrector.Api --output artifacts/migrations.sql
+```
+
+Then run `artifacts/migrations.sql` on the production database, with SQL Server Management Studio or `sqlcmd -I`. The
+script can safely be run again: it only applies what is missing. Every workflow run also provides it, as the
+`database-migrations` artifact.
+
+### Photos of the copies
+
+They stay on the server, in `App_Data/copies`, and deployments leave them alone (`target-delete: 'false'`). The site
+must be allowed to write to that folder. The application does not back them up.
+
+## Access rights
+
+A teacher only sees their own classes, with the students, assignments and copies in them. An administrator sees
+everything and manages the accounts. This rule is written in a single place, `Services/SchoolAccess.cs`: every new query
+must go through it.
+
+## Checks
 
 ```powershell
 dotnet build TeacherCorrector.slnx -warnaserror
@@ -52,4 +100,4 @@ npm test --prefix web
 npm run build --prefix web
 ```
 
-Les règles de développement (architecture, Clean Code, SOLID, tests) sont dans [AGENTS.md](AGENTS.md).
+The development rules (architecture, Clean Code, SOLID, tests) are in [AGENTS.md](AGENTS.md).

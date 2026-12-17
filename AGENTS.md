@@ -1,102 +1,112 @@
-# Guide du dépôt
+# Repository Guidelines
 
-TeacherCorrector aide les enseignants de primaire à corriger leurs copies : ils photographient les copies, l'application
-les range par élève, puis (plus tard) les lit et propose une correction. Voir [README.md](README.md) pour le lancement.
+TeacherCorrector helps primary school teachers grade their copies: they photograph the copies, the application files
+them by student, then (later) reads them and suggests a grading. See [README.md](README.md) to run it.
 
-**État : POC du parcours utilisateur.** La lecture (OCR) et la correction par IA sont prévues, pas commencées. Ne pas les
-ajouter sans demande explicite.
+**State: proof of concept of the user workflow.** Reading (OCR) and AI grading are planned, not started. Do not add them
+without an explicit request.
 
-## Où va le code
+## Where code belongs
 
 ```
 src/TeacherCorrector.Api/
-  Program.cs       Assemblage : services, middlewares, démarrage. Aucune règle métier.
-  Auth/            Comptes, cookie, ICurrentUser, création du premier administrateur
-  Contracts/       Requêtes et réponses de l'API (records), avec la validation des champs
-  Controllers/     HTTP seulement : recevoir, appeler un service, répondre
-  Services/        Règles métier, droits d'accès, stockage des photos
-  Data/            Entités, AppDbContext, migrations EF Core
-tests/             Tests xUnit : la vraie application sur SQLite en mémoire
+  Program.cs       Composition: services, middleware, startup. No business rule.
+  Auth/            Accounts, cookie, ICurrentUser, creation of the first administrator
+  Contracts/       API requests and responses (records), with field validation
+  Controllers/     HTTP only: receive, call a service, answer
+  Services/        Business rules, access rights, photo storage
+  Data/            Entities, AppDbContext, EF Core migrations
+tests/             xUnit tests: the real application on in-memory SQLite
 web/src/
-  api.ts           Seul endroit qui appelle l'API
-  useLoad.ts       Chargement des données d'un écran
-  components/      Éléments partagés : ui, fields, dialogs, Layout
-  features/        Un écran par fichier ; un dossier quand il en faut plusieurs (sending/)
-  test/            Tests Vitest
+  api.ts           The only place that calls the API
+  useLoad.ts       Loads the data of a screen
+  components/      Shared elements: ui, fields, dialogs, Layout
+  features/        One screen per file; a folder when it needs several (sending/)
+  test/            Vitest tests
+.github/workflows/ Deployment of main to production
 ```
 
-## Commandes
+## Commands
 
 ```powershell
 dotnet build TeacherCorrector.slnx -warnaserror
 dotnet test TeacherCorrector.slnx
 dotnet run --project src/TeacherCorrector.Api
-dotnet ef migrations add <Nom> --project src/TeacherCorrector.Api --output-dir Data/Migrations
+dotnet tool restore
+dotnet ef migrations add <Name> --project src/TeacherCorrector.Api --output-dir Data/Migrations
 npm run dev --prefix web
 npm run lint --prefix web
 npm test --prefix web
 npm run build --prefix web
 ```
 
-Une API en cours d'exécution verrouille la compilation Debug : l'arrêter, ou compiler avec `-c Release`.
+A running API locks the Debug build: stop it, or build with `-c Release`. A running Vite server makes `npm ci` fail in
+the same way.
 
-## Règles à ne jamais casser
+## Rules that must never be broken
 
-1. **Droits d'accès.** `SchoolAccess` décide seul qui voit quoi. Toute lecture ou modification de données scolaires
-   demandée par un utilisateur commence par lui. Un élément interdit répond 404, comme un élément inexistant.
-2. **Données d'élèves.** Ce sont des données de mineurs. Pas de nom, de photo ni de texte de copie dans les journaux,
-   les tests, les messages d'erreur techniques ou Git. Une photo n'est servie qu'après contrôle d'accès.
-3. **Fichiers reçus.** Le type se lit dans le contenu (`ImageFormat`), jamais dans le nom ou l'en-tête. Le nom stocké est
-   généré.
-4. **Suppressions.** Les lignes en base d'abord, les fichiers ensuite (`SubmissionService.SaveDeletionAsync`).
-5. **Requêtes de modification.** Elles portent l'en-tête `X-TeacherCorrector`, vérifié par l'API. Ne pas activer CORS.
-6. **Secrets.** Aucun secret réel dans Git. `appsettings.Development.json` ne contient que des valeurs locales.
-7. **Base.** Tout changement de schéma passe par une migration. Ne pas modifier une migration déjà partagée.
+1. **Access rights.** `SchoolAccess` alone decides who sees what. Every read or change of school data requested by a user
+   starts with it. A forbidden item answers 404, like a missing one.
+2. **Pupils' data.** They are minors. No name, photo or copy text in logs, tests, technical error messages or Git. A
+   photo is only served after an access check.
+3. **Received files.** The type is read from the content (`ImageFormat`), never from the name or the header. The stored
+   name is generated.
+4. **Deletions.** Database rows first, files second (`SubmissionService.SaveDeletionAsync`).
+5. **Changing requests.** They carry the `X-TeacherCorrector` header, checked by the API. Do not enable CORS.
+6. **Secrets.** No real secret in Git. `appsettings.Development.json` only holds local values and is never published.
+7. **Database.** Every schema change is a migration. Do not edit a migration that was already shared. Deployment does not
+   apply migrations: point out every new one, to apply in production before the push.
+8. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`: otherwise the photos on the server would be erased.
 
-## SOLID, concrètement ici
+## SOLID, as applied here
 
-- **Responsabilité unique.** Un contrôleur traduit du HTTP, un service porte les règles d'un sujet, `IPageStore` range des
-  fichiers. Si la description d'une classe demande un « et », la découper. Côté React, la logique va dans un hook
-  (`usePhotoPile`) ou une fonction pure (`distribute`), l'affichage dans le composant.
-- **Ouvert/fermé.** Un nouveau stockage (Azure Blob, par exemple) est une nouvelle classe `IPageStore` et une ligne dans
-  `SchoolServicesSetup`, sans toucher à `SubmissionService`.
-- **Substitution de Liskov.** Chaque implémentation garde le contrat : mêmes erreurs, même annulation. Un faux de test doit
-  pouvoir remplacer la vraie classe.
-- **Interfaces étroites.** `ICurrentUser` n'expose que ce dont les services ont besoin, pas `HttpContext`.
-- **Inversion des dépendances.** Les services reçoivent leurs dépendances par constructeur et ignorent HTTP. L'infrastructure
-  se choisit seulement dans les classes `*Setup` et `Program.cs`.
+- **Single responsibility.** A controller translates HTTP, a service holds the rules of one subject, `IPageStore` stores
+  files. If describing a class takes an "and", split it. In React, logic goes into a hook (`usePhotoPile`) or a pure
+  function (`distribute`), display into the component.
+- **Open/closed.** A new storage (Azure Blob, for example) is a new `IPageStore` class and one line in
+  `SchoolServicesSetup`, without touching `SubmissionService`.
+- **Liskov substitution.** Every implementation keeps the contract: same errors, same cancellation. A test fake must be
+  able to replace the real class.
+- **Interface segregation.** `ICurrentUser` only exposes what services need, not `HttpContext`.
+- **Dependency inversion.** Services receive their dependencies through the constructor and know nothing about HTTP.
+  Infrastructure is chosen only in the `*Setup` classes and `Program.cs`.
 
-**Pas d'abstraction sans besoin.** Créer une interface quand il existe deux implémentations, une frontière technique
-(fichiers, IA, horloge) ou un contexte à isoler. Pas d'interface « une par service », ni de couche repository au-dessus
-d'EF Core.
+**No abstraction without a need.** Create an interface for two implementations, a technical boundary (files, AI, clock)
+or a context to isolate. No "one interface per service", and no repository layer on top of EF Core.
 
 ## Clean Code
 
-- Des noms du métier : classe, élève, devoir, copie, page. Pas de `Manager`, `Helper` ni `Data`.
-- Des méthodes courtes, à un seul niveau d'abstraction. Sortir tôt plutôt qu'imbriquer.
-- Pas de valeur magique : une constante nommée, ou une option validée au démarrage.
-- Les commentaires disent pourquoi, pas quoi. Supprimer le code mort au lieu de le commenter.
-- Les refus destinés à l'utilisateur passent par `SchoolException` ; aucune exception avalée en silence.
-- Un remaniement ne change pas le comportement ; le séparer des nouvelles fonctions.
+- Names from the domain: classroom, student, assignment, submission, page. No `Manager`, `Helper` or `Data`.
+- Short methods, at a single level of abstraction. Return early rather than nest.
+- No magic value: a named constant, or an option validated at startup.
+- Comments say why, not what. Delete dead code instead of commenting it out.
+- Refusals meant for the user go through `SchoolException`; never swallow an exception silently.
+- A refactoring does not change behavior; keep it apart from new features.
+
+## Language
+
+- **English for everything technical**: code, identifiers, comments, logs, internal errors, configuration, workflows,
+  tests, commits and documentation (including this file and the README).
+- **French for everything the user sees**: interface text, `SchoolException` messages, validation messages and the
+  addresses of the web pages (`/devoirs`, `/envoi`).
 
 ## Style
 
-- **Langue** : code, commentaires et commits en anglais ; textes affichés et documentation en français.
-- **C#** : nullable activé, namespaces de fichier, constructeurs primaires, `record` pour les contrats, suffixe `Async`,
-  `CancellationToken` transmis partout où l'API appelée l'accepte.
-- **TypeScript** : deux espaces, guillemets simples, sans point-virgule, pas de `any`.
-- **Interface** : réutiliser `components/` et les couleurs de `index.css`. Tout champ a un libellé, toute action est
-  utilisable au clavier, et chaque écran est vérifié à la largeur d'un téléphone.
-- Corriger un avertissement plutôt que le masquer. Sinon, le désactiver au plus près, avec la raison.
+- **C#**: nullable enabled, file-scoped namespaces, primary constructors, `record` for contracts, `Async` suffix,
+  `CancellationToken` passed everywhere the called API accepts it.
+- **TypeScript**: two spaces, single quotes, no semicolons, no `any`.
+- **Interface**: reuse `components/` and the colors of `index.css`. Every field has a label, every action works from the
+  keyboard, and every screen is checked at phone width.
+- Fix a warning rather than silence it. Otherwise disable it as close as possible to the code, with the reason.
 
 ## Tests
 
-- Toute règle nouvelle et tout bug corrigé ont un test. Pour un bug, écrire d'abord le test qui échoue.
-- Toute nouvelle route a un test d'accès : sans session, et avec le compte d'un autre enseignant.
-- Les tests C# n'ont besoin ni de SQL Server ni d'un service externe. Noms : `Sujet_Situation_Résultat`, en anglais.
-- Les données de test sont fictives.
+- Every new rule and every fixed bug has a test. For a bug, write the failing test first.
+- Every new route has an access test: without a session, and with another teacher's account.
+- C# tests need neither SQL Server nor any external service. Names: `Subject_Situation_Result`.
+- Test data is made up.
 
 ## Commits
 
-Message court en anglais, à l'impératif. Compilation, lint et tests verts avant chaque commit. Travailler sur une branche,
-pas directement sur `main`.
+Short imperative message. Build, lint and tests are green before every commit. Work happens on `main`: **every push to
+`main` deploys to production**, so only push when asked to.

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using TeacherCorrector.Api.Data;
 
@@ -17,6 +18,8 @@ public static class IdentitySetup
         services.ConfigureApplicationCookie(ConfigureCookie);
         // A deactivated account or a new password ends the other sessions within a minute.
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
+        // Shared hosting may not keep the default key folder: people would be signed out at each restart or deployment.
+        services.AddDataProtection().SetApplicationName("TeacherCorrector").PersistKeysToDbContext<AppDbContext>();
         services.AddAuthorization();
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();

@@ -1,0 +1,75 @@
+name: Deploy to production
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: production-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - name: Install frontend dependencies
+        working-directory: web
+        run: npm ci
+      - name: Lint frontend
+        working-directory: web
+        run: npm run lint
+      - name: Test frontend
+        working-directory: web
+        run: npm test
+      - name: Build frontend
+        working-directory: web
+        run: npm run build
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '10.0.x'
+      # StyleCop, .NET analyzers and .editorconfig code style run during the build; any warning fails it.
+      - name: Build and lint backend
+        run: dotnet build TeacherCorrector.slnx --configuration Release -warnaserror
+      - name: Test backend
+        run: dotnet test TeacherCorrector.slnx --configuration Release --no-build
+      # The workflow never touches the production database: this script is applied by hand. It can be run again safely.
+      - name: Script database migrations
+        env:
+          # Only lets the tool build the model; nothing connects to it.
+          ConnectionStrings__DefaultConnection: Server=unused
+        run: |
+          dotnet tool restore
+          dotnet ef migrations has-pending-model-changes --project src/TeacherCorrector.Api --configuration Release --no-build
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet ef migrations script --idempotent --project src/TeacherCorrector.Api --configuration Release --no-build --output migrations.sql
+      - uses: actions/upload-artifact@v7
+        with:
+          name: database-migrations
+          path: migrations.sql
+          if-no-files-found: error
+      - name: Publish API
+        run: dotnet publish src/TeacherCorrector.Api/TeacherCorrector.Api.csproj --configuration Release --output ./publish
+      - name: Include frontend
+        run: |
+          New-Item -ItemType Directory -Force publish/wwwroot | Out-Null
+          Copy-Item -Path web/dist/* -Destination publish/wwwroot -Recurse -Force
+      - name: Deploy with WebDeploy
+        # Pinned to the commit of 2.2.0: this third-party action receives the server password.
+        uses: rasmusbuchholdt/simply-web-deploy@cf9160163099a3b6b8ddf3978ed26b348221bbb8
+        with:
+          website-name: ${{ secrets.WEBSITE_NAME }}
+          server-computer-name: ${{ secrets.SERVER_COMPUTER_NAME }}
+          server-username: ${{ secrets.SERVER_USERNAME }}
+          server-password: ${{ secrets.SERVER_PASSWORD }}
+          # Must stay false: the pupils' photos live in App_Data on the server and are not part of the delivery.
+          target-delete: 'false'
