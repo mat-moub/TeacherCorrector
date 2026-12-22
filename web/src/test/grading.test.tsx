@@ -6,7 +6,7 @@ import App from '../App'
 import type { Copy, CopyScore, Grading, GradingInput, MistakeCategory } from '../api'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
-const copy = (studentId: number, score: CopyScore | null): Copy => ({ studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading: 'Checked', score, pageIds: [studentId * 10] })
+const copy = (studentId: number, score: CopyScore | null): Copy => ({ copyId: studentId * 100, studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading: 'Checked', score, pageIds: [studentId * 10] })
 
 function proposal(category: MistakeCategory | null, change: Partial<Grading> = {}): Grading {
   return {
@@ -35,7 +35,7 @@ function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/cor
       return json(result)
     }
     if (url.endsWith('/grading')) return json(proposal(url.includes('/2/') ? 'Spelling' : null, { isApproved: url.includes('/2/') }))
-    return json({ assignment, referenceText: 'Le chat dort', copies: [copy(1, null), copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })] })
+    return json({ assignment, referenceText: 'Le chat dort', copies: [copy(1, null), copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })], unassigned: [] })
   }))
   render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
   return saved

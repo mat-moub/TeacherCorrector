@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
+using TeacherCorrector.Api.Reading;
 
 namespace TeacherCorrector.Api.Data;
 
@@ -46,6 +47,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         builder.Entity<Submission>(submission =>
         {
             submission.Property(s => s.Status).HasConversion<string>().HasMaxLength(20);
+            submission.Property(s => s.ReadFirstName).HasMaxLength(PupilName.MaxPartLength);
+            submission.Property(s => s.ReadLastName).HasMaxLength(PupilName.MaxPartLength);
+            // Not the default for an optional pupil, but a deleted pupil must leave no copy behind.
+            submission.HasOne(s => s.Student).WithMany(s => s.Submissions).HasForeignKey(s => s.StudentId).OnDelete(DeleteBehavior.Cascade);
             submission.HasIndex(s => new { s.AssignmentId, s.StudentId }).IsUnique();
             submission.HasOne(s => s.Grading).WithOne(g => g.Submission).HasForeignKey<CopyGrading>(g => g.SubmissionId).OnDelete(DeleteBehavior.Cascade);
         });

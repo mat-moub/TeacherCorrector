@@ -16,14 +16,16 @@ export interface Assignment {
 }
 export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
-/** A word read on a page. `alternative` is what the second reader saw instead. */
-export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean }
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean }
 export interface PageReading { status: ReadingStatus; lines: ReadWord[][] }
 /** Only proposed until the teacher approves it. */
 export interface CopyScore { value: number; isApproved: boolean }
-/** `reading` is null without a page, or while the server is not set up to read. `score` is null until the copy is graded. */
-export interface Copy { studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
-export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[] }
+/** `copyId` is null until a page arrives. `reading` is null without a page, or while the server is not set up to read. `score` is null until the copy is graded. */
+export interface Copy { copyId: number | null; studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
+/** A copy whose pupil is not known yet, with the name read on it when there is one. */
+export interface UnassignedCopy { copyId: number; firstName: string | null; lastName: string | null; suggestedStudentId: number | null; reading: ReadingStatus | null; pageIds: number[] }
+export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[] }
 
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
@@ -59,6 +61,12 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   return (text ? JSON.parse(text) : undefined) as T
 }
 
+function photoForm(photo: File) {
+  const form = new FormData()
+  form.append('file', photo)
+  return form
+}
+
 export const api = {
   session: () => request<Session | undefined>('GET', 'session'),
   login: (email: string, password: string, remember: boolean) => request<Session>('POST', 'session', { email, password, remember }),
@@ -84,11 +92,15 @@ export const api = {
     request<{ id: number } | undefined>(id ? 'PUT' : 'POST', id ? `assignments/${id}` : 'assignments', input),
   deleteAssignment: (id: number) => request<void>('DELETE', `assignments/${id}`),
 
-  sendPage: (assignmentId: number, studentId: number, file: File) => {
-    const form = new FormData()
-    form.append('file', file)
-    return request<{ id: number }>('POST', `assignments/${assignmentId}/students/${studentId}/pages`, form)
-  },
+  readText: (photo: File) => request<{ text: string }>('POST', 'reference-text/photo', photoForm(photo)),
+  deduceText: (assignmentId: number) => request<{ text: string }>('POST', `assignments/${assignmentId}/reference-text`),
+
+  sendPage: (assignmentId: number, studentId: number, file: File) =>
+    request<{ id: number }>('POST', `assignments/${assignmentId}/students/${studentId}/pages`, photoForm(file)),
+  /** Without its pupil, who is found by the name on it. `copyId` adds the page to a copy already started. */
+  sendUnassignedPage: (assignmentId: number, file: File, copyId?: number) =>
+    request<{ id: number; copyId: number }>('POST', `assignments/${assignmentId}/pages${copyId === undefined ? '' : `?copyId=${copyId}`}`, photoForm(file)),
+  assignCopy: (copyId: number, student: { studentId: number } | StudentInput) => request<{ studentId: number }>('PUT', `copies/${copyId}/student`, student),
   deletePage: (id: number) => request<void>('DELETE', `pages/${id}`),
   reading: (pageId: number) => request<PageReading>('GET', `pages/${pageId}/reading`),
   saveReading: (pageId: number, lines: ReadWord[][], isChecked: boolean) => request<void>('PUT', `pages/${pageId}/reading`, { lines, isChecked }),

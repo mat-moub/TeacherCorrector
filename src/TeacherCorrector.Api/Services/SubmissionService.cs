@@ -1,6 +1,5 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Grading;
 
@@ -9,25 +8,29 @@ namespace TeacherCorrector.Api.Services;
 public sealed record PageImage(Stream Content, string ContentType);
 
 /// <summary>Owns the copies: the rows in the database and the photographed pages in the store.</summary>
-public sealed class SubmissionService(AppDbContext db, SchoolAccess access, GradingLock gradings, IPageStore store, IOptions<StorageOptions> options,
-    TimeProvider clock)
+public sealed class SubmissionService(AppDbContext db, SchoolAccess access, GradingLock gradings, IPageStore store, PhotoCheck photos, TimeProvider clock)
 {
     /// <param name="photo">A seekable stream: its type is read from its first bytes before it is stored.</param>
     public async Task<int> AddPageAsync(int assignmentId, int studentId, Stream photo, CancellationToken ct)
     {
         await CheckStudentAsync(assignmentId, studentId, ct);
         await gradings.CheckAsync(g => g.Submission!.AssignmentId == assignmentId && g.Submission.StudentId == studentId, ct);
-        var contentType = await CheckPhotoAsync(photo, ct);
-        var submission = await FindOrStartAsync(assignmentId, studentId, ct);
-        var page = new SubmissionPage
-        {
-            Number = submission.Pages.Select(p => p.Number).DefaultIfEmpty(0).Max() + 1,
-            StorageKey = await store.SaveAsync(photo, ct),
-            ContentType = contentType
-        };
-        submission.Pages.Add(page);
-        await SaveOrDiscardFileAsync(page.StorageKey, ct);
-        return page.Id;
+        var contentType = await photos.CheckAsync(photo, ct);
+        return (await StorePageAsync(await FindOrStartAsync(assignmentId, studentId, ct), photo, contentType, ct)).Id;
+    }
+
+    /// <summary>Adds a page whose pupil will be recognized by the name on it.</summary>
+    /// <param name="copyId">The copy started by a previous page. Null for the first one.</param>
+    /// <param name="photo">A seekable stream, as above.</param>
+    public async Task<(int PageId, int CopyId)> AddUnassignedPageAsync(int assignmentId, int? copyId, Stream photo, CancellationToken ct)
+    {
+        await access.AssignmentAsync(assignmentId, ct);
+        var submission = copyId is null
+            ? Start(assignmentId, null)
+            : await access.Submissions.Include(s => s.Pages).SingleOrDefaultAsync(s => s.Id == copyId && s.AssignmentId == assignmentId, ct) ?? throw SchoolException.NotFound();
+        await gradings.CheckAsync(g => g.SubmissionId == copyId, ct);
+        var page = await StorePageAsync(submission, photo, await photos.CheckAsync(photo, ct), ct);
+        return (page.Id, page.SubmissionId);
     }
 
     public async Task<PageImage> OpenPageAsync(int pageId, CancellationToken ct)
@@ -73,20 +76,28 @@ public sealed class SubmissionService(AppDbContext db, SchoolAccess access, Grad
             throw SchoolException.Invalid("Cet élève n'est pas dans la classe de ce devoir.");
     }
 
-    private async Task<string> CheckPhotoAsync(Stream photo, CancellationToken ct)
+    private async Task<SubmissionPage> StorePageAsync(Submission submission, Stream photo, string contentType, CancellationToken ct)
     {
-        if (photo.Length == 0) throw SchoolException.Invalid("Cette photo est vide.");
-        if (photo.Length > options.Value.MaxPageBytes)
-            throw SchoolException.Invalid($"Cette photo dépasse {options.Value.MaxPageMegabytes} Mo.");
-        return await ImageFormat.DetectAsync(photo, ct)
-            ?? throw SchoolException.Invalid("Ce fichier n'est pas une photo JPEG, PNG ou WebP.");
+        var page = new SubmissionPage
+        {
+            Number = submission.Pages.Select(p => p.Number).DefaultIfEmpty(0).Max() + 1,
+            StorageKey = await store.SaveAsync(photo, ct),
+            ContentType = contentType
+        };
+        submission.Pages.Add(page);
+        await SaveOrDiscardFileAsync(page.StorageKey, ct);
+        return page;
     }
 
     private async Task<Submission> FindOrStartAsync(int assignmentId, int studentId, CancellationToken ct)
     {
         var existing = await db.Submissions.Include(s => s.Pages)
             .SingleOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId, ct);
-        if (existing is not null) return existing;
+        return existing ?? Start(assignmentId, studentId);
+    }
+
+    private Submission Start(int assignmentId, int? studentId)
+    {
         var started = new Submission { AssignmentId = assignmentId, StudentId = studentId, CreatedUtc = clock.GetUtcNow().UtcDateTime };
         db.Submissions.Add(started);
         return started;

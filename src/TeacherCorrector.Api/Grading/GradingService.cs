@@ -105,8 +105,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
         var length = DictationText.CountWords(copy.Assignment!.ReferenceText);
         if (length == 0) throw SchoolException.Conflict("Ajoutez d'abord le texte dicté au devoir.");
         var pages = await db.SubmissionPages.Where(p => p.SubmissionId == copy.Id).OrderBy(p => p.Number).Select(p => p.Reading!.Lines).ToListAsync(ct);
-        var lines = pages.SelectMany(ReadingText.Parse).Select(line => string.Join(' ', line.Select(w => w.Text)));
-        var dictation = DictationComparison.Compare(string.Join('\n', lines), copy.Assignment.ReferenceText);
+        var dictation = DictationComparison.Compare(ReadingText.PupilText(pages), copy.Assignment.ReferenceText);
 
         // Forgotten words do not count: without this, an empty copy would get the best score.
         if (!dictation.Words.Any(w => w.Written is not null && w.Expected is not null))

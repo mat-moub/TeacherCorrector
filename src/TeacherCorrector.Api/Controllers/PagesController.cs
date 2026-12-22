@@ -20,6 +20,16 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
         return StatusCode(StatusCodes.Status201Created, new { Id = await submissions.AddPageAsync(assignmentId, studentId, photo, ct) });
     }
 
+    /// <summary>A photo whose pupil will be recognized by the name on it. The next pages of the same copy give the number received for the first.</summary>
+    [HttpPost("assignments/{assignmentId:int}/pages")]
+    [RequestSizeLimit(30 * 1024 * 1024)]
+    public async Task<IActionResult> AddUnassignedAsync(int assignmentId, int? copyId, IFormFile file, CancellationToken ct)
+    {
+        await using var photo = file.OpenReadStream();
+        var added = await submissions.AddUnassignedPageAsync(assignmentId, copyId, photo, ct);
+        return StatusCode(StatusCodes.Status201Created, new { Id = added.PageId, added.CopyId });
+    }
+
     [HttpGet("pages/{id:int}/image")]
     public async Task<IActionResult> ImageAsync(int id, CancellationToken ct)
     {

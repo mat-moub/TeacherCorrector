@@ -8,7 +8,7 @@ namespace TeacherCorrector.Api.Contracts;
 public sealed record PageReadingDto(ReadingStatus Status, IReadOnlyList<IReadOnlyList<ReadWord>> Lines);
 
 /// <summary>A word as the teacher leaves it: still doubtful while they have not looked at it.</summary>
-public sealed record WordRequest([Required, StringLength(100), RegularExpression(@"\S+")] string Text, [StringLength(100)] string? Alternative, bool IsDoubtful);
+public sealed record WordRequest([Required, StringLength(100), RegularExpression(@"\S+")] string Text, [StringLength(100)] string? Alternative, bool IsDoubtful, bool IsSetAside = false);
 
 /// <param name="IsChecked">The teacher approves the whole page. False saves a check that is not finished.</param>
 public sealed record PageReadingRequest([Required, MaxLength(300)] IReadOnlyList<IReadOnlyList<WordRequest>> Lines, bool IsChecked);

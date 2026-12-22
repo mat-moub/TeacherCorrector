@@ -89,8 +89,14 @@ public sealed class Submission
     public int Id { get; set; }
     public int AssignmentId { get; set; }
     public Assignment? Assignment { get; set; }
-    public int StudentId { get; set; }
+
+    /// <summary>Null until the pupil is recognized by the name on the copy, or chosen by the teacher.</summary>
+    public int? StudentId { get; set; }
     public Student? Student { get; set; }
+
+    /// <summary>With the last name, what was read on a copy that could not be given to a pupil for sure. It helps the teacher choose.</summary>
+    public string? ReadFirstName { get; set; }
+    public string? ReadLastName { get; set; }
     public SubmissionStatus Status { get; set; }
     public DateTime CreatedUtc { get; set; }
     public List<SubmissionPage> Pages { get; } = [];

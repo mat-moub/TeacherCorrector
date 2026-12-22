@@ -5,6 +5,7 @@ import type { Copy } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
 import { Button, Empty, ErrorNote, Loading, PageHead } from '../../components/ui'
+import { fullName } from '../../format'
 import { useLoad } from '../../useLoad'
 import { isToGrade, nextCopy } from '../nextCopy'
 import { GradingPanel } from './GradingPanel'
@@ -30,7 +31,7 @@ export function GradeCopy() {
   }
   return (
     <>
-      <PageHead title={`${copy.firstName} ${copy.lastName}`} note={`${data.assignment.title}, correction`}>
+      <PageHead title={fullName(copy)} note={`${data.assignment.title}, correction`}>
         {backLink}
         <Link to={`/devoirs/${id}/copies/${studentId}`} className={buttonClass()}>Revoir la lecture</Link>
         {next && <Link to={`/devoirs/${id}/copies/${next.studentId}/correction`} className={buttonClass()}>Copie suivante</Link>}
@@ -45,7 +46,7 @@ function CopyGrading({ assignmentId, copy, onApproved }: { assignmentId: number;
   const [page, setPage] = useState(0)
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <PagePhoto key={copy.pageIds[page]} pageId={copy.pageIds[page]} label={`Copie de ${copy.firstName} ${copy.lastName}, page ${page + 1}`} />
+      <PagePhoto key={copy.pageIds[page]} pageId={copy.pageIds[page]} label={`Copie de ${fullName(copy)}, page ${page + 1}`} />
       <div className="min-w-0">
         {copy.pageIds.length > 1 && (
           <div className="mb-4 flex flex-wrap items-center gap-2">

@@ -18,6 +18,8 @@ public static class SchoolServicesSetup
         services.AddScoped<StudentService>();
         services.AddScoped<AssignmentService>();
         services.AddScoped<SubmissionService>();
+        services.AddScoped<CopyAttributionService>();
+        services.AddSingleton<PhotoCheck>();
         return services;
     }
 }

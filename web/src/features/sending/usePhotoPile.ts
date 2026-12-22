@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import type { AssignmentDetail } from '../../api'
-import { distribute } from './distribute'
+import { distribute, groupCopies } from './distribute'
 import type { PendingPhoto } from './distribute'
+
+/** How the pupil of each photo is known: by the name read on the copy, or by its place in the pile. */
+export type Filing = 'name' | 'order'
 
 /** The photos waiting to be sent for one assignment: filing them under the pupils, then sending them. */
 export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<void>) {
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
   const [absent, setAbsent] = useState<ReadonlySet<number>>(new Set())
+  const [filing, setFiling] = useState<Filing>('name')
   const [pagesPerCopy, setPagesPerCopy] = useState(1)
   const [progress, setProgress] = useState<{ done: number; total: number }>()
   const [sentCount, setSentCount] = useState(0)
@@ -16,6 +20,7 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
 
   const seats = detail.copies.map(c => ({ studentId: c.studentId, received: c.pageIds.length }))
   const places = distribute(photos, seats, absent, pagesPerCopy)
+  const copies = groupCopies(photos, pagesPerCopy)
 
   const add = (files: FileList | null) => {
     const images = Array.from(files ?? []).filter(f => f.type.startsWith('image/'))
@@ -37,29 +42,23 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
     return next
   })
 
-  const sendOne = async (photo: PendingPhoto, studentId: number) => {
+  const sendOne = async <T,>(photo: PendingPhoto, post: () => Promise<T>) => {
     try {
-      await api.sendPage(detail.assignment.id, studentId, photo.file)
+      const sent = await post()
       remove(photo)
-      return true
+      return sent
     } catch (e) {
       update(photo.id, { error: (e as Error).message })
-      return false
+      return undefined
     }
   }
 
-  const send = async () => {
-    // The places are fixed first: they would shift as soon as a sent photo leaves the pile.
-    const queue = photos.flatMap(photo => {
-      const studentId = places.get(photo.id)
-      return studentId == null ? [] : [{ photo, studentId }]
-    })
-    for (const { photo, studentId } of queue) update(photo.id, { studentId, error: undefined })
+  /** Sends one photo after the other, so that the pages of a copy keep their order. `sendNext` tells whether a photo has left. */
+  const sendAll = async <T,>(queue: T[], sendNext: (item: T) => Promise<boolean>) => {
     setProgress({ done: 0, total: queue.length })
     let succeeded = 0
-    // One at a time, so that the pages of a copy keep their order.
-    for (const [index, { photo, studentId }] of queue.entries()) {
-      if (await sendOne(photo, studentId)) succeeded++
+    for (const [index, item] of queue.entries()) {
+      if (await sendNext(item)) succeeded++
       setProgress({ done: index + 1, total: queue.length })
     }
     await onSent()
@@ -67,11 +66,43 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
     setProgress(undefined)
   }
 
+  const sendByName = async () => {
+    const queue = copies.flatMap((pages, copy) => pages.map(photo => ({ photo, copy })))
+    for (const { photo } of queue) update(photo.id, { error: undefined })
+    const copyIds = new Map(copies.map((pages, copy) => [copy, pages[0].copyId]))
+    const stopped = new Set<number>()
+    await sendAll(queue, async ({ photo, copy }) => {
+      if (stopped.has(copy)) {
+        // Sent alone, this page would come before the one that failed, or start another copy.
+        update(photo.id, { copyId: copyIds.get(copy), error: 'Une page précédente de cette copie n’est pas partie.' })
+        return false
+      }
+      const sent = await sendOne(photo, () => api.sendUnassignedPage(detail.assignment.id, photo.file, copyIds.get(copy)))
+      if (sent) copyIds.set(copy, sent.copyId)
+      else {
+        stopped.add(copy)
+        update(photo.id, { copyId: copyIds.get(copy) })
+      }
+      return sent !== undefined
+    })
+  }
+
+  const sendInOrder = async () => {
+    // The places are fixed first: they would shift as soon as a sent photo leaves the pile.
+    const queue = photos.flatMap(photo => {
+      const studentId = places.get(photo.id)
+      return studentId == null ? [] : [{ photo, studentId }]
+    })
+    for (const { photo, studentId } of queue) update(photo.id, { studentId, error: undefined })
+    await sendAll(queue, async ({ photo, studentId }) => await sendOne(photo, () => api.sendPage(detail.assignment.id, studentId, photo.file)) !== undefined)
+  }
+
   return {
-    photos, absent, pagesPerCopy, progress, sentCount,
+    photos, copies, filing, absent, pagesPerCopy, progress, sentCount,
     photosOf: (studentId: number | null) => photos.filter(p => places.get(p.id) === studentId),
-    readyCount: photos.filter(p => places.get(p.id) != null).length,
-    add, remove, send, setPagesPerCopy, toggleAbsent,
+    readyCount: filing === 'name' ? photos.length : photos.filter(p => places.get(p.id) != null).length,
+    send: filing === 'name' ? sendByName : sendInOrder,
+    add, remove, setFiling, setPagesPerCopy, toggleAbsent,
     move: (id: string, studentId: number) => update(id, { studentId, error: undefined }),
   }
 }

@@ -4,16 +4,16 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import type { Copy, ReadWord } from '../api'
-import { addAfter, keepAll, nextDoubt, numberWords, removeLine, replaceWord } from '../features/checking/words'
+import { addAfter, countDoubts, keepAll, nextDoubt, numberWords, putBack, removeLine, replaceWord } from '../features/checking/words'
 import { isToCheck, nextCopy } from '../features/nextCopy'
 import type { Lines } from '../features/checking/words'
 
-/** "cha?" is a doubtful word, "cha?chat" one where the second reader saw "chat". */
+/** "cha?" is a doubtful word, "cha?chat" one where the second reader saw "chat", "~Zoé" one set aside. */
 const read = (...lines: string[]): ReadWord[][] => lines.map(line => line.split(' ').map(w => {
-  const [text, alternative] = w.split('?')
-  return { text, alternative: alternative || null, isDoubtful: w.includes('?') }
+  const [text, alternative] = w.replace('~', '').split('?')
+  return { text, alternative: alternative || null, isDoubtful: w.includes('?'), isSetAside: w.startsWith('~') }
 }))
-const show = (lines: Lines) => lines.map(line => line.map(w => w.text + (w.isDoubtful ? '?' : '')).join(' '))
+const show = (lines: Lines) => lines.map(line => line.map(w => (w.isSetAside ? '~' : '') + w.text + (w.isDoubtful ? '?' : '')).join(' '))
 
 describe('the words of a page', () => {
   const page = numberWords(read('Le cha? dort', 'H? 1?', 'bien? ici'))
@@ -28,6 +28,14 @@ describe('the words of a page', () => {
     expect(show(removeLine(page, 3))).toEqual(['Le cha? dort', 'bien? ici'])
     expect(show(replaceWord(replaceWord(page, 3, ''), 4, ''))).toEqual(['Le cha? dort', 'bien? ici'])
   })
+  it('set aside are left alone until they are put back', () => {
+    const marked = numberWords(read('~Zoé? ~12', '~A Le cha?'))
+    expect(countDoubts(marked)).toBe(1)
+    expect(nextDoubt(marked, marked)).toBe(4)
+    expect(show(keepAll(marked))).toEqual(['~Zoé? ~12', '~A Le cha'])
+    expect(show(removeLine(marked, 4))).toEqual(['~Zoé? ~12', '~A'])
+    expect(show(putBack(marked, 0))).toEqual(['Zoé? ~12', '~A Le cha?'])
+  })
   it('lead from one doubt to the next, then back to the top', () => {
     expect(nextDoubt(page, page)).toBe(1)
     expect(nextDoubt(page, removeLine(page, 3), 3)).toBe(5)
@@ -36,7 +44,7 @@ describe('the words of a page', () => {
   })
 })
 
-const copy = (studentId: number, reading: Copy['reading']): Copy => ({ studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading, score: null, pageIds: [studentId * 10] })
+const copy = (studentId: number, reading: Copy['reading']): Copy => ({ copyId: studentId * 100, studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading, score: null, pageIds: [studentId * 10] })
 
 it('nextCopy goes through the class and skips what is not ready', () => {
   const copies = [copy(1, 'Done'), copy(2, 'Done'), copy(3, 'Checked'), copy(4, 'Pending')]
@@ -49,7 +57,7 @@ describe('the checking screen', () => {
   const json = (body: unknown) => new Response(JSON.stringify(body))
   const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
 
-  function open(save: () => Response) {
+  function open(save: () => Response, text = 'Le cha?chat dort?') {
     const saved: { url: string; words: string; isChecked: boolean }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
@@ -59,9 +67,9 @@ describe('the checking screen', () => {
         if (response.ok) saved.push({ url, words: body.lines.flat().map(w => w.text).join(' '), isChecked: body.isChecked })
         return response
       }
-      if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: read('Le cha?chat dort?') })
+      if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: read(text) })
       if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour') })
-      return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')] })
+      return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [] })
     }))
     render(<MemoryRouter initialEntries={['/devoirs/7/copies/1']}><App /></MemoryRouter>)
     return saved
@@ -83,6 +91,16 @@ describe('the checking screen', () => {
       { url: '/api/pages/10/reading', words: 'Le chat dor', isChecked: false },
       { url: '/api/pages/10/reading', words: 'Le chat dor', isChecked: true },
     ])
+  })
+
+  it('hides the words set aside, and puts one back', async () => {
+    const saved = open(() => new Response(null, { status: 204 }), '~Zoé Le chat')
+    expect(await screen.findByText(/^1 mot écarté/)).toBeInTheDocument()
+    expect(screen.queryByText('Zoé')).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Afficher' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Remettre « Zoé » dans le texte' }))
+    expect(screen.getByRole('button', { name: 'Zoé' })).toBeInTheDocument()
+    expect(saved).toHaveLength(1)
   })
 
   it('keeps the text and says so when a correction is not saved', async () => {

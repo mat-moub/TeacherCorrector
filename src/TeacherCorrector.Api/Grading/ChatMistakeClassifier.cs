@@ -1,17 +1,13 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
-using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Foundry;
 
 namespace TeacherCorrector.Api.Grading;
 
 /// <summary>Asks the chat model. It receives the wrong words and the dictated ones around them, never the whole copy or a name.</summary>
-public sealed class ChatMistakeClassifier(HttpClient http, IOptions<FoundryOptions> options) : IMistakeClassifier
+public sealed class ChatMistakeClassifier(ChatModel chat) : IMistakeClassifier
 {
     private const int WordsAround = 6;
-    private static readonly Uri Address = new("/openai/v1/responses", UriKind.Relative);
-
-    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web) { Converters = { new JsonStringEnumConverter(allowIntegerValues: false) } };
 
     /// <summary>In French, like the words it is about. The categories the code finds alone are not offered.</summary>
     private const string Instructions = """
@@ -30,6 +26,27 @@ public sealed class ChatMistakeClassifier(HttpClient http, IOptions<FoundryOptio
     private static readonly MistakeCategory[] Choices =
         [MistakeCategory.Homophone, MistakeCategory.Agreement, MistakeCategory.Conjugation, MistakeCategory.Participle, MistakeCategory.Spelling];
 
+    private static readonly object AnswerSchema = new
+    {
+        type = "object",
+        additionalProperties = false,
+        required = new[] { "mistakes" },
+        properties = new
+        {
+            mistakes = new
+            {
+                type = "array",
+                items = new
+                {
+                    type = "object",
+                    additionalProperties = false,
+                    required = new[] { "id", "category" },
+                    properties = new { id = new { type = "integer" }, category = new { type = "string", @enum = Choices.Select(c => c.ToString()) } }
+                }
+            }
+        }
+    };
+
     public async Task<IReadOnlyList<GradedWord>> ClassifyAsync(IReadOnlyList<GradedWord> words, CancellationToken ct)
     {
         var questions = words.Select((word, id) => (word, id)).Where(w => w.word.Mistake is { Category: null })
@@ -44,70 +61,12 @@ public sealed class ChatMistakeClassifier(HttpClient http, IOptions<FoundryOptio
     private static string Passage(IReadOnlyList<GradedWord> words, int position) =>
         string.Join(' ', words.Skip(Math.Max(0, position - WordsAround)).Take((2 * WordsAround) + 1).Select(w => w.Expected).OfType<string>());
 
-    private async Task<IReadOnlyList<Answer>> AskAsync(List<Question> questions, CancellationToken ct)
-    {
-        using var request = new HttpRequestMessage(HttpMethod.Post, Address);
-        request.Headers.Add("api-key", options.Value.ApiKey);
-        request.Content = JsonContent.Create(new
-        {
-            model = options.Value.ChatModel,
-            store = false,
-            reasoning = new { effort = "low" },
-            instructions = Instructions,
-            input = JsonSerializer.Serialize(questions, Json),
-            text = new { format = AnswerFormat() }
-        });
-        using var response = await http.SendAsync(request, ct);
-        response.EnsureSuccessStatusCode();
-        try
-        {
-            var reply = await response.Content.ReadFromJsonAsync<Reply>(ct);
-            var text = reply?.Output.SelectMany(o => o.Content ?? []).FirstOrDefault(c => c.Text is not null)?.Text;
-            return JsonSerializer.Deserialize<AnswerList>(text ?? "", Json)!.Mistakes;
-        }
-        catch (JsonException)
-        {
-            // The message of the exception could quote the copy: it is not kept.
-            throw new HttpRequestException("The chat model returned an unusable answer.");
-        }
-    }
-
-    private static object AnswerFormat() => new
-    {
-        type = "json_schema",
-        name = "mistakes",
-        strict = true,
-        schema = new
-        {
-            type = "object",
-            additionalProperties = false,
-            required = new[] { "mistakes" },
-            properties = new
-            {
-                mistakes = new
-                {
-                    type = "array",
-                    items = new
-                    {
-                        type = "object",
-                        additionalProperties = false,
-                        required = new[] { "id", "category" },
-                        properties = new { id = new { type = "integer" }, category = new { type = "string", @enum = Choices.Select(c => c.ToString()) } }
-                    }
-                }
-            }
-        }
-    };
+    private async Task<IReadOnlyList<Answer>> AskAsync(List<Question> questions, CancellationToken ct) =>
+        (await chat.AskAsync<AnswerList>(new("mistakes", Instructions, JsonSerializer.Serialize(questions, ChatModel.Json), AnswerSchema), ct)).Mistakes;
 
     private sealed record Question(int Id, string Written, string Dictated, string Passage);
 
     private sealed record Answer(int Id, MistakeCategory Category);
 
     private sealed record AnswerList([property: JsonRequired] IReadOnlyList<Answer> Mistakes);
-
-    private sealed record Reply(IReadOnlyList<Output> Output);
-
-    private sealed record Output(IReadOnlyList<Content>? Content);
-
-    private sealed record Content(string? Text);
 }

@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { Copy } from '../api'
 import { buttonClass } from '../components/buttonClass'
 import { Button, ErrorNote } from '../components/ui'
+import { fullName } from '../format'
 
 /** Where the automatic reading of a copy stands, with another try when it failed. */
 export function CopyReading({ assignmentId, copy, onRetried }: { assignmentId: number; copy: Copy; onRetried: () => Promise<void> }) {
@@ -21,7 +22,7 @@ export function CopyReading({ assignmentId, copy, onRetried }: { assignmentId: n
       setRetrying(false)
     }
   }
-  const name = `${copy.firstName} ${copy.lastName}`
+  const name = fullName(copy)
   const checking = `/devoirs/${assignmentId}/copies/${copy.studentId}`
   if (copy.reading === 'Pending') return <span className="text-sm text-pencil">Lecture en cours…</span>
   if (copy.reading === 'Done') return <Link to={checking} className={buttonClass()} aria-label={`Vérifier la lecture de la copie de ${name}`}>Vérifier la lecture</Link>

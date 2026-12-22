@@ -60,9 +60,37 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
     {
         using var photo = new MemoryStream();
         await using (var file = store.OpenRead(page.StorageKey)) await file.CopyToAsync(photo, ct);
-        var lines = await reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct);
-        page.Reading = new() { PageId = page.Id, Lines = ReadingText.Format(lines) };
+        var content = await reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct);
+        if (content.Name is not null) await IdentifyAsync(page.SubmissionId, content.Name, ct);
+        page.Reading = new() { PageId = page.Id, Lines = ReadingText.Format(content.Lines) };
         page.ReadingStatus = ReadingStatus.Done;
+    }
+
+    /// <summary>
+    /// Gives a copy sent without a pupil to the one whose name it carries, added to the class when nobody has a name like
+    /// it. When the name is only close, or the pupil already has a copy, the teacher decides.
+    /// </summary>
+    private async Task IdentifyAsync(int submissionId, PupilName name, CancellationToken ct)
+    {
+        var submission = await db.Submissions.Include(s => s.Assignment).SingleOrDefaultAsync(s => s.Id == submissionId && s.StudentId == null, ct);
+        if (submission is null) return;
+        var classroomId = submission.Assignment!.ClassroomId;
+        var match = PupilMatch.Find(name, await db.Students.Where(s => s.ClassroomId == classroomId).ToListAsync(ct));
+        if (match.Student is null)
+        {
+            submission.Student = new() { FirstName = name.FirstName, LastName = name.LastName, ClassroomId = classroomId };
+        }
+        else if (match.IsCertain && !await db.Submissions.AnyAsync(s => s.AssignmentId == submission.AssignmentId && s.StudentId == match.Student.Id, ct))
+        {
+            submission.StudentId = match.Student.Id;
+        }
+        else
+        {
+            (submission.ReadFirstName, submission.ReadLastName) = (name.FirstName, name.LastName);
+            return;
+        }
+
+        submission.ReadFirstName = submission.ReadLastName = null;
     }
 
     private void Postpone(SubmissionPage page)

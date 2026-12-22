@@ -1,13 +1,12 @@
-using TeacherCorrector.Api.Foundry;
-
 namespace TeacherCorrector.Api.Grading;
 
 public static class GradingSetup
 {
     public static IServiceCollection AddGrading(this IServiceCollection services)
     {
-        services.AddFoundryClient<ChatMistakeClassifier>();
-        services.AddTransient<IMistakeClassifier>(provider => provider.GetRequiredService<ChatMistakeClassifier>());
+        services.AddTransient<IMistakeClassifier, ChatMistakeClassifier>();
+        services.AddTransient<ITextDeducer, ChatTextDeducer>();
+        services.AddScoped<ReferenceTextService>();
         services.AddScoped<GradingLock>();
         services.AddScoped<GradingService>();
         return services;

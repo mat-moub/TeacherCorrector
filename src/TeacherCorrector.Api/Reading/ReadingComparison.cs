@@ -2,7 +2,8 @@ namespace TeacherCorrector.Api.Reading;
 
 /// <param name="Alternative">What the second reader saw instead, when it saw something.</param>
 /// <param name="IsDoubtful">The two readers disagree: the teacher has to look at the photo.</param>
-public sealed record ReadWord(string Text, string? Alternative, bool IsDoubtful);
+/// <param name="IsSetAside">Not part of the pupil's text (name, date, title, teacher's marks): kept to be put back, but never graded.</param>
+public sealed record ReadWord(string Text, string? Alternative, bool IsDoubtful, bool IsSetAside = false);
 
 /// <summary>
 /// Compares two readings of one page. A reader that silently corrects a pupil's mistake is the worst failure here, and

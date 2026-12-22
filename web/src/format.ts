@@ -3,6 +3,9 @@ import type { StudentInput } from './api'
 /** "3 élèves", "1 élève", "0 élève": French keeps the singular below two. */
 export const count = (n: number, one: string, many = `${one}s`) => `${n} ${n < 2 ? one : many}`
 
+/** The last name is missing for a pupil added from the first name on a copy. */
+export const fullName = (pupil: StudentInput) => `${pupil.firstName} ${pupil.lastName}`.trim()
+
 /** A score as teachers write it: 16,9. */
 export const formatScore = (score: number) => score.toLocaleString('fr-FR', { maximumFractionDigits: 1 })
 

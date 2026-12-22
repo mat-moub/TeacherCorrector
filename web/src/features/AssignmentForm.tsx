@@ -4,6 +4,7 @@ import type { AssignmentDetail, AssignmentKind, Classroom } from '../api'
 import { FormDialog } from '../components/dialogs'
 import { Field, Select, TextArea } from '../components/fields'
 import { today } from '../format'
+import { ReferenceTextField } from './ReferenceTextField'
 
 export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
   { detail?: AssignmentDetail; classrooms: Classroom[]; onSaved: (id?: number) => Promise<void> | void; onClose: () => void }) {
@@ -14,6 +15,8 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
   })
   const set = (change: Partial<typeof form>) => setForm(f => ({ ...f, ...change }))
   const dictation = form.kind === 'Dictation'
+  // The server compares the copies of a saved dictation.
+  const hasReadCopy = existing?.kind === 'Dictation' && [...detail!.copies, ...detail!.unassigned].some(c => c.reading === 'Done' || c.reading === 'Checked')
   return (
     <FormDialog title={existing ? 'Modifier le devoir' : 'Préparer un devoir'} save={existing ? 'Enregistrer' : 'Créer le devoir'} onClose={onClose}
       onSave={async () => { await onSaved((await api.saveAssignment(form, existing?.id))?.id) }}>
@@ -30,9 +33,10 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
         <Field label="Date" type="date" required value={form.givenOn} onChange={e => set({ givenOn: e.target.value })} />
         <Field label="Noté sur" type="number" min={1} max={100} required value={form.maxScore} onChange={e => set({ maxScore: Number(e.target.value) })} />
       </div>
-      <TextArea label={dictation ? 'Texte dicté' : 'Énoncé et réponses attendues'} maxLength={20000}
-        hint={dictation ? 'Il servira de référence pour repérer les fautes. Vous pouvez le compléter plus tard. Si vous le changez, les corrections pas encore validées seront à refaire.' : 'Ils serviront de référence pour la correction. Vous pouvez les compléter plus tard.'}
-        value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />
+      {dictation
+        ? <ReferenceTextField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canDeduce={hasReadCopy} />
+        : <TextArea label="Énoncé et réponses attendues" maxLength={20000} hint="Ils serviront de référence pour la correction. Vous pouvez les compléter plus tard."
+            value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />}
     </FormDialog>
   )
 }

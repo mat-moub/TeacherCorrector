@@ -15,6 +15,7 @@ public static class FoundrySetup
             .Validate(o => o.ReadingTimeoutSeconds is >= 10 and <= 300, "OpenAI:ReadingTimeoutSeconds must be between 10 and 300.")
             .Validate(o => o.ChatTimeoutSeconds is >= 5 and <= 300, "OpenAI:ChatTimeoutSeconds must be between 5 and 300.")
             .ValidateOnStart();
+        services.AddFoundryClient<ChatModel>();
         return services;
     }
 

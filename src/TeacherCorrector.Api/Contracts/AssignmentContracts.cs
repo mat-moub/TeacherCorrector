@@ -10,13 +10,26 @@ public sealed record AssignmentDto(int Id, string Title, AssignmentKind Kind, Da
 /// <param name="IsApproved">False while the score is only proposed.</param>
 public sealed record CopyScore(decimal Value, bool IsApproved);
 
+/// <param name="CopyId">Null until a page arrives.</param>
 /// <param name="Reading">Where the reading of the whole copy stands. Null without a page, or while reading is not set up.</param>
 /// <param name="Score">Null until the copy is graded.</param>
-public sealed record CopyDto(int StudentId, string FirstName, string LastName, SubmissionStatus? Status, ReadingStatus? Reading, CopyScore? Score,
+public sealed record CopyDto(int? CopyId, int StudentId, string FirstName, string LastName, SubmissionStatus? Status, ReadingStatus? Reading, CopyScore? Score,
     IReadOnlyList<int> PageIds);
 
-public sealed record AssignmentDetailDto(AssignmentDto Assignment, string ReferenceText, IReadOnlyList<CopyDto> Copies);
+/// <summary>A copy whose pupil is not known yet: it waits to be read, or for the teacher to choose.</summary>
+/// <param name="FirstName">The first name read on the copy. Null when none was.</param>
+/// <param name="SuggestedStudentId">The pupil without a copy whose name is the closest.</param>
+public sealed record UnassignedCopyDto(int CopyId, string? FirstName, string? LastName, int? SuggestedStudentId, ReadingStatus? Reading, IReadOnlyList<int> PageIds);
+
+public sealed record AssignmentDetailDto(AssignmentDto Assignment, string ReferenceText, IReadOnlyList<CopyDto> Copies, IReadOnlyList<UnassignedCopyDto> Unassigned);
+
+/// <summary>The pupil a copy belongs to.</summary>
+/// <param name="StudentId">A pupil of the class. Null to add one, whose first name is then required.</param>
+public sealed record CopyStudentRequest(int? StudentId, [StringLength(100)] string? FirstName, [StringLength(100)] string? LastName);
 
 /// <param name="ClassroomId">Set at creation; a later change is ignored, since the copies belong to that class.</param>
 public sealed record AssignmentRequest([Required, StringLength(200)] string Title, AssignmentKind Kind, DateOnly GivenOn,
     [StringLength(20000)] string? ReferenceText, [Range(1, 100)] int MaxScore, int ClassroomId);
+
+/// <summary>A dictated text to read over before it is saved with the assignment.</summary>
+public sealed record ReferenceTextDto(string Text);

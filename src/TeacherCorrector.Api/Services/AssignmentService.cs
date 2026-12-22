@@ -4,10 +4,11 @@ using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
+using TeacherCorrector.Api.Reading;
 
 namespace TeacherCorrector.Api.Services;
 
-public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService submissions, GradingLock gradings, IOptions<FoundryOptions> foundry)
+public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService copies, GradingLock gradings, IOptions<FoundryOptions> foundry)
 {
     public Task<List<AssignmentDto>> ListAsync(CancellationToken ct) =>
         Summarize(access.Assignments.OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)).ToListAsync(ct);
@@ -19,11 +20,14 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var summary = await Summarize(db.Assignments.Where(a => a.Id == id)).SingleAsync(ct);
         var students = await db.Students.Where(s => s.ClassroomId == assignment.ClassroomId)
             .OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ThenBy(s => s.Id).ToListAsync(ct);
-        var received = await db.Submissions.Include(s => s.Pages).Where(s => s.AssignmentId == id).ToDictionaryAsync(s => s.StudentId, ct);
-        var scores = await db.CopyGradings.Where(g => g.Submission!.AssignmentId == id)
-            .Select(g => new { g.Submission!.StudentId, g.Points, g.Length, g.IsApproved })
+        var submissions = await db.Submissions.Include(s => s.Pages).Where(s => s.AssignmentId == id).OrderBy(s => s.Id).ToListAsync(ct);
+        var received = submissions.Where(s => s.StudentId is not null).ToDictionary(s => s.StudentId!.Value);
+        var scores = await db.CopyGradings.Where(g => g.Submission!.AssignmentId == id && g.Submission.StudentId != null)
+            .Select(g => new { StudentId = g.Submission!.StudentId!.Value, g.Points, g.Length, g.IsApproved })
             .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(DictationScore.Score(g.Points, g.Length, assignment.MaxScore), g.IsApproved), ct);
-        return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))]);
+        var withoutCopy = students.Where(s => !received.ContainsKey(s.Id)).ToList();
+        return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
+            [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))]);
     }
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)
@@ -55,7 +59,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
     {
         var assignment = await access.AssignmentAsync(id, ct);
         db.Assignments.Remove(assignment);
-        await submissions.SaveDeletionAsync(s => s.AssignmentId == id, ct);
+        await copies.SaveDeletionAsync(s => s.AssignmentId == id, ct);
     }
 
     private static void Apply(Assignment assignment, AssignmentRequest request)
@@ -72,9 +76,17 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var reading = submission is null ? null : ReadingOf(submission.Pages);
 
         // With a page still to check, the score no longer stands for the whole copy.
-        return new(student.Id, student.FirstName, student.LastName, submission?.Status, reading, reading == ReadingStatus.Checked ? score : null,
-            [.. submission?.Pages.OrderBy(p => p.Number).Select(p => p.Id) ?? []]);
+        return new(submission?.Id, student.Id, student.FirstName, student.LastName, submission?.Status, reading, reading == ReadingStatus.Checked ? score : null,
+            submission is null ? [] : PageIds(submission));
     }
+
+    private UnassignedCopyDto ToUnassigned(Submission submission, List<Student> withoutCopy)
+    {
+        var name = PupilName.From(submission.ReadFirstName, submission.ReadLastName);
+        return new(submission.Id, name?.FirstName, name?.LastName, name is null ? null : PupilMatch.Find(name, withoutCopy).Student?.Id, ReadingOf(submission.Pages), PageIds(submission));
+    }
+
+    private static List<int> PageIds(Submission submission) => [.. submission.Pages.OrderBy(p => p.Number).Select(p => p.Id)];
 
     /// <summary>The page that is the furthest behind decides for the copy.</summary>
     private ReadingStatus? ReadingOf(List<SubmissionPage> pages)
@@ -86,5 +98,5 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
 
     private static IQueryable<AssignmentDto> Summarize(IQueryable<Assignment> assignments) =>
         assignments.Select(a => new AssignmentDto(a.Id, a.Title, a.Kind, a.GivenOn, a.MaxScore, a.ClassroomId, a.Classroom!.Name,
-            a.Classroom.Students.Count, a.Submissions.Count));
+            a.Classroom.Students.Count, a.Submissions.Count(s => s.StudentId != null)));
 }

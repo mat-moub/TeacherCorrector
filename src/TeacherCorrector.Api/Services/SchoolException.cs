@@ -12,6 +12,8 @@ public sealed class SchoolException(int statusCode, string message) : Exception(
 
     public static SchoolException Invalid(string message) => new(StatusCodes.Status400BadRequest, message);
 
+    public static SchoolException Unavailable(string message) => new(StatusCodes.Status503ServiceUnavailable, message);
+
     public static SchoolException Conflict(string message) => new(StatusCodes.Status409Conflict, message);
 }
 

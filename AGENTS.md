@@ -1,7 +1,7 @@
 # Repository Guidelines
 
-TeacherCorrector helps primary school teachers grade their copies: they photograph the copies, the application files
-them by student, then (later) reads them and suggests a grading. See [README.md](README.md) to run it.
+TeacherCorrector helps primary school teachers grade their copies: they photograph the copies, the application reads
+them, files them by student and suggests a grading. See [README.md](README.md) to run it.
 
 **State: proof of concept of the user workflow.** Copies are read in the background after they are sent
 (`Reading/`), then checked by the teacher (`features/checking/`). Dictations are then graded (`Grading/`):
@@ -17,8 +17,8 @@ src/TeacherCorrector.Api/
   Contracts/       API requests and responses (records), with field validation
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
-  Reading/         OCR of the pages: the two readers, their comparison, the background queue
-  Grading/         Comparison with the dictated text, scale, kinds of mistakes
+  Reading/         OCR of the pages: the two readers, their comparison, the words set aside, the pupil's name, the queue
+  Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes
   Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
   Data/            Entities, AppDbContext, EF Core migrations
 tests/             xUnit tests: the real application on in-memory SQLite

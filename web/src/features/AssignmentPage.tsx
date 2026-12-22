@@ -2,25 +2,27 @@ import { Camera } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, kindLabels, pageUrl } from '../api'
-import type { Copy } from '../api'
 import { buttonClass } from '../components/buttonClass'
 import { ConfirmDialog, Dialog } from '../components/dialogs'
 import { Button, ErrorNote, Loading, PageHead, Received } from '../components/ui'
-import { count, formatDay } from '../format'
+import { count, formatDay, fullName } from '../format'
 import { useLoad, useRefresh } from '../useLoad'
 import { AssignmentForm } from './AssignmentForm'
 import { CopyGrade } from './CopyGrade'
 import { CopyReading } from './CopyReading'
+import { PageThumbs } from './PageThumbs'
+import { UnassignedCopies } from './UnassignedCopies'
 
 export function AssignmentPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
   const { data, error, reload } = useLoad(() => api.assignment(id), String(id))
   const [open, setOpen] = useState<'edit' | 'delete'>()
-  const [viewing, setViewing] = useState<{ copy: Copy; page: number }>()
-  useRefresh(data?.copies.some(c => c.reading === 'Pending') ?? false, reload)
+  const [viewing, setViewing] = useState<Viewing>()
+  useRefresh(data && [...data.copies, ...data.unassigned].some(c => c.reading === 'Pending') || false, reload)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
-  const { assignment, copies, referenceText } = data
+  const { assignment, copies, unassigned, referenceText } = data
+  const photographed = assignment.received + unassigned.length
   const approved = copies.filter(c => c.score?.isApproved).length
   return (
     <>
@@ -34,6 +36,13 @@ export function AssignmentPage() {
         <summary className="py-1 font-semibold">{assignment.kind === 'Dictation' ? 'Texte dicté' : 'Énoncé et réponses attendues'}</summary>
         <p className="max-w-prose py-2 whitespace-pre-wrap">{referenceText || 'Pas encore renseigné. Choisissez « Modifier » pour l’ajouter.'}</p>
       </details>
+      {assignment.kind === 'Dictation' && !referenceText && photographed > 0 && (
+        <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
+          <p>Il manque le texte dicté pour corriger les copies.</p>
+          <Button onClick={() => setOpen('edit')}>Ajouter le texte dicté</Button>
+        </div>
+      )}
+      <UnassignedCopies unassigned={unassigned} copies={copies} onAssigned={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
         {approved > 0 && <p className="font-semibold text-done">{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
@@ -51,14 +60,7 @@ export function AssignmentPage() {
                   <span className="rounded bg-done-soft px-2 py-0.5 text-sm font-semibold text-done">Reçue, {count(c.pageIds.length, 'page')}</span>
                   <CopyReading assignmentId={id} copy={c} onRetried={reload} />
                   {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
-                  <span className="flex gap-2">
-                    {c.pageIds.map((page, i) => (
-                      <button key={page} type="button" aria-label={`Voir la page ${i + 1} de ${c.firstName} ${c.lastName}`} onClick={() => setViewing({ copy: c, page: i })}
-                        className="h-14 w-11 overflow-hidden rounded-sm border border-rule hover:border-ink">
-                        <img src={pageUrl(page)} alt="" loading="lazy" className="size-full object-cover" />
-                      </button>
-                    ))}
-                  </span>
+                  <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ name: fullName(c), pageIds: c.pageIds, page })} />
                 </>
               )}
           </li>
@@ -69,34 +71,35 @@ export function AssignmentPage() {
       {open === 'delete' && (
         <ConfirmDialog title={`Supprimer « ${assignment.title} » ?`} confirm="Supprimer le devoir" onClose={() => setOpen(undefined)}
           onConfirm={async () => { await api.deleteAssignment(id); await navigate('/devoirs') }}>
-          {assignment.received > 0 ? `${count(assignment.received, 'copie')} et leurs photos seront supprimées aussi. ` : ''}Cette suppression est définitive.
+          {photographed > 0 ? `${count(photographed, 'copie')} et leurs photos seront supprimées aussi. ` : ''}Cette suppression est définitive.
         </ConfirmDialog>
       )}
     </>
   )
 }
 
-function CopyViewer({ copy, page, onDeleted, onClose }: { copy: Copy; page: number; onDeleted: () => Promise<void>; onClose: () => void }) {
+interface Viewing { name: string; pageIds: number[]; page: number }
+
+function CopyViewer({ name, pageIds, page, onDeleted, onClose }: Viewing & { onDeleted: () => Promise<void>; onClose: () => void }) {
   const [index, setIndex] = useState(page)
   const [confirming, setConfirming] = useState(false)
-  const name = `${copy.firstName} ${copy.lastName}`
   if (confirming) {
     return (
-      <ConfirmDialog title={`Supprimer la page ${index + 1} de ${name} ?`} confirm="Supprimer la page" onClose={onClose}
-        onConfirm={async () => { await api.deletePage(copy.pageIds[index]); await onDeleted() }}>
+      <ConfirmDialog title={`${name} : supprimer la page ${index + 1} ?`} confirm="Supprimer la page" onClose={onClose}
+        onConfirm={async () => { await api.deletePage(pageIds[index]); await onDeleted() }}>
         La photo sera supprimée définitivement. Vous pourrez en envoyer une autre.
       </ConfirmDialog>
     )
   }
   return (
-    <Dialog wide title={`${name}, page ${index + 1} sur ${copy.pageIds.length}`} onClose={onClose}>
-      <img src={pageUrl(copy.pageIds[index])} alt={`Copie de ${name}, page ${index + 1}`} className="mx-auto max-h-[65dvh] max-w-full" />
+    <Dialog wide title={`${name}, page ${index + 1} sur ${pageIds.length}`} onClose={onClose}>
+      <img src={pageUrl(pageIds[index])} alt={`${name}, page ${index + 1}`} className="mx-auto max-h-[65dvh] max-w-full" />
       <div className="mt-5 flex flex-wrap justify-between gap-2">
         <Button tone="danger" onClick={() => setConfirming(true)}>Supprimer cette page</Button>
-        {copy.pageIds.length > 1 && (
+        {pageIds.length > 1 && (
           <div className="flex gap-2">
             <Button disabled={index === 0} onClick={() => setIndex(i => i - 1)}>Page précédente</Button>
-            <Button disabled={index === copy.pageIds.length - 1} onClick={() => setIndex(i => i + 1)}>Page suivante</Button>
+            <Button disabled={index === pageIds.length - 1} onClick={() => setIndex(i => i + 1)}>Page suivante</Button>
           </div>
         )}
       </div>

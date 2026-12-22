@@ -3,7 +3,8 @@
 Helps primary school teachers grade their pupils' copies.
 
 **Current state: proof of concept of the user workflow.** You can sign in, manage teachers, classes, students and
-assignments, then send the photographed copies. They are read in the background, then you check the text next to
+assignments, then send the photographed copies. They are read in the background and filed under the pupil whose name
+they carry, then you check the text next to
 the photo, one doubtful word after the other. Dictations are then graded: you adjust the mistakes found, the score
 follows, and you approve it. Grading maths is not built yet.
 
@@ -49,8 +50,8 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | `OpenAI:Endpoint`, `OpenAI:ApiKey` | Microsoft Foundry resource that hosts the models and both readers. Without a key, reading is refused and the rest works. |
 | `OpenAI:OcrModel` | Name of the Mistral OCR deployment. |
 | `OpenAI:ReadingTimeoutSeconds` | Longest reading of a page, 60 seconds by default. |
-| `OpenAI:ChatModel` | Name of the chat deployment that proposes the kind of each mistake. |
-| `OpenAI:ChatTimeoutSeconds` | Longest wait for those kinds, 60 seconds by default. |
+| `OpenAI:ChatModel` | Name of the chat deployment that sorts the words of a page, proposes the kind of each mistake and finds a dictated text. It must accept images. |
+| `OpenAI:ChatTimeoutSeconds` | Longest wait for each of its answers, 60 seconds by default. |
 
 The local administrator's credentials are in `src/TeacherCorrector.Api/appsettings.Development.json`. They are for
 development only and are never delivered to the server. Do not reuse this password anywhere else.
@@ -115,6 +116,20 @@ is lost. Two readers hosted by Foundry are compared:
 - **Azure Document Intelligence** is the main reader: it keeps most of the pupils' mistakes.
 - **Mistral OCR** is the second one. Wherever it disagrees, the word is marked as doubtful, for the teacher to check.
 
+The chat model (`OpenAI:ChatModel`) then receives the photo and the numbered words. It says which lines and words are not
+the pupil's text (name, date, title, teacher's marks) and what name is written on the copy. It answers with numbers, so it
+cannot correct a mistake. The words it sets aside are neither checked nor graded; the teacher can show them and put them
+back. Without an answer, the whole page is kept.
+
+A copy sent without its pupil is filed by code, from the name read on it, among the pupils of the class:
+
+- a single pupil has this name: the copy is theirs;
+- nobody has a name like it: the pupil is added to the class;
+- the name is only close ("Léo" for "Léa"), several pupils have it, or the pupil already has a copy: the teacher chooses.
+
+The copies can also be sent in the order of the class, as a pile. Pages read before this sorting existed keep all their
+words: delete the page and send it again to have it sorted.
+
 Every correction is saved at once. A page is approved only when no doubtful word is left; correcting an approved page
 puts it back to be checked.
 
@@ -123,6 +138,10 @@ puts it back to be checked.
 The code compares the checked copy with the dictated text of the assignment; the same copy always gives the same mistakes
 and score. The chat model (`OpenAI:ChatModel`) only proposes the kind of each mistake, from the wrong words and the dictated
 ones around them. It can be slow: the score never waits for it and does not depend on it.
+
+The dictated text can be typed, read on a photo (Mistral OCR alone; the photo is not kept) or deduced from the copies
+already read: the chat model receives the words of ten copies at most, without the names. Both only fill the form in: the
+teacher reads the text over before saving it, because every score rests on it.
 
 - Score: (words asked − counted mistakes + 1 for care) ÷ words asked. The whole text is asked by default; the teacher can
   ask a pupil for its beginning only, and mistakes after it do not count.
@@ -133,8 +152,8 @@ ones around them. It can be slow: the score never waits for it and does not depe
 - Approving a score makes it final. Its text, pages, dictated text and scale are then refused any change until the teacher
   reopens it. Deleting the assignment or the pupil stays possible.
 
-Chat models were tried and rejected for this step: they silently correct the mistakes. The result is deleted from
-Document Intelligence as soon as it is read. WebP photos cannot be read. Deploy the models as **Data Zone
+Chat models were tried and rejected for reading the copies: they silently correct the mistakes. The result is deleted from
+Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone
 Standard**, so that pupils' copies are processed in the European Union.
 
 ## Access rights

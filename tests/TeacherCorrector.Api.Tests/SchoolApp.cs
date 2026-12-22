@@ -26,7 +26,9 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
 
     public FakeReader MainReader { get; } = new();
     public FakeReader SecondReader { get; } = new();
+    public FakeSorter Sorter { get; } = new();
     public FakeClassifier Classifier { get; } = new();
+    public FakeDeducer Deducer { get; } = new();
     public TestClock Clock { get; } = new();
 
     /// <summary>Empty to run the application without the reading, as before its setup.</summary>
@@ -79,7 +81,9 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
             services.AddSingleton<TimeProvider>(Clock);
             services.AddKeyedSingleton<IPageReader>(ReaderRole.Main, MainReader);
             services.AddKeyedSingleton<IPageReader>(ReaderRole.Second, SecondReader);
+            services.AddSingleton<IPageSorter>(Sorter);
             services.AddSingleton<IMistakeClassifier>(Classifier);
+            services.AddSingleton<ITextDeducer>(Deducer);
         });
     }
 
@@ -109,6 +113,36 @@ public sealed class FakeReader : IPageReader
         if (Meanwhile is not null) await Meanwhile();
         if (Failure is not null) throw Failure;
         return [.. Lines.Select(l => l.Split(' '))];
+    }
+}
+
+/// <summary>Finds a made-up name, and sets the given words aside, instead of asking the chat model.</summary>
+public sealed class FakeSorter : IPageSorter
+{
+    public PupilName? Name { get; set; }
+    public string[] Outside { get; set; } = [];
+    public Exception? Failure { get; set; }
+
+    public Task<PageParts> SortAsync(PagePhoto photo, IReadOnlyList<IReadOnlyList<ReadWord>> lines, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (Failure is not null) throw Failure;
+        var outside = lines.SelectMany(line => line).Select((word, position) => (word, position)).Where(w => Outside.Contains(w.word.Text)).Select(w => w.position);
+        return Task.FromResult(new PageParts(Name, outside.ToHashSet()));
+    }
+}
+
+/// <summary>Answers with a made-up text, and keeps the copies received.</summary>
+public sealed class FakeDeducer : ITextDeducer
+{
+    public IReadOnlyList<string> Copies { get; private set; } = [];
+    public Exception? Failure { get; set; }
+
+    public Task<string> DeduceAsync(IReadOnlyList<string> copies, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Copies = copies;
+        return Failure is null ? Task.FromResult("Le chat dort.") : throw Failure;
     }
 }
 
@@ -167,12 +201,15 @@ internal static class SchoolRequests
         return (classroom, assignment, [.. students.EnumerateArray().Select(s => s.GetProperty("id").GetInt32())]);
     }
 
-    public static async Task<HttpResponseMessage> SendPageAsync(this HttpClient client, int assignmentId, int studentId, byte[] content)
+    public static Task<HttpResponseMessage> SendPageAsync(this HttpClient client, int assignmentId, int studentId, byte[] content) =>
+        client.SendPhotoAsync($"/api/assignments/{assignmentId}/students/{studentId}/pages", content);
+
+    public static async Task<HttpResponseMessage> SendPhotoAsync(this HttpClient client, string path, byte[]? content = null)
     {
         using var form = new MultipartFormDataContent();
-        using var file = new ByteArrayContent(content);
+        using var file = new ByteArrayContent(content ?? Jpeg);
         file.Headers.ContentType = new MediaTypeHeaderValue("image/jpeg");
         form.Add(file, "file", "photo.jpg");
-        return await client.PostAsync($"/api/assignments/{assignmentId}/students/{studentId}/pages", form);
+        return await client.PostAsync(path, form);
     }
 }

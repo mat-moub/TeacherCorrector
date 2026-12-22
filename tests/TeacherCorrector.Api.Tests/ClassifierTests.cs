@@ -45,6 +45,6 @@ public sealed class ClassifierTests
     private static async Task<IReadOnlyList<GradedWord>> ClassifyAsync(FakeAzure azure)
     {
         using var http = azure.Client();
-        return await new ChatMistakeClassifier(http, Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" })).ClassifyAsync(Words, CancellationToken.None);
+        return await new ChatMistakeClassifier(new(http, Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" }))).ClassifyAsync(Words, CancellationToken.None);
     }
 }

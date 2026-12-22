@@ -3,12 +3,13 @@ import { Link } from 'react-router'
 import type { AssignmentDetail, Copy } from '../../api'
 import { Button, ErrorNote } from '../../components/ui'
 import { count } from '../../format'
+import { CopyPile } from './CopyPile'
 import type { PendingPhoto } from './distribute'
 import { PhotoPicker } from './PhotoPicker'
 import { PhotoThumb } from './PhotoThumb'
 import { usePhotoPile } from './usePhotoPile'
 
-/** The pile of photos being sorted, pupil by pupil, before it is sent. */
+/** The pile of photos before it is sent: by copy, or already sorted pupil by pupil. */
 export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDetail; onSent: () => Promise<void>; onPending: (pending: boolean) => void }) {
   const pile = usePhotoPile(detail, onSent)
   const { progress, sentCount, readyCount } = pile
@@ -16,12 +17,9 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
   const pending = pile.photos.length > 0
   useEffect(() => onPending(pending), [pending, onPending])
 
-  const loose = pile.photosOf(null)
-  const thumbs = (photos: PendingPhoto[], studentId: number | null) => photos.map(photo =>
-    <PhotoThumb key={photo.id} photo={photo} copies={detail.copies} studentId={studentId} disabled={sending} onMove={pile.move} onRemove={pile.remove} />)
   return (
     <>
-      <PhotoPicker disabled={sending} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} onAdd={pile.add} />
+      <PhotoPicker disabled={sending} filing={pile.filing} onFiling={pile.setFiling} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} onAdd={pile.add} />
 
       {sentCount > 0 && !sending && (
         <output className="mb-6 block rounded-md bg-done-soft px-4 py-3 font-semibold text-done">
@@ -29,6 +27,27 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
         </output>
       )}
       {pile.photos.some(p => p.error) && !sending && <div className="mb-6"><ErrorNote>Certaines photos ne sont pas parties. Elles restent dans la liste, avec la raison : corrigez, puis renvoyez.</ErrorNote></div>}
+      {pile.filing === 'name'
+        ? <CopyPile copies={pile.copies} disabled={sending} onRemove={pile.remove} />
+        : <ClassPile detail={detail} pile={pile} sending={sending} />}
+
+      {pending && (
+        <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
+          <p aria-live="polite">{progress ? `Envoi en cours : ${progress.done} sur ${progress.total}` : count(readyCount, 'photo prête', 'photos prêtes')}</p>
+          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink">Envoyer {count(readyCount, 'photo')}</Button>
+        </div>
+      )}
+    </>
+  )
+}
+
+/** The class list, with the photos filed under each pupil. */
+function ClassPile({ detail, pile, sending }: { detail: AssignmentDetail; pile: ReturnType<typeof usePhotoPile>; sending: boolean }) {
+  const loose = pile.photosOf(null)
+  const thumbs = (photos: PendingPhoto[], studentId: number | null) => photos.map(photo =>
+    <PhotoThumb key={photo.id} photo={photo} disabled={sending} onRemove={pile.remove} filing={{ copies: detail.copies, studentId, onMove: pile.move }} />)
+  return (
+    <>
       {loose.length > 0 && (
         <section className="mb-8 rounded-lg bg-margin-soft p-5">
           <h2 className="text-xl">{count(loose.length, 'photo')} à attribuer</h2>
@@ -37,6 +56,7 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
         </section>
       )}
 
+      {detail.copies.length === 0 && <p className="mb-4 text-pencil">Cette classe n’a pas encore d’élèves. <Link className="font-semibold text-ink underline" to={`/classes/${detail.assignment.classroomId}`}>Ajouter des élèves</Link></p>}
       <ul className="border-t border-violet">
         {detail.copies.map(copy => {
           const own = pile.photosOf(copy.studentId)
@@ -52,13 +72,6 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
           )
         })}
       </ul>
-
-      {pending && (
-        <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
-          <p aria-live="polite">{progress ? `Envoi en cours : ${progress.done} sur ${progress.total}` : count(readyCount, 'photo prête', 'photos prêtes')}</p>
-          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink">Envoyer {count(readyCount, 'photo')}</Button>
-        </div>
-      )}
     </>
   )
 }

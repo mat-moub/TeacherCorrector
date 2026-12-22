@@ -1,10 +1,13 @@
+import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../../api'
 import type { Copy } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
-import { Empty, ErrorNote, Loading, PageHead } from '../../components/ui'
+import { Button, Empty, ErrorNote, Loading, PageHead } from '../../components/ui'
+import { fullName } from '../../format'
 import { useLoad, useRefresh } from '../../useLoad'
+import { ChooseStudent } from '../ChooseStudent'
 import { isToCheck, nextCopy } from '../nextCopy'
 import { PageText } from './PageText'
 
@@ -16,6 +19,7 @@ export function CheckCopy() {
   const id = Number(params.id)
   const studentId = Number(params.studentId)
   const { data, error, reload } = useLoad(() => api.assignment(id), String(id))
+  const [choosing, setChoosing] = useState(false)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
 
   const back = `/devoirs/${id}`
@@ -35,11 +39,16 @@ export function CheckCopy() {
   }
   return (
     <>
-      <PageHead title={`${copy.firstName} ${copy.lastName}`} note={`${data.assignment.title}${copy.pageIds.length > 1 ? `, page ${page} sur ${copy.pageIds.length}` : ''}`}>
+      <PageHead title={fullName(copy)} note={`${data.assignment.title}${copy.pageIds.length > 1 ? `, page ${page} sur ${copy.pageIds.length}` : ''}`}>
         {page > 1 && <Link to={`?page=${page - 1}`} className={buttonClass()}>Page précédente</Link>}
         {page < copy.pageIds.length && <Link to={`?page=${page + 1}`} className={buttonClass()}>Page suivante</Link>}
+        {!copy.score?.isApproved && <Button onClick={() => setChoosing(true)}>Changer d’élève</Button>}
         {backLink}
       </PageHead>
+      {choosing && copy.copyId !== null && (
+        <ChooseStudent copyId={copy.copyId} copies={data.copies} onClose={() => setChoosing(false)}
+          onChosen={async chosen => { await reload(); await navigate(`${back}/copies/${chosen}?page=${page}`, { replace: true }) }} />
+      )}
       {copy.score?.isApproved && <p className="mb-4 rounded-md bg-blotter px-4 py-3">La note de cette copie est validée. Pour changer le texte, <Link className="font-semibold underline" to={`${back}/copies/${studentId}/correction`}>rouvrez d’abord la note</Link>.</p>}
       <CheckPage key={pageId} pageId={pageId} copy={copy} onApproved={async () => { await goOn() }} />
     </>
@@ -51,7 +60,7 @@ function CheckPage({ pageId, copy, onApproved }: { pageId: number; copy: Copy; o
   useRefresh(data?.status === 'Pending', reload)
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <PagePhoto pageId={pageId} label={`Copie de ${copy.firstName} ${copy.lastName}`} />
+      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}`} />
       <div className="min-w-0">
         <ErrorNote>{error}</ErrorNote>
         {!data && !error && <Loading />}

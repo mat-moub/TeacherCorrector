@@ -4,14 +4,17 @@ import { Button, ErrorNote } from '../../components/ui'
 import { count } from '../../format'
 import { useChecking } from './useChecking'
 import { WordEditor } from './WordEditor'
-import { addAfter, countDoubts, keepAll, removeLine, replaceWord } from './words'
+import { addAfter, countDoubts, countSetAside, keepAll, putBack, removeLine, replaceWord } from './words'
 import type { Word } from './words'
 
 /** The text read on a page, word by word, until the teacher approves it. */
 export function PageText({ pageId, read, onApproved }: { pageId: number; read: ReadWord[][]; onApproved: () => Promise<void> }) {
   const { lines, selected, select, change, undo, canUndo, error, approve } = useChecking(pageId, read)
   const [approving, setApproving] = useState(false)
+  const [showAll, setShowAll] = useState(false)
   const doubts = countDoubts(lines)
+  const setAside = countSetAside(lines)
+  const shown = showAll ? lines : lines.map(line => line.filter(w => !w.isSetAside)).filter(line => line.length > 0)
   const finish = async () => {
     setApproving(true)
     if (await approve()) await onApproved()
@@ -24,13 +27,15 @@ export function PageText({ pageId, read, onApproved }: { pageId: number; read: R
         <Button disabled={!canUndo} onClick={undo}>Annuler</Button>
       </div>
       <ErrorNote>{error}</ErrorNote>
-      {lines.length === 0 && <p className="text-pencil">Aucun texte sur cette page.</p>}
-      {lines.map(line => {
+      {shown.length === 0 && <p className="text-pencil">Aucun texte sur cette page.</p>}
+      {shown.map(line => {
         const current = line.find(w => w.id === selected)
         return (
           <Fragment key={line[0].id}>
             <p className="flex flex-wrap gap-x-1 border-b border-rule py-1">
-              {line.map(w => <WordButton key={w.id} word={w} selected={w.id === selected} onSelect={() => select(w.id === selected ? undefined : w.id)} />)}
+              {line.map(w => w.isSetAside
+                ? <SetAsideWord key={w.id} word={w} onPutBack={() => change(putBack(lines, w.id))} />
+                : <WordButton key={w.id} word={w} selected={w.id === selected} onSelect={() => select(w.id === selected ? undefined : w.id)} />)}
             </p>
             {current && <WordEditor key={current.id} word={current}
               onReplace={text => change(replaceWord(lines, current.id, text))}
@@ -39,11 +44,26 @@ export function PageText({ pageId, read, onApproved }: { pageId: number; read: R
           </Fragment>
         )
       })}
+      {setAside > 0 && (
+        <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-pencil">
+          <p>{count(setAside, 'mot écarté', 'mots écartés')} : nom, date, titre ou annotations.{showAll ? ' Touchez un mot barré pour le remettre dans le texte.' : ''}</p>
+          <Button aria-pressed={showAll} onClick={() => setShowAll(s => !s)}>{showAll ? 'Masquer' : 'Afficher'}</Button>
+        </div>
+      )}
       <div className="mt-6 flex flex-wrap gap-2">
         <Button tone="primary" disabled={doubts > 0 || approving} onClick={() => void finish()}>Valider la lecture</Button>
         {doubts > 0 && <Button onClick={() => change(keepAll(lines))}>Garder {doubts === 1 ? 'le mot restant' : `les ${doubts} mots restants`}</Button>}
       </div>
     </div>
+  )
+}
+
+function SetAsideWord({ word, onPutBack }: { word: Word; onPutBack: () => void }) {
+  return (
+    <button type="button" aria-label={`Remettre « ${word.text} » dans le texte`} onClick={onPutBack}
+      className="min-h-10 rounded px-1.5 font-school text-lg text-pencil line-through hover:bg-blotter">
+      {word.text}
+    </button>
   )
 }
 

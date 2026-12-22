@@ -18,6 +18,7 @@ public static class ReadingSetup
         services.AddFoundryClient<MistralReader>();
         services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => provider.GetRequiredService<DocumentIntelligenceReader>());
         services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => provider.GetRequiredService<MistralReader>());
+        services.AddTransient<IPageSorter, ChatPageSorter>();
         services.AddScoped<PageReader>();
         services.AddScoped<PageReadingQueue>();
         services.AddScoped<PageReadingService>();

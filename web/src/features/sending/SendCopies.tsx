@@ -35,9 +35,7 @@ export function SendCopies() {
       </div>
       <ErrorNote>{detail.error}</ErrorNote>
       {selected > 0 && !detail.data && !detail.error && <Loading />}
-      {detail.data && (detail.data.copies.length === 0
-        ? <Empty title="Cette classe n'a pas encore d'élèves" action={<Link to={`/classes/${detail.data.assignment.classroomId}`} className={buttonClass('primary')}>Ajouter des élèves</Link>}>Les photos sont rangées par élève.</Empty>
-        : <PhotoPile key={selected} detail={detail.data} onSent={detail.reload} onPending={setLocked} />)}
+      {detail.data && <PhotoPile key={selected} detail={detail.data} onSent={detail.reload} onPending={setLocked} />}
     </>
   )
 }
