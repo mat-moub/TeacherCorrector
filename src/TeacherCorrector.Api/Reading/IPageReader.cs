@@ -1,11 +1,6 @@
-namespace TeacherCorrector.Api.Reading;
+using TeacherCorrector.Api.Foundry;
 
-/// <summary>A photographed page, held in memory because it is sent to several readers.</summary>
-public sealed record PagePhoto(byte[] Content, string ContentType)
-{
-    /// <summary>The photo written in an address, as the models take it.</summary>
-    public string DataUrl => $"data:{ContentType};base64,{Convert.ToBase64String(Content)}";
-}
+namespace TeacherCorrector.Api.Reading;
 
 /// <param name="Place">Null when the reader does not tell where the word is.</param>
 public sealed record SeenWord(string Text, WordPlace? Place = null);

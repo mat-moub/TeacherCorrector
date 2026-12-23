@@ -15,11 +15,7 @@ public sealed class MistralReader(HttpClient http, IOptions<FoundryOptions> opti
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Address);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.ApiKey);
-        request.Content = JsonContent.Create(new Question(options.Value.OcrModel,
-            new("image_url", photo.DataUrl)));
-
-        // Gives the request its length: Azure answers 400 to a body sent in chunks.
-        await request.Content.LoadIntoBufferAsync(ct);
+        request.Content = new PhotoJsonContent(photo, address => new Question(options.Value.OcrModel, new("image_url", address)));
         using var response = await http.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
         meter.AddMistralPage();

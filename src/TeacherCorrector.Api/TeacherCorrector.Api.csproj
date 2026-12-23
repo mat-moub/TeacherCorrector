@@ -3,7 +3,15 @@
   <PropertyGroup>
     <TargetFramework>net10.0</TargetFramework>
     <UserSecretsId>TeacherCorrector.Api</UserSecretsId>
+    <!-- The default of web applications trades memory for speed, on a server that has little of it. -->
+    <ServerGarbageCollection>false</ServerGarbageCollection>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- 200 MB, in bytes. The host stops the application at 512 MB without telling it: the runtime only sees the memory of
+         the whole machine, and would clean up too late. The rest is for the runtime itself, outside this limit. -->
+    <RuntimeHostConfigurationOption Include="System.GC.HeapHardLimit" Value="209715200" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Microsoft.AspNetCore.DataProtection.EntityFrameworkCore" Version="10.0.16" />

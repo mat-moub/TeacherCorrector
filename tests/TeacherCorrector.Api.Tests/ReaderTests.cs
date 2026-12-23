@@ -10,7 +10,7 @@ namespace TeacherCorrector.Api.Tests;
 /// <summary>The two real readers, in front of made-up Azure answers.</summary>
 public sealed class ReaderTests
 {
-    private static readonly PagePhoto Photo = new(SchoolRequests.Jpeg, "image/jpeg");
+    private static readonly PagePhoto Photo = new(() => new MemoryStream(SchoolRequests.Jpeg), "image/jpeg");
     private static readonly IOptions<FoundryOptions> Options = Microsoft.Extensions.Options.Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" });
 
     [Fact]
@@ -46,7 +46,8 @@ public sealed class ReaderTests
             """);
         using var http = azure.Client();
         var isStoredSideways = orientation >= 5;
-        var photo = new PagePhoto(Jpeg(orientation, isStoredSideways ? (200, 400) : (400, 200)), "image/jpeg");
+        var stored = Jpeg(orientation, isStoredSideways ? (200, 400) : (400, 200));
+        var photo = new PagePhoto(() => new MemoryStream(stored), "image/jpeg");
 
         var lines = await new DocumentIntelligenceReader(http, Options, Meter(), NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(photo, CancellationToken.None);
 
@@ -54,11 +55,19 @@ public sealed class ReaderTests
     }
 
     [Fact]
-    public void StoredPhoto_CutAnywhere_IsStillRead()
+    public async Task StoredPhoto_CutAnywhere_IsStillRead()
     {
         var photo = Jpeg(6, (400, 200));
-        Assert.Equal(new StoredPhoto(1, true), StoredPhoto.Read(photo));
-        for (var length = 0; length < photo.Length; length++) Assert.False(StoredPhoto.Read(photo.AsSpan(0, length)).IsWide);
+        Assert.Equal(new StoredPhoto(1, true), await ReadAsync(photo));
+        for (var length = 0; length < photo.Length; length++) Assert.False((await ReadAsync(photo[..length])).IsWide);
+    }
+
+    [Fact]
+    public async Task StoredPhoto_OtherSegments_AreSkipped()
+    {
+        var photo = Jpeg(6, (400, 200));
+        byte[] comment = [0xFF, 0xFE, 0, 5, 0xFF, 0xC0, 0];
+        Assert.Equal(new StoredPhoto(1, true), await ReadAsync([.. photo[..2], .. comment, .. photo[2..]]));
     }
 
     [Fact]
@@ -118,6 +127,12 @@ public sealed class ReaderTests
         var meter = Meter();
         await Record.ExceptionAsync(() => new MistralReader(http, Options, meter).ReadAsync(Photo, CancellationToken.None));
         Assert.Equal(microEuros, meter.Take());
+    }
+
+    private static async Task<StoredPhoto> ReadAsync(byte[] photo)
+    {
+        using var content = new MemoryStream(photo);
+        return await StoredPhoto.ReadAsync(content, CancellationToken.None);
     }
 
     private static AiMeter Meter() => new(Microsoft.Extensions.Options.Options.Create(new CreditOptions()));

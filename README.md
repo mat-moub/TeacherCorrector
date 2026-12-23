@@ -147,7 +147,13 @@ Every page received is read in the background, one at a time, then kept in the d
 four times within the hour; after that, the teacher can ask for it again. The teacher can also cancel a reading that takes
 too long: a call already sent is still billed, but its answer is thrown away. Pages received before the reading was set up
 are read too. A host that puts an idle site to sleep stops the reading with it: it goes on at the next visit, and nothing
-is lost. Two readers hosted by Foundry are compared:
+is lost.
+
+The host gives the application 512 MB and stops it beyond (error 503). A photo is therefore never held whole in memory: it
+goes from the disk to Azure piece by piece (`Foundry/PhotoJsonContent.cs`), and the runtime keeps its own data under
+200 MB (`System.GC.HeapHardLimit`, in the project file).
+
+Two readers hosted by Foundry are compared:
 
 - **Azure Document Intelligence** is the main reader: it keeps most of the pupils' mistakes.
 - **Mistral OCR** is the second one. Wherever it disagrees, the word is marked as doubtful, for the teacher to check.

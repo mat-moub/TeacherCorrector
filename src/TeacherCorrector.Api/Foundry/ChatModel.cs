@@ -7,8 +7,8 @@ namespace TeacherCorrector.Api.Foundry;
 
 /// <summary>A question to the chat model, whose answer follows a JSON schema.</summary>
 /// <param name="Name">The name of the answer, for the model.</param>
-/// <param name="ImageUrl">A photo to look at, as a data address.</param>
-public sealed record ChatQuestion(string Name, string Instructions, string Input, object Schema, string? ImageUrl = null);
+/// <param name="Photo">A photo to look at.</param>
+public sealed record ChatQuestion(string Name, string Instructions, string Input, object Schema, PagePhoto? Photo = null);
 
 /// <summary>Calls the chat model. Nothing is kept by the service, and its answers never reach an error message.</summary>
 public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options, AiMeter meter)
@@ -24,18 +24,12 @@ public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options,
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Address);
         request.Headers.Add("api-key", options.Value.ApiKey);
-        request.Content = JsonContent.Create(new
-        {
-            model = options.Value.ChatModel,
-            store = false,
-            reasoning = new { effort = "low" },
-            instructions = question.Instructions,
-            input = new[] { new { role = "user", content = Parts(question) } },
-            text = new { format = new { type = "json_schema", name = question.Name, strict = true, schema = question.Schema } }
-        });
+        request.Content = question.Photo is { } photo
+            ? new PhotoJsonContent(photo, address => Body(question, address))
+            : JsonContent.Create(Body(question, null));
 
-        // Gives the request its length, as for the readers.
-        await request.Content.LoadIntoBufferAsync(ct);
+        // Gives the request its length, which the photo already has: Azure refuses a body sent in chunks.
+        if (question.Photo is null) await request.Content.LoadIntoBufferAsync(ct);
         using var response = await http.SendAsync(request, ct);
         response.EnsureSuccessStatusCode();
         try
@@ -53,10 +47,20 @@ public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options,
         }
     }
 
-    private static List<object> Parts(ChatQuestion question)
+    private object Body(ChatQuestion question, string? photoAddress) => new
     {
-        var parts = new List<object> { new { type = "input_text", text = question.Input } };
-        if (question.ImageUrl is not null) parts.Add(new { type = "input_image", image_url = question.ImageUrl, detail = "high" });
+        model = options.Value.ChatModel,
+        store = false,
+        reasoning = new { effort = "low" },
+        instructions = question.Instructions,
+        input = new[] { new { role = "user", content = Parts(question.Input, photoAddress) } },
+        text = new { format = new { type = "json_schema", name = question.Name, strict = true, schema = question.Schema } }
+    };
+
+    private static List<object> Parts(string input, string? photoAddress)
+    {
+        var parts = new List<object> { new { type = "input_text", text = input } };
+        if (photoAddress is not null) parts.Add(new { type = "input_image", image_url = photoAddress, detail = "high" });
         return parts;
     }
 

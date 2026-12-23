@@ -1,3 +1,5 @@
+using TeacherCorrector.Api.Foundry;
+
 namespace TeacherCorrector.Api.Reading;
 
 /// <summary>The pupil's name as written on a copy. Pupils often write their first name only.</summary>
