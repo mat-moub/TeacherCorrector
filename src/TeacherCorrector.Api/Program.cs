@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Auth;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
@@ -17,6 +18,7 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
 builder.Services.AddSchoolIdentity();
 builder.Services.AddSchoolServices(builder.Configuration);
 builder.Services.AddFoundry(builder.Configuration);
+builder.Services.AddAiCredits(builder.Configuration);
 builder.Services.AddPageReading();
 builder.Services.AddGrading();
 

@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Services;
 
@@ -7,8 +8,10 @@ namespace TeacherCorrector.Api.Reading;
 /// <summary>
 /// The pages waiting to be read. The queue is the database itself, so a restart loses nothing. It works for the
 /// application and not for a user: this is the one place that reaches pages without <see cref="SchoolAccess"/>.
+/// The pages of a teacher without credit wait, untouched.
 /// </summary>
-public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageReader reader, TimeProvider clock, ILogger<PageReadingQueue> logger)
+public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageReader reader, CreditService credits,
+    TimeProvider clock, ILogger<PageReadingQueue> logger)
 {
     /// <summary>Accepted when a page is sent, but unknown to Document Intelligence: trying again would not help.</summary>
     private const string UnreadableType = "image/webp";
@@ -43,7 +46,9 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
     private async Task<SubmissionPage?> TakeNextAsync(CancellationToken ct)
     {
         var now = clock.GetUtcNow().UtcDateTime;
+        var exhausted = await credits.ExhaustedTeacherIdsAsync(ct);
         var page = await db.SubmissionPages.Where(p => p.ReadingStatus == ReadingStatus.Pending && (p.ReadAfterUtc == null || p.ReadAfterUtc <= now))
+            .Where(p => !exhausted.Contains(p.Submission!.Assignment!.Classroom!.TeacherId))
             .OrderBy(p => p.Id).FirstOrDefaultAsync(ct);
         if (page is null) return null;
 
@@ -60,7 +65,8 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
     {
         using var photo = new MemoryStream();
         await using (var file = store.OpenRead(page.StorageKey)) await file.CopyToAsync(photo, ct);
-        var content = await reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct);
+        var teacherId = await db.Submissions.Where(s => s.Id == page.SubmissionId).Select(s => s.Assignment!.Classroom!.TeacherId).SingleAsync(ct);
+        var content = await credits.SpendAsync(teacherId, () => reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct), ct);
         if (content.Name is not null) await IdentifyAsync(page.SubmissionId, content.Name, ct);
         page.Reading = new() { PageId = page.Id, Lines = ReadingText.Format(content.Lines) };
         page.ReadingStatus = ReadingStatus.Done;

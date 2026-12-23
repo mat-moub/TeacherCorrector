@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
+using TeacherCorrector.Api.Auth;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Reading;
@@ -9,7 +11,7 @@ namespace TeacherCorrector.Api.Grading;
 
 /// <summary>Proposes the dictated text of an assignment. Every score rests on it, so the teacher reads it over before it is saved.</summary>
 public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck photos, [FromKeyedServices(ReaderRole.Second)] IPageReader reader,
-    ITextDeducer deducer, IOptions<FoundryOptions> options, ILogger<ReferenceTextService> logger)
+    ITextDeducer deducer, CreditService credits, ICurrentUser user, IOptions<FoundryOptions> options, ILogger<ReferenceTextService> logger)
 {
     /// <summary>Enough to tell the text from the mistakes, without sending the whole class.</summary>
     private const int MaxCopies = 10;
@@ -22,7 +24,9 @@ public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck
         var contentType = await photos.CheckAsync(photo, ct);
         using var content = new MemoryStream();
         await photo.CopyToAsync(content, ct);
-        var lines = await LimitAsync(limit => reader.ReadAsync(new(content.ToArray(), contentType), limit), options.Value.ReadingTimeoutSeconds, ct);
+        // No assignment here: the person asking pays.
+        var lines = await credits.SpendAsync(user.Id,
+            () => LimitAsync(limit => reader.ReadAsync(new(content.ToArray(), contentType), limit), options.Value.ReadingTimeoutSeconds, ct), ct);
         return lines.Count > 0
             ? string.Join('\n', lines.Select(line => string.Join(' ', line.Select(w => w.Text))))
             : throw SchoolException.Invalid("Aucun texte n'a été lu sur cette photo. Reprenez-la de plus près, bien à plat.");
@@ -36,7 +40,9 @@ public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck
         if (assignment.Kind != AssignmentKind.Dictation) throw SchoolException.Conflict("Seul le texte d'une dictée peut être retrouvé à partir des copies.");
         var copies = await ReadCopiesAsync(assignmentId, ct);
         if (copies.Count == 0) throw SchoolException.Conflict("Aucune copie de ce devoir n'est encore lue. Réessayez quand la lecture sera terminée.");
-        return await LimitAsync(limit => deducer.DeduceAsync(copies, limit), options.Value.ChatTimeoutSeconds, ct);
+        var teacherId = await access.Assignments.Where(a => a.Id == assignmentId).Select(a => a.Classroom!.TeacherId).SingleAsync(ct);
+        return await credits.SpendAsync(teacherId,
+            () => LimitAsync(limit => deducer.DeduceAsync(copies, limit), options.Value.ChatTimeoutSeconds, ct), ct);
     }
 
     /// <summary>The longest copies: they are the least likely to miss the end of the text.</summary>

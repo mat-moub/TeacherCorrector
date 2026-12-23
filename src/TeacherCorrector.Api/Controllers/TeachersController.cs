@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Services;
 
@@ -9,7 +10,7 @@ namespace TeacherCorrector.Api.Controllers;
 [ApiController]
 [Authorize(Roles = Roles.Administrator)]
 [Route("api/teachers")]
-public sealed class TeachersController(TeacherService teachers) : ControllerBase
+public sealed class TeachersController(TeacherService teachers, CreditService credits) : ControllerBase
 {
     [HttpGet]
     public Task<List<TeacherDto>> ListAsync(CancellationToken ct) => teachers.ListAsync(ct);
@@ -22,6 +23,13 @@ public sealed class TeachersController(TeacherService teachers) : ControllerBase
     public async Task<IActionResult> UpdateAsync(string id, TeacherRequest request, CancellationToken ct)
     {
         await teachers.UpdateAsync(id, request, ct);
+        return NoContent();
+    }
+
+    [HttpPost("{id}/credits")]
+    public async Task<IActionResult> GrantCreditsAsync(string id, CreditGrantRequest request, CancellationToken ct)
+    {
+        await credits.GrantAsync(id, request.Credits, ct);
         return NoContent();
     }
 

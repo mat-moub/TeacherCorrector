@@ -6,6 +6,7 @@ import { buttonClass } from '../components/buttonClass'
 import { ErrorNote, Extra, Loading, PageHead, Received } from '../components/ui'
 import { count, formatDay } from '../format'
 import { useLoad } from '../useLoad'
+import { CreditMeter } from './CreditMeter'
 
 export function Dashboard({ session }: { session: Session }) {
   const { data, error } = useLoad(async () => {
@@ -50,6 +51,7 @@ export function Dashboard({ session }: { session: Session }) {
       )}
       {waiting.length > 0 && <Group title="Copies attendues" assignments={waiting} send />}
       {complete.length > 0 && <Group title="Copies toutes reçues" assignments={complete} />}
+      <CreditMeter />
     </>
   )
 }

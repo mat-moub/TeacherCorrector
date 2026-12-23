@@ -4,7 +4,9 @@ export type AssignmentKind = 'Dictation' | 'Maths'
 export const kindLabels: Record<AssignmentKind, string> = { Dictation: 'Dictée', Maths: 'Maths' }
 
 export interface Session { id: string; firstName: string; lastName: string; email: string; isAdministrator: boolean }
-export interface Teacher { id: string; firstName: string; lastName: string; email: string; isActive: boolean; isAdministrator: boolean; classrooms: number }
+/** The AI credits of an account for the current week; `renewsOn` is the Monday when they come back. */
+export interface Credits { remaining: number; total: number; renewsOn: string }
+export interface Teacher { id: string; firstName: string; lastName: string; email: string; isActive: boolean; isAdministrator: boolean; classrooms: number; credits: Credits }
 export interface TeacherInput { firstName: string; lastName: string; email: string; password?: string; isActive: boolean }
 export interface Classroom { id: number; name: string; level: Level; teacherId: string; teacherName: string; students: number; assignments: number }
 export interface ClassroomInput { name: string; level: Level; teacherId?: string }
@@ -27,7 +29,8 @@ export interface CopyScore { value: number; isApproved: boolean }
 export interface Copy { copyId: number | null; studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
 /** A copy whose pupil is not known yet, with the name read on it when there is one. */
 export interface UnassignedCopy { copyId: number; firstName: string | null; lastName: string | null; suggestedStudentId: number | null; reading: ReadingStatus | null; pageIds: number[] }
-export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[] }
+/** `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
+export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; isReadingPaused: boolean }
 
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
@@ -74,6 +77,9 @@ export const api = {
   login: (email: string, password: string, remember: boolean) => request<Session>('POST', 'session', { email, password, remember }),
   logout: () => request<void>('DELETE', 'session'),
   changePassword: (currentPassword: string, newPassword: string) => request<void>('PUT', 'session/password', { currentPassword, newPassword }),
+
+  credits: () => request<Credits>('GET', 'credits'),
+  grantCredits: (teacherId: string, credits: number) => request<void>('POST', `teachers/${teacherId}/credits`, { credits }),
 
   teachers: () => request<Teacher[]>('GET', 'teachers'),
   saveTeacher: (input: TeacherInput, id?: string) => request<void>(id ? 'PUT' : 'POST', id ? `teachers/${id}` : 'teachers', input),

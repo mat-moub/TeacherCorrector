@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
@@ -8,7 +9,8 @@ using TeacherCorrector.Api.Reading;
 
 namespace TeacherCorrector.Api.Services;
 
-public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService copies, GradingLock gradings, IOptions<FoundryOptions> foundry)
+public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService copies, GradingLock gradings, CreditService credits,
+    IOptions<FoundryOptions> foundry)
 {
     public Task<List<AssignmentDto>> ListAsync(CancellationToken ct) =>
         Summarize(access.Assignments.OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)).ToListAsync(ct);
@@ -27,7 +29,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
             .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(DictationScore.Score(g.Points, g.Length, assignment.MaxScore), g.IsApproved), ct);
         var withoutCopy = students.Where(s => !received.ContainsKey(s.Id)).ToList();
         return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
-            [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))]);
+            [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))], await IsReadingPausedAsync(assignment, submissions, ct));
     }
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)
@@ -60,6 +62,13 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var assignment = await access.AssignmentAsync(id, ct);
         db.Assignments.Remove(assignment);
         await copies.SaveDeletionAsync(s => s.AssignmentId == id, ct);
+    }
+
+    private async Task<bool> IsReadingPausedAsync(Assignment assignment, List<Submission> submissions, CancellationToken ct)
+    {
+        if (!submissions.Exists(s => ReadingOf(s.Pages) == ReadingStatus.Pending)) return false;
+        var teacherId = await db.Classrooms.Where(c => c.Id == assignment.ClassroomId).Select(c => c.TeacherId).SingleAsync(ct);
+        return (await credits.BalanceAsync(teacherId, ct)).Remaining == 0;
     }
 
     private static void Apply(Assignment assignment, AssignmentRequest request)

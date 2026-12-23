@@ -47,6 +47,28 @@ public enum ReadingStatus
     Checked
 }
 
+/// <summary>What the AI calls made for a teacher cost, in millionths of a euro. It holds nothing about the copies.</summary>
+public sealed class AiCharge
+{
+    public long Id { get; set; }
+    public required string TeacherId { get; set; }
+
+    /// <summary>The Monday of the week it counts in.</summary>
+    public DateOnly WeekStart { get; set; }
+    public long MicroEuros { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>Credits that an administrator added to one week of an account.</summary>
+public sealed class CreditGrant
+{
+    public int Id { get; set; }
+    public required string TeacherId { get; set; }
+    public DateOnly WeekStart { get; set; }
+    public int Credits { get; set; }
+    public DateTime CreatedUtc { get; set; }
+}
+
 public sealed class Classroom
 {
     public int Id { get; set; }

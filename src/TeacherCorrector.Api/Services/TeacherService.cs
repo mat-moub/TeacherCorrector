@@ -2,20 +2,22 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 
 namespace TeacherCorrector.Api.Services;
 
 /// <summary>Manages the accounts. Only administrators reach it: the controller enforces the role.</summary>
-public sealed class TeacherService(AppDbContext db, UserManager<ApplicationUser> users, ICurrentUser current)
+public sealed class TeacherService(AppDbContext db, UserManager<ApplicationUser> users, ICurrentUser current, CreditService credits)
 {
     public async Task<List<TeacherDto>> ListAsync(CancellationToken ct)
     {
         var administrators = (await users.GetUsersInRoleAsync(Roles.Administrator)).Select(u => u.Id).ToHashSet();
         var rows = await db.Users.OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
             .Select(u => new { User = u, Classrooms = db.Classrooms.Count(c => c.TeacherId == u.Id) }).ToListAsync(ct);
+        var balances = await credits.BalancesAsync([.. rows.Select(r => r.User.Id)], ct);
         return [.. rows.Select(r => new TeacherDto(r.User.Id, r.User.FirstName, r.User.LastName, r.User.Email!, r.User.IsActive,
-            administrators.Contains(r.User.Id), r.Classrooms))];
+            administrators.Contains(r.User.Id), r.Classrooms, balances[r.User.Id]))];
     }
 
     public async Task<string> CreateAsync(TeacherRequest request, CancellationToken ct)

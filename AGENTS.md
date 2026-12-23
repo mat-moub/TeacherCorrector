@@ -20,6 +20,7 @@ src/TeacherCorrector.Api/
   Reading/         OCR of the pages: the two readers, their comparison, the words set aside, the pupil's name, the queue
   Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes
   Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
+  Credits/         Weekly AI quota of each teacher: cost of the calls, balance, credits added
   Data/            Entities, AppDbContext, EF Core migrations
 tests/             xUnit tests: the real application on in-memory SQLite
 web/src/
@@ -65,7 +66,9 @@ the same way.
    never published. Never display its values.
 8. **Database.** Every schema change is a migration. Do not edit a migration that was already shared. The application
    applies them when it starts, in production too: point out every new one before the push, above all if it deletes data.
-9. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`, and the photos (`Storage:Path`) outside `wwwroot`: a
+9. **AI calls.** Every one goes through `CreditService.SpendAsync`, which refuses it without credit and charges the
+   teacher. The interface shows credits, never money.
+10. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`, and the photos (`Storage:Path`) outside `wwwroot`: a
    deployment must never erase files on the server.
 
 ## SOLID, as applied here

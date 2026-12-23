@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Microsoft.Extensions.Options;
+using TeacherCorrector.Api.Credits;
 
 namespace TeacherCorrector.Api.Foundry;
 
@@ -10,7 +11,7 @@ namespace TeacherCorrector.Api.Foundry;
 public sealed record ChatQuestion(string Name, string Instructions, string Input, object Schema, string? ImageUrl = null);
 
 /// <summary>Calls the chat model. Nothing is kept by the service, and its answers never reach an error message.</summary>
-public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options)
+public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options, AiMeter meter)
 {
     private static readonly Uri Address = new("/openai/v1/responses", UriKind.Relative);
 
@@ -40,6 +41,8 @@ public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options)
         try
         {
             var reply = await response.Content.ReadFromJsonAsync<Reply>(ct);
+            // Billed even when the answer cannot be used.
+            if (reply?.Usage is { } usage) meter.AddChat(usage.InputTokens, usage.OutputTokens);
             var text = reply?.Output.SelectMany(o => o.Content ?? []).FirstOrDefault(c => c.Text is not null)?.Text;
             return JsonSerializer.Deserialize<T>(text ?? "", Json) ?? throw new JsonException();
         }
@@ -57,7 +60,9 @@ public sealed class ChatModel(HttpClient http, IOptions<FoundryOptions> options)
         return parts;
     }
 
-    private sealed record Reply(IReadOnlyList<Output> Output);
+    private sealed record Reply(IReadOnlyList<Output> Output, Usage? Usage);
+
+    private sealed record Usage([property: JsonPropertyName("input_tokens")] int InputTokens, [property: JsonPropertyName("output_tokens")] int OutputTokens);
 
     private sealed record Output(IReadOnlyList<Content>? Content);
 

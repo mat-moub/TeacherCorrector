@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -11,6 +12,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using TeacherCorrector.Api.Auth;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Grading;
 using TeacherCorrector.Api.Reading;
@@ -33,6 +35,9 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
 
     /// <summary>Empty to run the application without the reading, as before its setup.</summary>
     public string ReadingKey { get; init; } = "test-key";
+
+    /// <summary>What each teacher may spend on AI in a week, in euros. The default is the one of the application.</summary>
+    public decimal WeeklyBudget { get; init; } = 5;
 
     public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), "teachercorrector-tests", Guid.NewGuid().ToString("N"));
 
@@ -73,17 +78,19 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         builder.UseSetting("Storage:Path", StoragePath);
         builder.UseSetting("OpenAI:Endpoint", "https://reading.test/openai/v1");
         builder.UseSetting("OpenAI:ApiKey", ReadingKey);
+        builder.UseSetting("Credits:WeeklyBudgetInEuros", WeeklyBudget.ToString(CultureInfo.InvariantCulture));
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
             services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(PageReadingWorker)));
             services.AddSingleton<TimeProvider>(Clock);
-            services.AddKeyedSingleton<IPageReader>(ReaderRole.Main, MainReader);
-            services.AddKeyedSingleton<IPageReader>(ReaderRole.Second, SecondReader);
+            // The fakes report their calls to the meter of the request, as the real clients do.
+            services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => MainReader.BilledBy(provider, meter => meter.AddDocumentIntelligencePage()));
+            services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => SecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddSingleton<IPageSorter>(Sorter);
-            services.AddSingleton<IMistakeClassifier>(Classifier);
-            services.AddSingleton<ITextDeducer>(Deducer);
+            services.AddTransient<IMistakeClassifier>(Classifier.BilledBy);
+            services.AddTransient<ITextDeducer>(Deducer.BilledBy);
         });
     }
 
@@ -109,12 +116,22 @@ public sealed class FakeReader : IPageReader
     /// <summary>What happens while the page is being read.</summary>
     public Func<Task>? Meanwhile { get; set; }
 
+    private Action? bill;
+
+    public FakeReader BilledBy(IServiceProvider provider, Action<AiMeter> price)
+    {
+        var meter = provider.GetRequiredService<AiMeter>();
+        bill = () => price(meter);
+        return this;
+    }
+
     public async Task<IReadOnlyList<IReadOnlyList<SeenWord>>> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Calls++;
         if (Meanwhile is not null) await Meanwhile();
         if (Failure is not null) throw Failure;
+        bill?.Invoke();
         return [.. Lines.Select(l => l.Split(' ').Select(w => new SeenWord(w, Place)).ToList())];
     }
 }
@@ -140,11 +157,19 @@ public sealed class FakeDeducer : ITextDeducer
 {
     public IReadOnlyList<string> Copies { get; private set; } = [];
     public Exception? Failure { get; set; }
+    private AiMeter? meter;
+
+    public FakeDeducer BilledBy(IServiceProvider provider)
+    {
+        meter = provider.GetRequiredService<AiMeter>();
+        return this;
+    }
 
     public Task<string> DeduceAsync(IReadOnlyList<string> copies, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Copies = copies;
+        meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
         return Failure is null ? Task.FromResult("Le chat dort.") : throw Failure;
     }
 }
@@ -157,11 +182,20 @@ public sealed class FakeClassifier : IMistakeClassifier
     /// <summary>What happens while the model is answering.</summary>
     public Func<Task>? Meanwhile { get; set; }
 
+    private AiMeter? meter;
+
+    public FakeClassifier BilledBy(IServiceProvider provider)
+    {
+        meter = provider.GetRequiredService<AiMeter>();
+        return this;
+    }
+
     public async Task<IReadOnlyList<GradedWord>> ClassifyAsync(IReadOnlyList<GradedWord> words, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         if (Meanwhile is not null) await Meanwhile();
         if (Failure is not null) throw Failure;
+        meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
         return [.. words.Select(w => w.Mistake is { Category: null } mistake ? w with { Mistake = mistake with { Category = MistakeCategory.Homophone } } : w)];
     }
 }
@@ -173,11 +207,16 @@ public sealed class TestClock : TimeProvider
 
     public void Advance(TimeSpan by) => offset += by;
 
+    public void MoveTo(DateTimeOffset moment) => offset = moment - base.GetUtcNow();
+
     public override DateTimeOffset GetUtcNow() => base.GetUtcNow() + offset;
 }
 
 internal static class SchoolRequests
 {
+    /// <summary>Output tokens of the chat model worth one credit, at the prices of the application.</summary>
+    public const int TokensForOneCredit = 10_000;
+
     public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
     public static async Task<JsonElement> JsonAsync(this HttpClient client, string path) => await client.GetFromJsonAsync<JsonElement>(path);

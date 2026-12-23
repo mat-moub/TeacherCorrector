@@ -7,8 +7,8 @@ import { ChooseStudent } from './ChooseStudent'
 import { PageThumbs } from './PageThumbs'
 
 /** The copies sent without a pupil: being read, or waiting for the teacher to say whose they are. */
-export function UnassignedCopies({ unassigned, copies, onView, onAssigned }: {
-  unassigned: UnassignedCopy[]; copies: Copy[]; onView: (copy: UnassignedCopy, page: number) => void; onAssigned: () => Promise<void>
+export function UnassignedCopies({ unassigned, copies, paused, onView, onAssigned }: {
+  unassigned: UnassignedCopy[]; copies: Copy[]; paused: boolean; onView: (copy: UnassignedCopy, page: number) => void; onAssigned: () => Promise<void>
 }) {
   const [choosing, setChoosing] = useState<UnassignedCopy>()
   if (unassigned.length === 0) return null
@@ -18,7 +18,7 @@ export function UnassignedCopies({ unassigned, copies, onView, onAssigned }: {
       <ul className="mt-2">
         {unassigned.map((copy, i) => (
           <li key={copy.copyId} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule py-2 last:border-b-0">
-            <span className="min-w-44 flex-1"><Status copy={copy} /></span>
+            <span className="min-w-44 flex-1"><Status copy={copy} paused={paused} /></span>
             <PageThumbs pageIds={copy.pageIds} owner={`de la copie à attribuer ${i + 1}`} onView={page => onView(copy, page)} />
             <Button aria-label={`Choisir l’élève de la copie à attribuer ${i + 1}`} onClick={() => setChoosing(copy)}><UserCheck size={20} aria-hidden /><span>Choisir <Extra>l’élève</Extra></span></Button>
           </li>
@@ -32,8 +32,8 @@ export function UnassignedCopies({ unassigned, copies, onView, onAssigned }: {
   )
 }
 
-function Status({ copy }: { copy: UnassignedCopy }) {
+function Status({ copy, paused }: { copy: UnassignedCopy; paused: boolean }) {
   if (copy.firstName) return <>Nom lu : <b className="font-school text-lg">{copy.firstName} {copy.lastName}</b>{copy.suggestedStudentId === null && <span className="block text-sm text-pencil">Cet élève a peut-être déjà une copie pour ce devoir.</span>}</>
-  if (copy.reading === 'Pending') return <span className="text-pencil">Recherche du nom…</span>
+  if (copy.reading === 'Pending') return <span className="text-pencil">{paused ? 'En attente de crédits' : 'Recherche du nom…'}</span>
   return <>Aucun nom reconnu</>
 }

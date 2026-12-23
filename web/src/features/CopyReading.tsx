@@ -8,7 +8,7 @@ import { Button, ErrorNote, Extra } from '../components/ui'
 import { fullName } from '../format'
 
 /** Where the automatic reading of a copy stands, with another try when it failed. */
-export function CopyReading({ assignmentId, copy, onRetried }: { assignmentId: number; copy: Copy; onRetried: () => Promise<void> }) {
+export function CopyReading({ assignmentId, copy, paused, onRetried }: { assignmentId: number; copy: Copy; paused: boolean; onRetried: () => Promise<void> }) {
   const [retrying, setRetrying] = useState(false)
   const [error, setError] = useState<string>()
   const retry = async () => {
@@ -25,7 +25,7 @@ export function CopyReading({ assignmentId, copy, onRetried }: { assignmentId: n
   }
   const name = fullName(copy)
   const checking = `/devoirs/${assignmentId}/copies/${copy.studentId}`
-  if (copy.reading === 'Pending') return <span className="flex items-center gap-1.5 text-sm text-pencil"><HourglassMedium size={18} aria-hidden />Lecture en cours…</span>
+  if (copy.reading === 'Pending') return <span className="flex items-center gap-1.5 text-sm text-pencil"><HourglassMedium size={18} aria-hidden />{paused ? 'En attente de crédits' : 'Lecture en cours…'}</span>
   if (copy.reading === 'Done') return <Link to={checking} className={buttonClass()} aria-label={`Vérifier la lecture de la copie de ${name}`}><Eye size={20} aria-hidden /><span>Vérifier <Extra>la lecture</Extra></span></Link>
   if (copy.reading === 'Checked') return <Link to={checking} className="inline-flex min-h-11 items-center gap-1.5 font-semibold text-done underline" aria-label={`Revoir la lecture de la copie de ${name}`}><CheckCircle size={20} aria-hidden /><span><Extra>Lecture</Extra> <span className="inline-block max-sm:first-letter:uppercase">vérifiée</span></span></Link>
   if (copy.reading !== 'Failed') return null

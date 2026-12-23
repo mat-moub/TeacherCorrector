@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Reading;
 
@@ -24,7 +25,7 @@ public sealed class ReaderTests
             """);
         using var http = azure.Client();
 
-        var lines = await new DocumentIntelligenceReader(http, Options, NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(Photo, CancellationToken.None);
+        var lines = await new DocumentIntelligenceReader(http, Options, Meter(), NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(Photo, CancellationToken.None);
 
         Assert.Equal(["Le", "chat", "dort"], Assert.Single(lines).Select(w => w.Text));
         Assert.Equal($"DELETE {FakeAzure.Result}", azure.Requests[^1]);
@@ -47,7 +48,7 @@ public sealed class ReaderTests
         var isStoredSideways = orientation >= 5;
         var photo = new PagePhoto(Jpeg(orientation, isStoredSideways ? (200, 400) : (400, 200)), "image/jpeg");
 
-        var lines = await new DocumentIntelligenceReader(http, Options, NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(photo, CancellationToken.None);
+        var lines = await new DocumentIntelligenceReader(http, Options, Meter(), NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(photo, CancellationToken.None);
 
         Assert.Equal(new WordPlace(0.1, 0.1, 0.2, 0.1), Assert.Single(Assert.Single(lines)).Place);
     }
@@ -65,7 +66,7 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("""{"status":"failed"}""");
         using var http = azure.Client();
-        var reader = new DocumentIntelligenceReader(http, Options, NullLogger<DocumentIntelligenceReader>.Instance);
+        var reader = new DocumentIntelligenceReader(http, Options, Meter(), NullLogger<DocumentIntelligenceReader>.Instance);
         await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(Photo, CancellationToken.None));
         Assert.Equal($"DELETE {FakeAzure.Result}", azure.Requests[^1]);
     }
@@ -75,7 +76,7 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("""{"pages":[{"markdown":"# Dictée\n\n| **Le** | chat |\n| --- | --- |\n\ndort."}]}""");
         using var http = azure.Client();
-        var lines = await new MistralReader(http, Options).ReadAsync(Photo, CancellationToken.None);
+        var lines = await new MistralReader(http, Options, Meter()).ReadAsync(Photo, CancellationToken.None);
         Assert.Equal(["Dictée", "Le chat", "dort."], lines.Select(l => string.Join(' ', l.Select(w => w.Text))));
     }
 
@@ -84,7 +85,7 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("""{"pages":[]}""");
         using var http = azure.Client();
-        await new MistralReader(http, Options).ReadAsync(Photo, CancellationToken.None);
+        await new MistralReader(http, Options, Meter()).ReadAsync(Photo, CancellationToken.None);
         Assert.False(azure.SentInChunks);
     }
 
@@ -93,8 +94,33 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("{}", HttpStatusCode.TooManyRequests);
         using var http = azure.Client();
-        await Assert.ThrowsAsync<HttpRequestException>(() => new MistralReader(http, Options).ReadAsync(Photo, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => new MistralReader(http, Options, Meter()).ReadAsync(Photo, CancellationToken.None));
     }
+
+    [Fact]
+    public async Task DocumentIntelligence_AnalysisAccepted_IsCounted_EvenWhenItFails()
+    {
+        using var azure = new FakeAzure("""{"status":"failed"}""");
+        using var http = azure.Client();
+        var meter = Meter();
+        var reader = new DocumentIntelligenceReader(http, Options, meter, NullLogger<DocumentIntelligenceReader>.Instance);
+        await Assert.ThrowsAsync<HttpRequestException>(() => reader.ReadAsync(Photo, CancellationToken.None));
+        Assert.Equal(1500, meter.Take());
+    }
+
+    [Theory]
+    [InlineData(HttpStatusCode.OK, 4000)]
+    [InlineData(HttpStatusCode.TooManyRequests, 0)]
+    public async Task Mistral_Page_IsCountedOnlyWhenRead(HttpStatusCode status, long microEuros)
+    {
+        using var azure = new FakeAzure("""{"pages":[]}""", status);
+        using var http = azure.Client();
+        var meter = Meter();
+        await Record.ExceptionAsync(() => new MistralReader(http, Options, meter).ReadAsync(Photo, CancellationToken.None));
+        Assert.Equal(microEuros, meter.Take());
+    }
+
+    private static AiMeter Meter() => new(Microsoft.Extensions.Options.Options.Create(new CreditOptions()));
 
     /// <summary>The start of a photo: the note on its orientation, in big-endian order, then its size.</summary>
     private static byte[] Jpeg(byte orientation, (int Width, int Height) size) =>
