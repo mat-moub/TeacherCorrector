@@ -7,7 +7,7 @@ import { buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
 import type { Pages } from '../../components/PageTurner'
 import type { Spot } from '../../components/spot'
-import { Button, Empty, ErrorNote, Extra, Loading, PageHead } from '../../components/ui'
+import { Button, Empty, ErrorNote, Extra, Loading, PageHead, Working } from '../../components/ui'
 import { fullName } from '../../format'
 import { useLoad, useRefresh } from '../../useLoad'
 import { ChooseStudent } from '../ChooseStudent'
@@ -65,7 +65,7 @@ function CheckPage({ pageId, copy, pages, onApproved }: { pageId: number; copy: 
       <div className="min-w-0">
         <ErrorNote>{error}</ErrorNote>
         {!data && !error && <Loading />}
-        {data?.status === 'Pending' && <p className="text-pencil">Cette page n'est pas encore lue. Le texte apparaîtra ici.</p>}
+        {data?.status === 'Pending' && <p className="text-pencil"><Working>Cette page n'est pas encore lue. Le texte apparaîtra ici.</Working></p>}
         {data?.status === 'Failed' && <p>Cette page n'a pas pu être lue. Relancez la lecture depuis la page du devoir.</p>}
         {(data?.status === 'Done' || data?.status === 'Checked') && <PageText pageId={pageId} read={data.lines} onLook={setSpot} onApproved={onApproved} />}
       </div>

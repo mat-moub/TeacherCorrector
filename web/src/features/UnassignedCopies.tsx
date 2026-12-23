@@ -1,7 +1,7 @@
 import { UserCheck } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Copy, UnassignedCopy } from '../api'
-import { Button, Extra } from '../components/ui'
+import { Button, Extra, Working } from '../components/ui'
 import { count } from '../format'
 import { ChooseStudent } from './ChooseStudent'
 import { PageThumbs } from './PageThumbs'
@@ -34,6 +34,6 @@ export function UnassignedCopies({ unassigned, copies, paused, onView, onAssigne
 
 function Status({ copy, paused }: { copy: UnassignedCopy; paused: boolean }) {
   if (copy.firstName) return <>Nom lu : <b className="font-school text-lg">{copy.firstName} {copy.lastName}</b>{copy.suggestedStudentId === null && <span className="block text-sm text-pencil">Cet élève a peut-être déjà une copie pour ce devoir.</span>}</>
-  if (copy.reading === 'Pending') return <span className="text-pencil">{paused ? 'En attente de crédits' : 'Recherche du nom…'}</span>
+  if (copy.reading === 'Pending') return paused ? <span className="text-pencil">En attente de crédits</span> : <Working className="text-pencil">Recherche du nom…</Working>
   return <>Aucun nom reconnu</>
 }

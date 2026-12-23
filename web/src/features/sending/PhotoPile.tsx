@@ -2,7 +2,7 @@ import { PaperPlaneTilt } from '@phosphor-icons/react'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import type { AssignmentDetail, Copy } from '../../api'
-import { Button, ErrorNote } from '../../components/ui'
+import { Button, ErrorNote, ProgressBar, Working } from '../../components/ui'
 import { count } from '../../format'
 import { CopyPile } from './CopyPile'
 import type { PendingPhoto } from './distribute'
@@ -29,13 +29,14 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
       )}
       {pile.photos.some(p => p.error) && !sending && <div className="mb-6"><ErrorNote>Certaines photos ne sont pas parties. Elles restent dans la liste, avec la raison : corrigez, puis renvoyez.</ErrorNote></div>}
       {pile.filing === 'name'
-        ? <CopyPile copies={pile.copies} disabled={sending} onRemove={pile.remove} />
+        ? <CopyPile copies={pile.copies} disabled={sending} sendingId={pile.sendingId} onRemove={pile.remove} />
         : <ClassPile detail={detail} pile={pile} sending={sending} />}
 
       {pending && (
         <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
-          <p aria-live="polite">{progress ? `Envoi en cours : ${progress.done} sur ${progress.total}` : count(readyCount, 'photo prête', 'photos prêtes')}</p>
-          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink"><PaperPlaneTilt size={20} aria-hidden />Envoyer {count(readyCount, 'photo')}</Button>
+          <p aria-live="polite">{progress ? <Working>Envoi en cours : {progress.done} sur {progress.total}</Working> : count(readyCount, 'photo prête', 'photos prêtes')}</p>
+          <Button busy={sending} disabled={readyCount === 0} onClick={pile.send} className="text-ink"><PaperPlaneTilt size={20} aria-hidden />Envoyer {count(readyCount, 'photo')}</Button>
+          {progress && <div className="w-full pr-2"><ProgressBar done={progress.done} total={progress.total} className="bg-white/25" fill="bg-white" /></div>}
         </div>
       )}
     </>
@@ -46,7 +47,7 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
 function ClassPile({ detail, pile, sending }: { detail: AssignmentDetail; pile: ReturnType<typeof usePhotoPile>; sending: boolean }) {
   const loose = pile.photosOf(null)
   const thumbs = (photos: PendingPhoto[], studentId: number | null) => photos.map(photo =>
-    <PhotoThumb key={photo.id} photo={photo} disabled={sending} onRemove={pile.remove} filing={{ copies: detail.copies, studentId, onMove: pile.move }} />)
+    <PhotoThumb key={photo.id} photo={photo} disabled={sending} sending={photo.id === pile.sendingId} onRemove={pile.remove} filing={{ copies: detail.copies, studentId, onMove: pile.move }} />)
   return (
     <>
       {loose.length > 0 && (

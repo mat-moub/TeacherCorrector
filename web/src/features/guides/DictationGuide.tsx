@@ -5,7 +5,7 @@ import { Link } from 'react-router'
 import { api } from '../../api'
 import type { FollowedDictation } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
-import { Button, ErrorNote, Loading } from '../../components/ui'
+import { Button, ErrorNote, Loading, Working } from '../../components/ui'
 import { count } from '../../format'
 import { useLoad } from '../../useLoad'
 import { AssignmentForm } from '../AssignmentForm'
@@ -37,7 +37,7 @@ function Steps({ guides: { dictation: { stepsDone, followed } }, reload, run }: 
         </Step>
         <Step number={3} stepsDone={stepsDone} title="Vérifier ce qui a été lu" about="Les mots douteux sont surlignés. Vous les comparez à la photo, l’un après l’autre.">
           {followed?.isReading
-            ? <p role="status" className="mt-4 font-semibold">Les copies sont en cours de lecture…</p>
+            ? <p role="status" className="mt-4 font-semibold"><Working>Les copies sont en cours de lecture…</Working></p>
             : followed && <NextCopy followed={followed} icon={<Eye size={20} aria-hidden />} action="Vérifier une copie" />}
         </Step>
         <Step number={4} stepsDone={stepsDone} title="Valider la note"
@@ -93,7 +93,7 @@ function TryExample({ onTry }: { onTry: () => Promise<void> }) {
   return (
     <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 border-t border-rule pt-4">
       <p className="min-w-56 flex-1"><b>Pas de copies sous la main ?</b> <span className="text-pencil">Essayez avec trois copies d’exemple. Les élèves sont inventés et aucun crédit n’est dépensé.</span></p>
-      <Button disabled={busy} onClick={async () => { setBusy(true); await onTry(); setBusy(false) }}>Utiliser l’exemple</Button>
+      <Button busy={busy} onClick={async () => { setBusy(true); await onTry(); setBusy(false) }}>Utiliser l’exemple</Button>
     </div>
   )
 }

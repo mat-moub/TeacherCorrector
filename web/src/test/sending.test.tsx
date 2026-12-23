@@ -106,3 +106,24 @@ describe('the application', () => {
     expect(sent.slice(3)).toEqual(['/api/assignments/7/pages?copyId=50', '/api/assignments/7/pages?copyId=50'])
   })
 })
+
+describe('the progress of a sending', () => {
+  it('shows which photo is leaving, until it has left', async () => {
+    let answer: (response: Response) => void = () => undefined
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
+      if (init.method === 'POST') return new Promise<Response>(resolve => { answer = resolve })
+      if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
+      if (url === '/api/assignments') return json([assignment])
+      return json({ assignment, referenceText: '', copies: [], unassigned: [] })
+    }))
+    render(<MemoryRouter initialEntries={['/envoi?devoir=7']}><App /></MemoryRouter>)
+    await userEvent.upload(await screen.findByLabelText('Photos des copies'), [photo('a').file])
+    await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
+    expect(screen.getByText('Envoi en cours : 0 sur 1')).toBeInTheDocument()
+    expect(screen.getByLabelText('Envoi de la photo a.jpg')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Envoyer 1 photo' })).toBeDisabled()
+    answer(json({ id: 1, copyId: 50 }, 201))
+    expect(await screen.findByText('1 photo envoyée.', { exact: false })).toBeInTheDocument()
+    expect(screen.queryByText(/Envoi en cours/)).not.toBeInTheDocument()
+  })
+})

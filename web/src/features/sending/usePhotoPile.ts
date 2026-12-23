@@ -15,6 +15,7 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
   const [pagesPerCopy, setPagesPerCopy] = useState(1)
   const [progress, setProgress] = useState<{ done: number; total: number }>()
   const [sentCount, setSentCount] = useState(0)
+  const [sendingId, setSendingId] = useState<string>()
   const previews = usePreviews()
   useLeaveWarning(photos.length > 0)
 
@@ -43,6 +44,7 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
   })
 
   const sendOne = async <T,>(photo: PendingPhoto, post: () => Promise<T>) => {
+    setSendingId(photo.id)
     try {
       const sent = await post()
       remove(photo)
@@ -50,6 +52,8 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
     } catch (e) {
       update(photo.id, { error: (e as Error).message })
       return undefined
+    } finally {
+      setSendingId(undefined)
     }
   }
 
@@ -98,7 +102,7 @@ export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<voi
   }
 
   return {
-    photos, copies, filing, absent, pagesPerCopy, progress, sentCount,
+    photos, copies, filing, absent, pagesPerCopy, progress, sentCount, sendingId,
     photosOf: (studentId: number | null) => photos.filter(p => places.get(p.id) === studentId),
     readyCount: filing === 'name' ? photos.length : photos.filter(p => places.get(p.id) != null).length,
     send: filing === 'name' ? sendByName : sendInOrder,

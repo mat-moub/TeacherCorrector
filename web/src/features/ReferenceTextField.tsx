@@ -3,7 +3,7 @@ import { useRef, useState } from 'react'
 import { api } from '../api'
 import { TextArea } from '../components/fields'
 import { imageTypes } from '../components/imageTypes'
-import { Button, ErrorNote, Extra } from '../components/ui'
+import { Button, ErrorNote, Extra, Working } from '../components/ui'
 
 /** The dictated text: typed, read on a photo, or found from the copies. Proposed texts are always read over here before they are saved. */
 export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
@@ -40,7 +40,7 @@ export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
           if (file) void propose('Lecture de la photo…', () => api.readText(file))
         }} />
       </div>
-      {busy && <output className="text-pencil">{busy}</output>}
+      {busy && <output className="text-pencil"><Working>{busy}</Working></output>}
       {proposed && !busy && <p className="rounded-md bg-blotter px-4 py-3">Relisez bien ce texte avant d’enregistrer : toutes les notes en dépendent. Retirez le titre s’il n’a pas été dicté.</p>}
       <ErrorNote>{error}</ErrorNote>
     </div>

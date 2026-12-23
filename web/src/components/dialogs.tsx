@@ -49,7 +49,7 @@ export function FormDialog({ title, save, saveIcon: SaveIcon = Check, onSave, on
         <ErrorNote>{error}</ErrorNote>
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Annuler</Button>
-          <Button type="submit" tone="primary" disabled={busy}><SaveIcon size={20} aria-hidden />{save}</Button>
+          <Button type="submit" tone="primary" busy={busy}><SaveIcon size={20} aria-hidden />{save}</Button>
         </div>
       </form>
     </Dialog>
