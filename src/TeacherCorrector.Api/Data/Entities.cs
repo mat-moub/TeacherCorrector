@@ -15,6 +15,25 @@ public sealed class ApplicationUser : IdentityUser
 
     /// <summary>An inactive account keeps its classes but can no longer sign in.</summary>
     public bool IsActive { get; set; } = true;
+
+    /// <summary>Null for a teacher who works on their own: nobody else sees their classes.</summary>
+    public int? SchoolId { get; set; }
+    public School? School { get; set; }
+}
+
+/// <summary>Teachers who share their classes with the person heading their school.</summary>
+public sealed class School
+{
+    public int Id { get; set; }
+    public required string Name { get; set; }
+
+    /// <summary>What a teacher types to join. The head can renew it, which detaches nobody.</summary>
+    public required string JoinCode { get; set; }
+
+    /// <summary>Always one of its teachers, and the head of no other school.</summary>
+    public required string HeadId { get; set; }
+    public ApplicationUser? Head { get; set; }
+    public List<ApplicationUser> Teachers { get; } = [];
 }
 
 public enum SchoolLevel

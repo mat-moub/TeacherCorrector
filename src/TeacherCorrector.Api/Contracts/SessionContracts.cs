@@ -6,4 +6,5 @@ public sealed record LoginRequest([Required] string Email, [Required] string Pas
 
 public sealed record PasswordRequest([Required] string CurrentPassword, [Required] string NewPassword);
 
-public sealed record SessionDto(string Id, string FirstName, string LastName, string Email, bool IsAdministrator);
+/// <param name="IsHead">They head a school, whose teachers' classes they see.</param>
+public sealed record SessionDto(string Id, string FirstName, string LastName, string Email, bool IsAdministrator, bool IsHead);

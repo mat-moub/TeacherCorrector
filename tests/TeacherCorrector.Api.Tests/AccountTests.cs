@@ -46,10 +46,29 @@ public sealed class AccountTests : IDisposable
     [InlineData("/api/assignments")]
     [InlineData("/api/teachers")]
     [InlineData("/api/pages/1/image")]
+    [InlineData("/api/school")]
+    [InlineData("/api/school/teachers")]
+    [InlineData("/api/schools")]
     public async Task SchoolData_WithoutSession_IsRefused(string path)
     {
         using var client = await app.ClientAsync();
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.GetAsync(path)).StatusCode);
+    }
+
+    [Theory]
+    [InlineData("POST", "/api/school/preview")]
+    [InlineData("PUT", "/api/school")]
+    [InlineData("DELETE", "/api/school")]
+    [InlineData("POST", "/api/school/code")]
+    [InlineData("DELETE", "/api/school/teachers/1")]
+    [InlineData("POST", "/api/schools")]
+    [InlineData("PUT", "/api/schools/1")]
+    [InlineData("DELETE", "/api/schools/1")]
+    public async Task SchoolChange_WithoutSession_IsRefused(string method, string path)
+    {
+        using var client = await app.ClientAsync();
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { code = "7K2M-9QXD", name = "École", headId = "1" }) };
+        Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(request)).StatusCode);
     }
 
     [Fact]

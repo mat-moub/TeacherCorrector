@@ -1,12 +1,16 @@
 using Microsoft.AspNetCore.Identity;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Auth;
 
-/// <summary>Creates the roles, and the first administrator from the "Admin" section while there is none.</summary>
-public sealed class AdministratorSeeder(UserManager<ApplicationUser> users, RoleManager<IdentityRole> roles, IConfiguration configuration,
-    ILogger<AdministratorSeeder> logger)
+/// <summary>Creates the roles, and the first administrator from the "Admin" section while there is none, at the head of a first school.</summary>
+public sealed class AdministratorSeeder(UserManager<ApplicationUser> users, RoleManager<IdentityRole> roles, SchoolService schools,
+    IConfiguration configuration, ILogger<AdministratorSeeder> logger)
 {
+    /// <summary>Until the administrator gives it its own. The migration that added the schools uses the same name.</summary>
+    private const string FirstSchoolName = "École principale";
+
     public async Task SeedAsync()
     {
         foreach (var role in new[] { Roles.Administrator, Roles.Teacher })
@@ -22,6 +26,7 @@ public sealed class AdministratorSeeder(UserManager<ApplicationUser> users, Role
         var admin = new ApplicationUser { UserName = email, Email = email, EmailConfirmed = true, FirstName = "Compte", LastName = "Administrateur" };
         Check(await users.CreateAsync(admin, password));
         Check(await users.AddToRoleAsync(admin, Roles.Administrator));
+        await schools.OpenAsync(new(FirstSchoolName, admin.Id), CancellationToken.None);
         logger.LogInformation("The first administrator was created");
     }
 
