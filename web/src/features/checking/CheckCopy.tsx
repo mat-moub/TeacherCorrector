@@ -1,11 +1,13 @@
+import { ArrowLeft, UserSwitch } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router'
 import { api } from '../../api'
 import type { Copy } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
+import type { Pages } from '../../components/PageTurner'
 import type { Spot } from '../../components/spot'
-import { Button, Empty, ErrorNote, Loading, PageHead } from '../../components/ui'
+import { Button, Empty, ErrorNote, Extra, Loading, PageHead } from '../../components/ui'
 import { fullName } from '../../format'
 import { useLoad, useRefresh } from '../../useLoad'
 import { ChooseStudent } from '../ChooseStudent'
@@ -27,8 +29,7 @@ export function CheckCopy() {
   const copy = data.copies.find(c => c.studentId === studentId)
   const page = Math.max(1, Number(search.get('page')) || 1)
   const pageId = copy?.pageIds[page - 1]
-  const backLink = <Link to={back} className={buttonClass()}>Retour au devoir</Link>
-  if (!copy || pageId === undefined) return <Empty title="Page introuvable" action={backLink}>Cette copie n'a pas cette page. Elle a peut-être été supprimée.</Empty>
+  if (!copy || pageId === undefined) return <Empty title="Page introuvable" action={<Link to={back} className={buttonClass()}><ArrowLeft size={20} aria-hidden />Retour au devoir</Link>}>Cette copie n'a pas cette page. Elle a peut-être été supprimée.</Empty>
 
   const goOn = async () => {
     if (page < copy.pageIds.length) return navigate(`?page=${page + 1}`)
@@ -40,29 +41,27 @@ export function CheckCopy() {
   }
   return (
     <>
-      <PageHead title={fullName(copy)} note={`${data.assignment.title}${copy.pageIds.length > 1 ? `, page ${page} sur ${copy.pageIds.length}` : ''}`}>
-        {page > 1 && <Link to={`?page=${page - 1}`} className={buttonClass()}>Page précédente</Link>}
-        {page < copy.pageIds.length && <Link to={`?page=${page + 1}`} className={buttonClass()}>Page suivante</Link>}
-        {!copy.score?.isApproved && <Button onClick={() => setChoosing(true)}>Changer d’élève</Button>}
-        {backLink}
+      <PageHead title={fullName(copy)} note={data.assignment.title} back={{ to: back, label: 'Retour au devoir' }}>
+        {!copy.score?.isApproved && <Button onClick={() => setChoosing(true)}><UserSwitch size={20} aria-hidden /><Extra>Changer d’élève</Extra></Button>}
       </PageHead>
       {choosing && copy.copyId !== null && (
         <ChooseStudent copyId={copy.copyId} copies={data.copies} onClose={() => setChoosing(false)}
           onChosen={async chosen => { await reload(); await navigate(`${back}/copies/${chosen}?page=${page}`, { replace: true }) }} />
       )}
       {copy.score?.isApproved && <p className="mb-4 rounded-md bg-blotter px-4 py-3">La note de cette copie est validée. Pour changer le texte, <Link className="font-semibold underline" to={`${back}/copies/${studentId}/correction`}>rouvrez d’abord la note</Link>.</p>}
-      <CheckPage key={pageId} pageId={pageId} copy={copy} onApproved={async () => { await goOn() }} />
+      <CheckPage key={pageId} pageId={pageId} copy={copy} onApproved={async () => { await goOn() }}
+        pages={{ index: page - 1, count: copy.pageIds.length, onTurn: index => void navigate(`?page=${index + 1}`) }} />
     </>
   )
 }
 
-function CheckPage({ pageId, copy, onApproved }: { pageId: number; copy: Copy; onApproved: () => Promise<void> }) {
+function CheckPage({ pageId, copy, pages, onApproved }: { pageId: number; copy: Copy; pages: Pages; onApproved: () => Promise<void> }) {
   const { data, error, reload } = useLoad(() => api.reading(pageId), String(pageId))
   const [spot, setSpot] = useState<Spot>()
   useRefresh(data?.status === 'Pending', reload)
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}`} spot={spot} />
+    <div className="grid gap-2 lg:grid-cols-2 lg:gap-8">
+      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}`} spot={spot} pages={pages} />
       <div className="min-w-0">
         <ErrorNote>{error}</ErrorNote>
         {!data && !error && <Loading />}

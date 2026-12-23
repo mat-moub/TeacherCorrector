@@ -5,7 +5,7 @@ import { api } from '../api'
 import type { Student } from '../api'
 import { ConfirmDialog, FormDialog } from '../components/dialogs'
 import { Field, TextArea } from '../components/fields'
-import { Button, Empty, ErrorNote, IconButton, Loading, PageHead } from '../components/ui'
+import { Button, Empty, ErrorNote, Extra, IconButton, Loading, PageHead } from '../components/ui'
 import { count, parseStudents } from '../format'
 import { useLoad } from '../useLoad'
 import { ClassroomForm } from './ClassroomForm'
@@ -24,12 +24,12 @@ export function ClassroomPage() {
   const { classroom, students } = data
   if (!classroom) return <Empty title="Cette classe n'existe plus" action={<Link className="font-semibold underline" to="/classes">Voir les classes</Link>}>Elle a peut-être été supprimée, ou confiée à un autre enseignant.</Empty>
 
-  const add = <Button tone="primary" onClick={() => setOpen('add')}><Plus size={20} aria-hidden />Ajouter des élèves</Button>
+  const add = <Button tone="primary" onClick={() => setOpen('add')}><Plus size={20} aria-hidden /><span>Ajouter <Extra>des élèves</Extra></span></Button>
   return (
     <>
       <PageHead title={classroom.name} note={`${classroom.level}, ${classroom.teacherName}, ${count(students.length, 'élève')}`}>
-        <Button onClick={() => setOpen('edit')}>Modifier</Button>
-        <Button tone="danger" onClick={() => setOpen('delete')}>Supprimer</Button>
+        <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>
+        <Button tone="danger" onClick={() => setOpen('delete')}><Trash size={20} aria-hidden /><Extra>Supprimer</Extra></Button>
         {students.length > 0 && add}
       </PageHead>
       <ErrorNote>{error}</ErrorNote>

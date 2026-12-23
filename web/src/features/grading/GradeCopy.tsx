@@ -1,10 +1,11 @@
+import { ArrowLeft, ArrowRight, BookOpenText } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../../api'
 import type { Copy } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
-import { Button, Empty, ErrorNote, Loading, PageHead } from '../../components/ui'
+import { Empty, ErrorNote, Extra, Loading, PageHead } from '../../components/ui'
 import { fullName } from '../../format'
 import { useLoad } from '../../useLoad'
 import { isToGrade, nextCopy } from '../nextCopy'
@@ -21,8 +22,7 @@ export function GradeCopy() {
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
 
   const copy = data.copies.find(c => c.studentId === studentId)
-  const backLink = <Link to={`/devoirs/${id}`} className={buttonClass()}>Retour au devoir</Link>
-  if (!copy || copy.pageIds.length === 0) return <Empty title="Copie introuvable" action={backLink}>Cet élève n'a pas de copie pour ce devoir. Elle a peut-être été supprimée.</Empty>
+  if (!copy || copy.pageIds.length === 0) return <Empty title="Copie introuvable" action={<Link to={`/devoirs/${id}`} className={buttonClass()}><ArrowLeft size={20} aria-hidden />Retour au devoir</Link>}>Cet élève n'a pas de copie pour ce devoir. Elle a peut-être été supprimée.</Empty>
 
   const next = nextCopy(data.copies, studentId, isToGrade)
   const goOn = async () => {
@@ -32,10 +32,9 @@ export function GradeCopy() {
   }
   return (
     <>
-      <PageHead title={fullName(copy)} note={`${data.assignment.title}, correction`}>
-        {backLink}
-        <Link to={`/devoirs/${id}/copies/${studentId}`} className={buttonClass()}>Revoir la lecture</Link>
-        {next && <Link to={`/devoirs/${id}/copies/${next.studentId}/correction`} className={buttonClass()}>Copie suivante</Link>}
+      <PageHead title={fullName(copy)} note={`${data.assignment.title}, correction`} back={{ to: `/devoirs/${id}`, label: 'Retour au devoir' }}>
+        <Link to={`/devoirs/${id}/copies/${studentId}`} className={buttonClass()}><BookOpenText size={20} aria-hidden /><Extra>Revoir la lecture</Extra></Link>
+        {next && <Link to={`/devoirs/${id}/copies/${next.studentId}/correction`} className={buttonClass()}><Extra>Copie suivante</Extra><ArrowRight size={20} aria-hidden /></Link>}
       </PageHead>
       <CopyGrading key={studentId} assignmentId={id} copy={copy} onApproved={goOn} />
     </>
@@ -52,16 +51,10 @@ function CopyGrading({ assignmentId, copy, onApproved }: { assignmentId: number;
     if (next) setPage(Math.max(0, copy.pageIds.indexOf(next.pageId)))
   }
   return (
-    <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}, page ${page + 1}`} spot={target?.pageId === pageId ? target.spot : undefined} />
+    <div className="grid gap-3 lg:grid-cols-2 lg:gap-8">
+      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}, page ${page + 1}`} spot={target?.pageId === pageId ? target.spot : undefined}
+        pages={{ index: page, count: copy.pageIds.length, onTurn: setPage }} />
       <div className="min-w-0">
-        {copy.pageIds.length > 1 && (
-          <div className="mb-4 flex flex-wrap items-center gap-2">
-            <Button disabled={page === 0} onClick={() => setPage(p => p - 1)}>Page précédente</Button>
-            <Button disabled={page === copy.pageIds.length - 1} onClick={() => setPage(p => p + 1)}>Page suivante</Button>
-            <span className="text-pencil">Page {page + 1} sur {copy.pageIds.length}</span>
-          </div>
-        )}
         {!data && (error ? <ErrorNote>{error}</ErrorNote> : <Loading />)}
         {data && <GradingPanel assignmentId={assignmentId} studentId={copy.studentId} proposed={data} onLook={look} onApproved={onApproved} />}
       </div>

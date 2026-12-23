@@ -1,6 +1,7 @@
+import { UserCheck } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Copy, UnassignedCopy } from '../api'
-import { Button } from '../components/ui'
+import { Button, Extra } from '../components/ui'
 import { count } from '../format'
 import { ChooseStudent } from './ChooseStudent'
 import { PageThumbs } from './PageThumbs'
@@ -19,7 +20,7 @@ export function UnassignedCopies({ unassigned, copies, onView, onAssigned }: {
           <li key={copy.copyId} className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 border-b border-rule py-2 last:border-b-0">
             <span className="min-w-44 flex-1"><Status copy={copy} /></span>
             <PageThumbs pageIds={copy.pageIds} owner={`de la copie à attribuer ${i + 1}`} onView={page => onView(copy, page)} />
-            <Button aria-label={`Choisir l’élève de la copie à attribuer ${i + 1}`} onClick={() => setChoosing(copy)}>Choisir l’élève</Button>
+            <Button aria-label={`Choisir l’élève de la copie à attribuer ${i + 1}`} onClick={() => setChoosing(copy)}><UserCheck size={20} aria-hidden /><span>Choisir <Extra>l’élève</Extra></span></Button>
           </li>
         ))}
       </ul>

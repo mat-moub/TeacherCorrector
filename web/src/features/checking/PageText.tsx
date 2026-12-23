@@ -1,7 +1,9 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { ArrowCounterClockwise, Check, CheckCircle, Checks, Eye, EyeSlash } from '@phosphor-icons/react'
+import { useEffect, useMemo, useState } from 'react'
 import type { ReadWord } from '../../api'
 import type { Spot } from '../../components/spot'
-import { Button, ErrorNote } from '../../components/ui'
+import { Button, Dock, ErrorNote, Extra, ToolButton } from '../../components/ui'
+import { inSightClass, useInSight } from '../../components/useInSight'
 import { count } from '../../format'
 import { useChecking } from './useChecking'
 import { WordEditor } from './WordEditor'
@@ -31,40 +33,44 @@ export function PageText({ pageId, read, onLook, onApproved }: Props) {
     if (await approve()) await onApproved()
     setApproving(false)
   }
+  const current = lines.flat().find(w => w.id === selected)
+  const undoTool = <ToolButton label="Annuler la dernière correction" icon={<ArrowCounterClockwise size={22} aria-hidden />} disabled={!canUndo} onClick={undo}>Annuler</ToolButton>
   return (
     <div>
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p aria-live="polite" className={`font-semibold ${doubts === 0 ? 'text-done' : ''}`}>{doubts === 0 ? 'Aucun mot à vérifier' : `Encore ${count(doubts, 'mot')} à vérifier`}</p>
-        <Button disabled={!canUndo} onClick={undo}>Annuler</Button>
+      <div className="mb-2 flex min-h-11 flex-wrap items-center justify-between gap-2">
+        <p aria-live="polite" className={`flex items-center gap-1.5 font-semibold ${doubts === 0 ? 'text-done' : ''}`}>
+          {doubts === 0 ? <><CheckCircle size={22} aria-hidden />Aucun mot à vérifier</> : `${count(doubts, 'mot')} à vérifier`}
+        </p>
+        {doubts > 1 && <Button onClick={() => change(keepAll(lines))}><Checks size={20} aria-hidden />Tout garder</Button>}
       </div>
       <ErrorNote>{error}</ErrorNote>
       {shown.length === 0 && <p className="text-pencil">Aucun texte sur cette page.</p>}
-      {shown.map(line => {
-        const current = line.find(w => w.id === selected)
-        return (
-          <Fragment key={line[0].id}>
-            <p className="flex flex-wrap gap-x-1 border-b border-rule py-1">
-              {line.map(w => w.isSetAside
-                ? <SetAsideWord key={w.id} word={w} onPutBack={() => change(putBack(lines, w.id))} />
-                : <WordButton key={w.id} word={w} selected={w.id === selected} onSelect={() => select(w.id === selected ? undefined : w.id)} />)}
-            </p>
-            {current && <WordEditor key={current.id} word={current}
-              onReplace={text => change(replaceWord(lines, current.id, text))}
-              onAdd={text => change(addAfter(lines, current.id, text))}
-              onRemoveLine={() => change(removeLine(lines, current.id))} />}
-          </Fragment>
-        )
-      })}
+      {shown.map(line => (
+        <p key={line[0].id} className="flex flex-wrap gap-x-1 border-b border-rule py-1">
+          {line.map(w => w.isSetAside
+            ? <SetAsideWord key={w.id} word={w} onPutBack={() => change(putBack(lines, w.id))} />
+            : <WordButton key={w.id} word={w} selected={w.id === selected} onSelect={() => select(w.id === selected ? undefined : w.id)} />)}
+        </p>
+      ))}
       {setAside > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-pencil">
           <p>{count(setAside, 'mot écarté', 'mots écartés')} : nom, date, titre ou annotations.{showAll ? ' Touchez un mot barré pour le remettre dans le texte.' : ''}</p>
-          <Button aria-pressed={showAll} onClick={() => setShowAll(s => !s)}>{showAll ? 'Masquer' : 'Afficher'}</Button>
+          <Button aria-pressed={showAll} onClick={() => setShowAll(s => !s)}>{showAll ? <><EyeSlash size={20} aria-hidden />Masquer</> : <><Eye size={20} aria-hidden />Afficher</>}</Button>
         </div>
       )}
-      <div className="mt-6 flex flex-wrap gap-2">
-        <Button tone="primary" disabled={doubts > 0 || approving} onClick={() => void finish()}>Valider la lecture</Button>
-        {doubts > 0 && <Button onClick={() => change(keepAll(lines))}>Garder {doubts === 1 ? 'le mot restant' : `les ${doubts} mots restants`}</Button>}
-      </div>
+      {current
+        ? <WordEditor key={current.id} word={current} undo={undoTool}
+            onReplace={text => change(replaceWord(lines, current.id, text))}
+            onAdd={text => change(addAfter(lines, current.id, text))}
+            onRemoveLine={() => change(removeLine(lines, current.id))} />
+        : (
+          <Dock label="Fin de la lecture">
+            <div className="flex items-center gap-2">
+              {undoTool}
+              <Button tone="primary" className="flex-1" disabled={doubts > 0 || approving} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la lecture</Extra></span></Button>
+            </div>
+          </Dock>
+        )}
     </div>
   )
 }
@@ -79,10 +85,11 @@ function SetAsideWord({ word, onPutBack }: { word: Word; onPutBack: () => void }
 }
 
 function WordButton({ word, selected, onSelect }: { word: Word; selected: boolean; onSelect: () => void }) {
+  const ref = useInSight(selected)
   const look = word.isDoubtful ? 'bg-margin-soft underline decoration-margin decoration-dashed underline-offset-4' : 'hover:bg-blotter'
   return (
-    <button type="button" aria-pressed={selected} aria-label={word.isDoubtful ? `${word.text}, à vérifier` : word.text} onClick={onSelect}
-      className={`min-h-10 rounded px-1.5 font-school text-lg ${look} ${selected ? 'ring-2 ring-ink' : ''}`}>
+    <button ref={ref} type="button" aria-pressed={selected} aria-label={word.isDoubtful ? `${word.text}, à vérifier` : word.text} onClick={onSelect}
+      className={`min-h-10 rounded px-1.5 font-school text-lg ${inSightClass} ${look} ${selected ? 'ring-2 ring-ink' : ''}`}>
       {word.text}
     </button>
   )

@@ -66,6 +66,16 @@ it('shows the score before the kinds of mistakes, then saves what the teacher ch
   ])
 })
 
+it('changes the kind of a mistake with one tap on its letter', async () => {
+  const saved = open(async () => json(proposal('Spelling')))
+  await userEvent.click(await screen.findByRole('button', { name: /^« cha ».*Orthographe/ }))
+  expect(screen.getByRole('button', { name: 'Orthographe' })).toHaveAttribute('aria-pressed', 'true')
+  await userEvent.click(screen.getByRole('button', { name: 'Orthographe' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Homophone' }))
+  expect(await screen.findByRole('button', { name: /^« cha ».*Homophone/ })).toBeInTheDocument()
+  expect(saved).toEqual([{ length: 3, hasCareBonus: false, mistakes: [{ position: 1, category: 'Homophone', isCounted: true }] }])
+})
+
 it('shows the chosen mistake on the photo of its page', async () => {
   const proposed = proposal('Spelling')
   proposed.words[0].spot = { pageId: 10, place: { left: 0.125, top: 0.5, width: 0.125, height: 0.0625 } }
@@ -105,7 +115,7 @@ it('keeps the grading usable when the kinds are not found, and tries again', asy
   await userEvent.click(await screen.findByRole('button', { name: /type à préciser/ }))
   category = 'Spelling'
   await userEvent.click(await screen.findByRole('button', { name: 'Réessayer' }))
-  expect(await screen.findByRole('button', { name: /Orthographe/ })).toBeInTheDocument()
+  expect(await screen.findByRole('button', { name: /^« cha ».*Orthographe/ })).toBeInTheDocument()
 
   const length = screen.getByLabelText('Nombre de mots demandés à l’élève')
   await userEvent.clear(length)

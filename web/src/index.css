@@ -3,6 +3,13 @@
 @import '@fontsource-variable/atkinson-hyperlegible-next';
 @import 'tailwindcss';
 
+/* On a phone, the keyboard leaves little room: only the copy and what is being typed keep their place. */
+@custom-variant typing {
+  @media (max-height: 35rem) and (width < 64rem) {
+    :root:has(input:not([type='checkbox']):focus, textarea:focus) & { @slot; }
+  }
+}
+
 /* The French school notebook: fountain-pen ink on white paper, a red margin, violet and blue ruling. */
 @theme {
   --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
@@ -23,6 +30,9 @@
 }
 
 @layer base {
+  /* The bottom bar of a phone. What sticks to the bottom of the screen sits on it. */
+  :root { --nav-height: 3.75rem; }
+  @media (width >= 64rem) { :root { --nav-height: 0px; } }
   html { color-scheme: light; background: var(--color-paper); }
   body { margin: 0; color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { font-family: var(--font-school); font-weight: 700; text-wrap: balance; }

@@ -2,7 +2,7 @@ import { Camera, Images } from '@phosphor-icons/react'
 import { useRef, useState } from 'react'
 import { Select } from '../../components/fields'
 import { imageTypes } from '../../components/imageTypes'
-import { Button } from '../../components/ui'
+import { Button, Extra } from '../../components/ui'
 import { count } from '../../format'
 import type { Filing } from './usePhotoPile'
 
@@ -26,8 +26,8 @@ export function PhotoPicker({ disabled, filing, onFiling, pagesPerCopy, onPagesP
         ? 'L’élève est retrouvé grâce au nom écrit sur sa copie, et ajouté à la classe s’il n’y est pas encore. En cas de doute, c’est vous qui choisissez.'
         : 'Gardez la pile dans l’ordre alphabétique de la classe : chaque photo est rangée à la suite, chez l’élève suivant.'}</p>
       <div className="flex flex-wrap items-end gap-3">
-        <Button tone="primary" disabled={disabled} onClick={() => camera.current?.click()}><Camera size={20} aria-hidden />Prendre une photo</Button>
-        <Button disabled={disabled} onClick={() => files.current?.click()}><Images size={20} aria-hidden />Choisir des photos</Button>
+        <Button tone="primary" disabled={disabled} onClick={() => camera.current?.click()}><Camera size={20} aria-hidden /><span><Extra>Prendre une</Extra> <span className="inline-block max-sm:first-letter:uppercase">photo</span></span></Button>
+        <Button disabled={disabled} onClick={() => files.current?.click()}><Images size={20} aria-hidden /><span>Choisir <Extra>des photos</Extra></span></Button>
         <input ref={camera} hidden type="file" accept={imageTypes} capture="environment" onChange={e => pick(e.target)} />
         <input ref={files} hidden type="file" accept={imageTypes} multiple aria-label="Photos des copies" onChange={e => pick(e.target)} />
         <div className="w-60">

@@ -1,4 +1,5 @@
 import type { GradedWord } from '../../api'
+import { inSightClass, useInSight } from '../../components/useInSight'
 import { categories } from './categories'
 
 interface Props {
@@ -21,6 +22,7 @@ export function GradedText({ words, selected, onSelect }: Props) {
 }
 
 function MistakeButton({ word, selected, onSelect }: { word: GradedWord; selected: boolean; onSelect: () => void }) {
+  const ref = useInSight(selected)
   const { written, expected, mistake } = word
   const category = mistake?.category ? categories[mistake.category] : undefined
   const counted = mistake?.isCounted && word.isWithinLength
@@ -29,8 +31,8 @@ function MistakeButton({ word, selected, onSelect }: { word: GradedWord; selecte
     category?.label ?? 'type à préciser', counted ? 'compte' : 'ne compte pas',
   ].join(', ')
   return (
-    <button type="button" aria-label={label} aria-pressed={selected} onClick={onSelect}
-      className={`grid min-h-11 min-w-8 justify-items-center rounded px-1 py-1 ${counted ? 'bg-margin-soft' : 'bg-blotter text-pencil'} ${selected ? 'ring-2 ring-ink' : ''}`}>
+    <button ref={ref} type="button" aria-label={label} aria-pressed={selected} onClick={onSelect}
+      className={`grid min-h-11 min-w-8 justify-items-center rounded px-1 py-1 ${inSightClass} ${counted ? 'bg-margin-soft' : 'bg-blotter text-pencil'} ${selected ? 'ring-2 ring-ink' : ''}`}>
       <span className={written ? `underline underline-offset-4 ${counted ? 'decoration-margin decoration-2' : 'decoration-dotted'}` : ''}>{written ?? `[${expected}]`}</span>
       <span aria-hidden className={`font-sans text-sm font-bold ${counted ? 'text-[#9c1638]' : ''}`}>{category?.letter ?? '?'}</span>
     </button>

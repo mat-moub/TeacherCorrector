@@ -4,7 +4,7 @@ import { api } from '../api'
 import type { Session, Teacher } from '../api'
 import { ConfirmDialog, FormDialog } from '../components/dialogs'
 import { Field } from '../components/fields'
-import { Button, ErrorNote, IconButton, Loading, PageHead } from '../components/ui'
+import { Button, ErrorNote, Extra, IconButton, Loading, PageHead } from '../components/ui'
 import { count } from '../format'
 import { useLoad } from '../useLoad'
 
@@ -15,7 +15,7 @@ export function Teachers({ session }: { session: Session }) {
   return (
     <>
       <PageHead title="Enseignants" note="Chaque enseignant ne voit que ses classes et ses copies.">
-        <Button tone="primary" onClick={() => setEditing('new')}><Plus size={20} aria-hidden />Ajouter un enseignant</Button>
+        <Button tone="primary" onClick={() => setEditing('new')}><Plus size={20} aria-hidden /><span>Ajouter <Extra>un enseignant</Extra></span></Button>
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
       {!data && !error && <Loading />}

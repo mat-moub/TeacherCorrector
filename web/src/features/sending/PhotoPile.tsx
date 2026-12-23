@@ -1,3 +1,4 @@
+import { PaperPlaneTilt } from '@phosphor-icons/react'
 import { useEffect } from 'react'
 import { Link } from 'react-router'
 import type { AssignmentDetail, Copy } from '../../api'
@@ -34,7 +35,7 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
       {pending && (
         <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
           <p aria-live="polite">{progress ? `Envoi en cours : ${progress.done} sur ${progress.total}` : count(readyCount, 'photo prête', 'photos prêtes')}</p>
-          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink">Envoyer {count(readyCount, 'photo')}</Button>
+          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink"><PaperPlaneTilt size={20} aria-hidden />Envoyer {count(readyCount, 'photo')}</Button>
         </div>
       )}
     </>
