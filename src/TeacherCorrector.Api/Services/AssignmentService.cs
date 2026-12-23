@@ -21,7 +21,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var assignment = await access.AssignmentAsync(id, ct);
         var summary = await Summarize(db.Assignments.Where(a => a.Id == id)).SingleAsync(ct);
         var students = await db.Students.Where(s => s.ClassroomId == assignment.ClassroomId)
-            .OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ThenBy(s => s.Id).ToListAsync(ct);
+            .InClassOrder().ToListAsync(ct);
         var submissions = await db.Submissions.Include(s => s.Pages).Where(s => s.AssignmentId == id).OrderBy(s => s.Id).ToListAsync(ct);
         var received = submissions.Where(s => s.StudentId is not null).ToDictionary(s => s.StudentId!.Value);
         var scores = await db.CopyGradings.Where(g => g.Submission!.AssignmentId == id && g.Submission.StudentId != null)

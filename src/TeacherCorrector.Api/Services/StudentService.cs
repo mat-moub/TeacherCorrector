@@ -10,7 +10,7 @@ public sealed class StudentService(AppDbContext db, SchoolAccess access, Submiss
 
     public Task<List<StudentDto>> ListAsync(int? classroomId, CancellationToken ct) =>
         access.Students.Where(s => classroomId == null || s.ClassroomId == classroomId)
-            .OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ThenBy(s => s.Id)
+            .InClassOrder()
             .Select(s => new StudentDto(s.Id, s.FirstName, s.LastName, s.ClassroomId, s.Classroom!.Name)).ToListAsync(ct);
 
     /// <summary>Adds one student or a whole class list.</summary>

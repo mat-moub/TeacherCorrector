@@ -39,7 +39,7 @@ export function CopyReading({ assignmentId, copy, paused, onChanged }: { assignm
   if (copy.reading !== 'Failed') return null
   return (
     <>
-      <span className="flex items-center gap-1.5 rounded bg-margin-soft px-2 py-0.5 text-sm font-semibold text-[#9c1638]"><WarningCircle size={18} aria-hidden />Copie non lue</span>
+      <span className="flex items-center gap-1.5 rounded bg-margin-soft px-2 py-0.5 text-sm font-semibold text-alert"><WarningCircle size={18} aria-hidden />Copie non lue</span>
       <Button busy={retrying} aria-label={`Relancer la lecture de la copie de ${name}`} onClick={() => void retry()}><ArrowClockwise size={20} aria-hidden />Relancer</Button>
       <ErrorNote>{error}</ErrorNote>
     </>

@@ -44,7 +44,7 @@ const Bar = ({ credits: { remaining, total }, className }: { credits: Credits; c
 )
 
 const NoCredit = () => (
-  <p className="mt-2 rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">
+  <p className="mt-2 rounded-md bg-margin-soft px-4 py-3 text-alert">
     Plus de crédit cette semaine : les copies envoyées attendent et les aides automatiques sont arrêtées. L’administrateur peut en attribuer d’autres.
   </p>
 )

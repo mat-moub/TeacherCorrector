@@ -32,7 +32,7 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     {
         var userId = current.Id;
         var rows = await access.Submissions.Where(s => s.Assignment!.Classroom!.TeacherId == userId && !s.Assignment.Classroom.IsExample && (s.Grading == null || !s.Grading.IsApproved))
-            .OrderBy(s => s.Student!.LastName).ThenBy(s => s.Student!.FirstName).ThenBy(s => s.StudentId)
+            .InClassOrder()
             .Select(s => new { s.AssignmentId, s.StudentId, Pages = s.Pages.Select(p => p.ReadingStatus).ToList() }).ToListAsync(ct);
         return [.. rows.Select(r => new WaitingCopy(r.AssignmentId, r.StudentId, CopyReading.Of(r.Pages, foundry.Value.IsConfigured)))];
     }

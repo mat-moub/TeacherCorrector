@@ -69,7 +69,7 @@ public sealed class GuideService(AppDbContext db, SchoolAccess access, ICurrentU
     {
         if (stepsDone is not (2 or 3)) return (null, false);
         var copies = (await db.Submissions.Where(s => s.AssignmentId == assignmentId)
-            .OrderBy(s => s.Student!.LastName).ThenBy(s => s.Student!.FirstName).ThenBy(s => s.StudentId)
+            .InClassOrder()
             .Select(s => new { s.StudentId, Pages = s.Pages.Select(p => p.ReadingStatus).ToList() }).ToListAsync(ct))
             .ConvertAll(c => (c.StudentId, Reading: CopyReading.Of(c.Pages, foundry.Value.IsConfigured)));
         var wanted = stepsDone == 2 ? ReadingStatus.Done : ReadingStatus.Checked;

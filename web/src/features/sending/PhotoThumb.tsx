@@ -24,7 +24,7 @@ export function PhotoThumb({ photo, filing, disabled, sending = false, onRemove 
         )}
         <IconButton label={`Retirer la photo ${photo.file.name}`} disabled={disabled} onClick={() => onRemove(photo)}><X size={18} aria-hidden /></IconButton>
       </div>
-      {photo.error && <p className="mt-1 text-sm text-[#9c1638]">{photo.error}</p>}
+      {photo.error && <p className="mt-1 text-sm text-alert">{photo.error}</p>}
     </div>
   )
 }

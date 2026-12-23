@@ -32,7 +32,7 @@ export function Accounts({ session, accounts, schools, onSaved }:
               <p className="break-words text-pencil">
                 {t.email}, {count(t.classrooms, 'classe')}, {schoolOf(t)}{t.isAdministrator && ', administrateur'}{!t.isActive && ', compte désactivé'}{!t.isConfirmed && ', adresse à confirmer'}
               </p>
-              <p className={`text-sm ${t.credits.remaining === 0 ? 'font-semibold text-[#9c1638]' : 'text-pencil'}`}>
+              <p className={`text-sm ${t.credits.remaining === 0 ? 'font-semibold text-alert' : 'text-pencil'}`}>
                 {count(t.credits.remaining, 'crédit restant', 'crédits restants')} sur {t.credits.total} cette semaine
               </p>
             </div>

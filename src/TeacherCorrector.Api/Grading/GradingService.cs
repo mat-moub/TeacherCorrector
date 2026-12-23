@@ -120,13 +120,12 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     {
         if (classroom.IsExample) return ExampleDictation.Classify(words);
         if (!options.Value.IsConfigured || !words.Any(w => w.Mistake is { Category: null })) return words;
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(options.Value.ChatTimeoutSeconds));
         try
         {
-            return await credits.SpendAsync(classroom.TeacherId, () => classifier.ClassifyAsync(words, limit.Token), ct);
+            return await FoundryCall.LimitAsync(
+                limit => credits.SpendAsync(classroom.TeacherId, () => classifier.ClassifyAsync(words, limit), ct), options.Value.ChatTimeoutSeconds, ct);
         }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        catch (Exception e) when (FoundryCall.IsUnanswered(e, ct))
         {
             LogNotClassified(e.GetType().Name, (e as HttpRequestException)?.StatusCode);
             return words;
