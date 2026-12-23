@@ -6,8 +6,8 @@ import App from '../App'
 import type { AccountOptions, Session } from '../api'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-const anne: Session = { id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false, isHead: false }
-const everything: AccountOptions = { canSignUp: true, canResetPassword: true, contact: 'contact@site.test' }
+const anne: Session = { id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false, isHead: false, isDemo: false }
+const everything: AccountOptions = { canSignUp: true, canResetPassword: true, contact: 'contact@site.test', canTryDemo: false }
 const guide = { stepsDone: 0, isHidden: false, followed: null }
 
 /** Opens an address of the site. `answer` replies to what is sent; without it, everything is accepted. What was sent is returned. */
@@ -57,7 +57,7 @@ it('creates an account, then sends to the mailbox', async () => {
 })
 
 it('offers nothing that is not set up', async () => {
-  open('/', { options: { canSignUp: false, canResetPassword: false, contact: null } })
+  open('/', { options: { canSignUp: false, canResetPassword: false, contact: null, canTryDemo: false } })
   expect(await screen.findByText(/Pas encore de compte, ou mot de passe oublié/)).toHaveTextContent('Adressez-vous à l’administrateur')
   expect(screen.queryByRole('link')).not.toBeInTheDocument()
 })

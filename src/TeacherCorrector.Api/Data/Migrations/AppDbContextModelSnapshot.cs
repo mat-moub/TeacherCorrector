@@ -188,6 +188,9 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Property<bool>("IsFromCommonBudget")
                         .HasColumnType("bit");
 
+                    b.Property<bool>("IsFromDemoBudget")
+                        .HasColumnType("bit");
+
                     b.Property<long>("MicroEuros")
                         .HasColumnType("bigint");
 
@@ -417,6 +420,43 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.HasIndex("WeekStart", "TeacherId");
 
                     b.ToTable("CreditGrants");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.DemoTrial", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Address")
+                        .IsRequired()
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid>("DeviceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("EndsUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("PhotosSent")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("StartedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("UserId")
+                        .HasColumnType("nvarchar(450)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique()
+                        .HasFilter("[UserId] IS NOT NULL");
+
+                    b.ToTable("DemoTrials");
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.PageReading", b =>
@@ -689,6 +729,14 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .HasForeignKey("TeacherId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.DemoTrial", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.ApplicationUser", null)
+                        .WithOne()
+                        .HasForeignKey("TeacherCorrector.Api.Data.DemoTrial", "UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.PageReading", b =>

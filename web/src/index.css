@@ -41,6 +41,7 @@
   /* The bottom bar of a phone. What sticks to the bottom of the screen sits on it. */
   :root { --nav-height: 3.75rem; }
   @media (width >= 64rem) { :root { --nav-height: 0px; } }
+  .no-nav { --nav-height: 0px; }
   html { color-scheme: light; background: var(--color-paper); }
   body { margin: 0; color: var(--color-ink); font-family: var(--font-sans); -webkit-font-smoothing: antialiased; }
   h1, h2, h3 { font-family: var(--font-school); font-weight: 700; text-wrap: balance; }

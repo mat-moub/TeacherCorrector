@@ -18,6 +18,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<CopyGrading> CopyGradings => Set<CopyGrading>();
     public DbSet<AiCharge> AiCharges => Set<AiCharge>();
     public DbSet<CreditGrant> CreditGrants => Set<CreditGrant>();
+    public DbSet<DemoTrial> DemoTrials => Set<DemoTrial>();
 
     /// <summary>The keys that protect the session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -87,6 +88,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         {
             grant.HasOne<ApplicationUser>().WithMany().HasForeignKey(g => g.TeacherId).OnDelete(DeleteBehavior.Cascade);
             grant.HasIndex(g => new { g.WeekStart, g.TeacherId });
+        });
+        builder.Entity<DemoTrial>(trial =>
+        {
+            trial.Property(t => t.Address).HasMaxLength(50);
+            trial.HasOne<ApplicationUser>().WithOne().HasForeignKey<DemoTrial>(t => t.UserId).OnDelete(DeleteBehavior.SetNull);
         });
     }
 }

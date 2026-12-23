@@ -8,10 +8,10 @@ import type { PendingPhoto } from './distribute'
 export type Filing = 'name' | 'order'
 
 /** The photos waiting to be sent for one assignment: filing them under the pupils, then sending them. */
-export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<void>) {
+export function usePhotoPile(detail: AssignmentDetail, onSent: () => Promise<void>, firstFiling: Filing) {
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
   const [absent, setAbsent] = useState<ReadonlySet<number>>(new Set())
-  const [filing, setFiling] = useState<Filing>('name')
+  const [filing, setFiling] = useState(firstFiling)
   const [pagesPerCopy, setPagesPerCopy] = useState(1)
   const [progress, setProgress] = useState<{ done: number; total: number }>()
   const [sentCount, setSentCount] = useState(0)

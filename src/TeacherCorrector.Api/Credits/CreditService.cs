@@ -8,8 +8,8 @@ namespace TeacherCorrector.Api.Credits;
 
 /// <summary>
 /// The AI credits of each teacher: the same allowance every week, from Monday, plus what an administrator adds to that
-/// week. Teachers without a school have a smaller one, taken from a budget they share. It does not check who asks: the
-/// callers do.
+/// week. Teachers without a school have a smaller one, taken from a budget they share, and so do the trials without an account.
+/// It does not check who asks: the callers do.
 /// </summary>
 public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<CreditOptions> options, TimeProvider clock)
 {
@@ -24,11 +24,16 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
             .GroupBy(c => c.TeacherId!).Select(g => new { g.Key, Total = g.Sum(c => c.MicroEuros) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);
         var granted = await db.CreditGrants.Where(g => g.WeekStart == week && teacherIds.Contains(g.TeacherId))
             .GroupBy(g => g.TeacherId).Select(g => new { g.Key, Total = g.Sum(c => c.Credits) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);
+        var demos = await db.DemoTrials.Where(t => teacherIds.Contains(t.UserId!)).Select(t => t.UserId!).ToHashSetAsync(ct);
+        var commonDemo = demos.Count > 0 ? await CommonDemoCreditsAsync(ct) : 0;
         var alone = await db.Users.Where(u => u.SchoolId == null && teacherIds.Contains(u.Id)).Select(u => u.Id).ToHashSetAsync(ct);
         var common = alone.Count > 0 ? await CommonCreditsAsync(week, ct) : 0;
-        return teacherIds.ToDictionary(id => id, id => alone.Contains(id)
-            ? ToBalanceWithoutSchool(spent.GetValueOrDefault(id), granted.GetValueOrDefault(id), common, week)
-            : ToBalance(spent.GetValueOrDefault(id), granted.GetValueOrDefault(id), week));
+        return teacherIds.ToDictionary(id => id, id =>
+        {
+            var (used, added) = (spent.GetValueOrDefault(id), granted.GetValueOrDefault(id));
+            if (demos.Contains(id)) return ToDemoBalance(used, commonDemo, week);
+            return alone.Contains(id) ? ToBalanceWithoutSchool(used, added, common, week) : ToBalance(used, added, week);
+        });
     }
 
     /// <summary>The teachers for whom nothing more can be asked this week.</summary>
@@ -36,9 +41,18 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
     {
         var week = CurrentWeek();
         var isCommonBudgetSpent = await CommonCreditsAsync(week, ct) == 0;
-        var suspects = await db.Users.Where(u => db.AiCharges.Any(c => c.WeekStart == week && c.TeacherId == u.Id) || (isCommonBudgetSpent && u.SchoolId == null))
+        var suspects = await db.Users.Where(u => db.AiCharges.Any(c => c.WeekStart == week && c.TeacherId == u.Id) || (isCommonBudgetSpent && u.SchoolId == null)
+                || db.DemoTrials.Any(t => t.UserId == u.Id))
             .Select(u => u.Id).ToListAsync(ct);
         return [.. (await BalancesAsync(suspects, ct)).Where(b => b.Value.Remaining == 0).Select(b => b.Key)];
+    }
+
+    /// <summary>What the trials without an account can still spend together this week.</summary>
+    public async Task<int> CommonDemoCreditsAsync(CancellationToken ct)
+    {
+        var week = CurrentWeek();
+        var spent = await db.AiCharges.Where(c => c.WeekStart == week && c.IsFromDemoBudget).SumAsync(c => c.MicroEuros, ct);
+        return Left(ToCredits(options.Value.CommonDemoBudgetInEuros), spent);
     }
 
     /// <summary>
@@ -48,15 +62,22 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
     /// <exception cref="SchoolException">No credit is left.</exception>
     public async Task<T> SpendAsync<T>(string teacherId, Func<Task<T>> work, CancellationToken ct)
     {
+        // Asked now: the visitor can erase their trial before the answer comes.
+        var isDemo = await db.DemoTrials.AnyAsync(t => t.UserId == teacherId, ct);
         if ((await BalanceAsync(teacherId, ct)).Remaining == 0)
-            throw SchoolException.Conflict("Les crédits IA de la semaine sont épuisés. Ils reviennent lundi, et l'administrateur peut en attribuer d'autres.");
+        {
+            throw SchoolException.Conflict(isDemo
+                ? "L'aide automatique prévue pour les essais est épuisée. Vous pouvez continuer sans elle."
+                : "Les crédits IA de la semaine sont épuisés. Ils reviennent lundi, et l'administrateur peut en attribuer d'autres.");
+        }
+
         try
         {
             return await work();
         }
         finally
         {
-            await ChargeAsync(teacherId);
+            await ChargeAsync(teacherId, isDemo);
         }
     }
 
@@ -68,7 +89,7 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
         await db.SaveChangesAsync(ct);
     }
 
-    private async Task ChargeAsync(string teacherId)
+    private async Task ChargeAsync(string teacherId, bool isDemo)
     {
         var cost = meter.Take();
         if (cost == 0) return;
@@ -78,7 +99,8 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
         {
             TeacherId = teacher?.Id,
             WeekStart = CurrentWeek(),
-            IsFromCommonBudget = teacher?.SchoolId is null,
+            IsFromCommonBudget = !isDemo && teacher?.SchoolId is null,
+            IsFromDemoBudget = isDemo,
             MicroEuros = cost,
             CreatedUtc = clock.GetUtcNow().UtcDateTime
         });
@@ -104,6 +126,12 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
         var total = ToCredits(options.Value.WeeklyBudgetWithoutSchoolInEuros) + granted;
         var left = Left(total, spentMicroEuros);
         return new(Math.Min(left, Math.Max(common, granted)), total, week.AddDays(7), ToCredits(options.Value.WeeklyBudgetInEuros));
+    }
+
+    private CreditsDto ToDemoBalance(long spentMicroEuros, int common, DateOnly week)
+    {
+        var total = ToCredits(options.Value.DemoBudgetInEuros);
+        return new(Math.Min(Left(total, spentMicroEuros), common), total, week.AddDays(7), InSchool: null);
     }
 
     private int ToCredits(decimal euros) => (int)(euros / options.Value.EurosPerCredit);

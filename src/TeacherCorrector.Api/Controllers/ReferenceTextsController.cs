@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Grading;
 
 namespace TeacherCorrector.Api.Controllers;
@@ -8,6 +9,7 @@ namespace TeacherCorrector.Api.Controllers;
 /// <summary>Proposes a dictated text. Nothing is saved: the teacher reads it over in the form of the assignment.</summary>
 [ApiController]
 [Authorize]
+[OpenToDemo]
 [Route("api")]
 public sealed class ReferenceTextsController(ReferenceTextService texts) : ControllerBase
 {

@@ -4,15 +4,26 @@ import { Link } from 'react-router'
 import type { AssignmentDetail, Copy } from '../../api'
 import { Button, ErrorNote, ProgressBar, Working } from '../../components/ui'
 import { count } from '../../format'
+import { useDemo } from '../demo/demoContext'
 import { CopyPile } from './CopyPile'
 import type { PendingPhoto } from './distribute'
+import { FilingChoice } from './FilingChoice'
 import { PhotoPicker } from './PhotoPicker'
 import { PhotoThumb } from './PhotoThumb'
 import { usePhotoPile } from './usePhotoPile'
+import type { Filing } from './usePhotoPile'
+
+/** What the teacher has to do for each way of filing. */
+const filingAdvice: Record<Filing, string> = {
+  name: 'L’élève est retrouvé grâce au nom écrit sur sa copie, et ajouté à la classe s’il n’y est pas encore. En cas de doute, c’est vous qui choisissez.',
+  order: 'Gardez la pile dans l’ordre alphabétique de la classe : chaque photo est rangée à la suite, chez l’élève suivant.',
+}
 
 /** The pile of photos before it is sent: by copy, or already sorted pupil by pupil. */
 export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDetail; onSent: () => Promise<void>; onPending: (pending: boolean) => void }) {
-  const pile = usePhotoPile(detail, onSent)
+  // The pupils of a trial are only numbers: there is no name to read, and one photo each.
+  const isFilingFixed = useDemo() !== null
+  const pile = usePhotoPile(detail, onSent, isFilingFixed ? 'order' : 'name')
   const { progress, sentCount, readyCount } = pile
   const sending = progress !== undefined
   const pending = pile.photos.length > 0
@@ -20,7 +31,9 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
 
   return (
     <>
-      <PhotoPicker disabled={sending} filing={pile.filing} onFiling={pile.setFiling} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} onAdd={pile.add} />
+      <PhotoPicker about={isFilingFixed ? undefined : filingAdvice[pile.filing]} disabled={sending} onAdd={pile.add}>
+        {!isFilingFixed && <FilingChoice disabled={sending} filing={pile.filing} onFiling={pile.setFiling} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} />}
+      </PhotoPicker>
 
       {sentCount > 0 && !sending && (
         <output className="mb-6 block rounded-md bg-done-soft px-4 py-3 font-semibold text-done">
@@ -30,7 +43,7 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
       {pile.photos.some(p => p.error) && !sending && <div className="mb-6"><ErrorNote>Certaines photos ne sont pas parties. Elles restent dans la liste, avec la raison : corrigez, puis renvoyez.</ErrorNote></div>}
       {pile.filing === 'name'
         ? <CopyPile copies={pile.copies} disabled={sending} sendingId={pile.sendingId} onRemove={pile.remove} />
-        : <ClassPile detail={detail} pile={pile} sending={sending} />}
+        : <ClassPile detail={detail} pile={pile} sending={sending} canSkip={!isFilingFixed} />}
 
       {pending && (
         <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
@@ -43,8 +56,8 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
   )
 }
 
-/** The class list, with the photos filed under each pupil. */
-function ClassPile({ detail, pile, sending }: { detail: AssignmentDetail; pile: ReturnType<typeof usePhotoPile>; sending: boolean }) {
+/** The class list, with the photos filed under each pupil. `canSkip`: a pupil can be marked as having no copy. */
+function ClassPile({ detail, pile, sending, canSkip }: { detail: AssignmentDetail; pile: ReturnType<typeof usePhotoPile>; sending: boolean; canSkip: boolean }) {
   const loose = pile.photosOf(null)
   const thumbs = (photos: PendingPhoto[], studentId: number | null) => photos.map(photo =>
     <PhotoThumb key={photo.id} photo={photo} disabled={sending} sending={photo.id === pile.sendingId} onRemove={pile.remove} filing={{ copies: detail.copies, studentId, onMove: pile.move }} />)
@@ -69,7 +82,7 @@ function ClassPile({ detail, pile, sending }: { detail: AssignmentDetail; pile: 
               {own.length > 0 && <div className="flex flex-wrap gap-4">{thumbs(own, copy.studentId)}</div>}
               {copy.pageIds.length > 0
                 ? <span className="rounded bg-done-soft px-2 py-0.5 text-sm font-semibold text-done">Reçue, {count(copy.pageIds.length, 'page')}</span>
-                : <AbsentToggle copy={copy} absent={absent} disabled={sending} onToggle={pile.toggleAbsent} />}
+                : canSkip && <AbsentToggle copy={copy} absent={absent} disabled={sending} onToggle={pile.toggleAbsent} />}
             </li>
           )
         })}

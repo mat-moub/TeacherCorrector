@@ -64,5 +64,6 @@ public sealed class SessionController(UserManager<ApplicationUser> users, SignIn
     }
 
     private async Task<SessionDto> SessionAsync(ApplicationUser user, CancellationToken ct) =>
-        new(user.Id, user.FirstName, user.LastName, user.Email!, await users.IsInRoleAsync(user, Roles.Administrator), await memberships.IsHeadAsync(user.Id, ct));
+        new(user.Id, user.FirstName, user.LastName, user.Email!, await users.IsInRoleAsync(user, Roles.Administrator), await memberships.IsHeadAsync(user.Id, ct),
+            await users.IsInRoleAsync(user, Roles.Demo));
 }

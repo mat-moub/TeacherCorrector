@@ -1,12 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Grading;
 
 namespace TeacherCorrector.Api.Controllers;
 
 [ApiController]
 [Authorize]
+[OpenToDemo]
 [Route("api/assignments/{assignmentId:int}/students/{studentId:int}/grading")]
 public sealed class GradingController(GradingService gradings) : ControllerBase
 {

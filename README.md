@@ -6,7 +6,7 @@ Helps primary school teachers grade their pupils' copies.
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
 whose name they carry, then you check the text next to the photo, one doubtful word after the other. Dictations are then
 graded: you adjust the mistakes found, the score follows, and you approve it. The page of a class shows what the approved
-scores say about it. Grading maths is not built yet.
+scores say about it. A dictation can also be tried without an account. Grading maths is not built yet.
 
 ## Layout
 
@@ -60,6 +60,14 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | `Credits:WeeklyBudgetInEuros` | What each teacher in a school may spend on AI every week, 5 by default. |
 | `Credits:WeeklyBudgetWithoutSchoolInEuros` | The same for a teacher without a school, 1 by default. |
 | `Credits:CommonBudgetWithoutSchoolInEuros` | What all the teachers without a school may spend together every week, 20 by default. |
+| `Demo:IsOpen` | `true` to let anyone try a dictation without an account, `false` by default. Needs the `OpenAI` section. |
+| `Demo:CopiesPerTrial` | How many copies a trial can send, of one photo each, 3 by default. |
+| `Demo:MinutesBetweenTrials` | How long the same device waits before another trial, 30 by default. |
+| `Demo:TrialsPerAddress` | How many trials the same network can start in that time, 5 by default. |
+| `Demo:HoursKept` | How long a trial is kept, 2 by default. |
+| `Demo:MaxOpenTrials` | How many trials can exist at once, 20 by default. |
+| `Credits:DemoBudgetInEuros` | What one trial may spend on AI, 0.05 by default. |
+| `Credits:CommonDemoBudgetInEuros` | What all the trials may spend together every week, 5 by default. |
 | `Credits:EurosPerCredit` | Value of one credit, 0.005 by default: a teacher has 1000 credits a week, or 200 without a school. |
 | `Credits:DocumentIntelligenceEurosPerThousandPages`, `Credits:MistralEurosPerThousandPages` | Price of the two readers, 1.5 and 4 by default. |
 | `Credits:ChatEurosPerMillionInputTokens`, `Credits:ChatEurosPerMillionOutputTokens` | Price of the chat model, 0.10 and 0.50 by default. |
@@ -122,14 +130,38 @@ application can write to it, it is not reachable over HTTP and deployments do no
 
 It stays closed, and forgotten passwords are renewed by the administrator, until these steps are done:
 
-1. Ask the data protection officer of the education authority whether the application may receive pupils' data, and check
-   that the page `/donnees` (`web/src/features/accounts/PersonalData.tsx`) says what is really done with it.
+1. The data protection officer has given a favorable opinion on the application receiving pupils' data. Before opening,
+   check that the page `/donnees` (`web/src/features/accounts/PersonalData.tsx`) says what is really done with it, and
+   ask the officer again if that changes.
 2. In [Brevo](https://www.brevo.com), authenticate a domain you own with the DNS records it gives (DKIM and DMARC), add
    the sender address and create an API key. A free address (Gmail, Outlook) cannot be authenticated: the messages would
    be refused or end up in the spam folder.
 3. On the host, set `Mail__ApiKey`, `Mail__SenderAddress`, `Mail__ContactAddress` and `Mail__SiteAddress`. Forgotten
    passwords work from then on: try with your own account.
 4. Set `Registration__IsOpen` to `true`.
+
+### Open the demo
+
+The favorable opinion above lets the demo receive real copies. It stays closed until these steps are done:
+
+1. Set `Mail__ContactAddress`: the page `/donnees` must tell whom to write to.
+2. Set `Demo__IsOpen` to `true`.
+3. Start a trial from two different networks, a computer and a phone without Wi-Fi for example, then look at the column
+   `Address` of the table `DemoTrials`. The two addresses must differ: if they are the same, the host hides the address of
+   the visitors, who would all share one quota. Close the demo until this is solved.
+
+## Demo without an account
+
+At `/demo`, anyone can grade a dictation with up to three of their own copies. A trial is a temporary account, without a
+password, holding a class of numbered pupils and one dictation: the screens, the access rules and the reading are those of
+the teachers. The visitor only reaches the routes marked `[OpenToDemo]`; a new route is closed to them by default.
+
+- A device can start one trial every 30 minutes, and a network five: a whole school can share one address. The device is
+  known by a random number in a cookie.
+- A trial has its own AI budget, and the trials share another one, apart from that of the teachers.
+- Everything in a trial is erased when the visitor asks for it, or after two hours. The application checks every ten
+  minutes and when it starts: on a host that puts an idle site to sleep, the photos wait for the next visit.
+- The network and the device are forgotten with the trial, two hours after it started.
 
 ## Accounts
 

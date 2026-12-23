@@ -38,6 +38,13 @@ export function PersonalData() {
       <Part title="Combien de temps">
         <p>Jusqu’à ce que vous les supprimiez. Effacer une copie, un élève ou un devoir efface aussi ses photos. Supprimer votre compte, depuis la page « Compte », efface tout ce qu’il contient.</p>
       </Part>
+      <Part title="Si vous essayez sans compte">
+        <ul className="grid list-disc gap-1 pl-5">
+          <li>L’essai garde le texte dicté, les photos de trois copies au plus, le texte lu, les erreurs et les notes. Les photos et les textes sont envoyés aux mêmes services de Microsoft Azure. Il ne demande aucun nom : cachez ceux des élèves avant de photographier.</li>
+          <li>Tout est effacé dès que vous choisissez « Terminer et effacer », sinon au bout de deux heures. Si le site est alors en veille, l’effacement a lieu à son réveil.</li>
+          <li>Pour limiter le nombre d’essais, l’adresse de votre réseau et un numéro tiré au hasard sont gardés jusqu’à la fin de ces deux heures, même si vous effacez l’essai avant. Votre navigateur garde ce numéro dans un cookie pendant 30 minutes.</li>
+        </ul>
+      </Part>
       <Part title="Vos droits">
         <p>
           Vous et les familles pouvez demander à consulter, corriger ou effacer ces données. {data?.contact

@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
@@ -12,6 +13,7 @@ namespace TeacherCorrector.Api.Controllers;
 public sealed class PagesController(SubmissionService submissions, PageReadingService readings) : ControllerBase
 {
     /// <summary>One photo per request, so that a failed one is sent again alone.</summary>
+    [OpenToDemo]
     [HttpPost("assignments/{assignmentId:int}/students/{studentId:int}/pages")]
     [RequestSizeLimit(30 * 1024 * 1024)]
     public async Task<IActionResult> AddAsync(int assignmentId, int studentId, IFormFile file, CancellationToken ct)
@@ -30,6 +32,7 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
         return StatusCode(StatusCodes.Status201Created, new { Id = added.PageId, added.CopyId });
     }
 
+    [OpenToDemo]
     [HttpGet("pages/{id:int}/image")]
     public async Task<IActionResult> ImageAsync(int id, CancellationToken ct)
     {
@@ -39,9 +42,11 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
         return File(image.Content, image.ContentType);
     }
 
+    [OpenToDemo]
     [HttpGet("pages/{id:int}/reading")]
     public Task<PageReadingDto> ReadingAsync(int id, CancellationToken ct) => readings.GetAsync(id, ct);
 
+    [OpenToDemo]
     [HttpPut("pages/{id:int}/reading")]
     public async Task<IActionResult> SaveReadingAsync(int id, PageReadingRequest request, CancellationToken ct)
     {
@@ -50,6 +55,7 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
     }
 
     /// <summary>Reads again the pages of a copy that could not be read.</summary>
+    [OpenToDemo]
     [HttpPost("assignments/{assignmentId:int}/students/{studentId:int}/reading")]
     public async Task<IActionResult> RetryReadingAsync(int assignmentId, int studentId, CancellationToken ct)
     {

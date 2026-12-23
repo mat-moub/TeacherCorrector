@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.Cookies;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Identity;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Demo;
 
 namespace TeacherCorrector.Api.Auth;
 
@@ -20,7 +22,7 @@ public static class IdentitySetup
         services.Configure<SecurityStampValidatorOptions>(options => options.ValidationInterval = TimeSpan.FromMinutes(1));
         // Shared hosting may not keep the default key folder: people would be signed out at each restart or deployment.
         services.AddDataProtection().SetApplicationName("TeacherCorrector").PersistKeysToDbContext<AppDbContext>();
-        services.AddAuthorization();
+        services.AddAuthorization(options => options.DefaultPolicy = new AuthorizationPolicyBuilder().RequireAuthenticatedUser().RequireAssertion(IsOpenTo).Build());
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddScoped<AdministratorSeeder>();
@@ -32,6 +34,10 @@ public static class IdentitySetup
         services.AddRequestLimits();
         return services;
     }
+
+    /// <summary>A visitor of the demo is refused wherever nothing says otherwise: a new route is closed to them until it is opened.</summary>
+    private static bool IsOpenTo(AuthorizationHandlerContext context) =>
+        !context.User.IsInRole(Roles.Demo) || (context.Resource as HttpContext)?.GetEndpoint()?.Metadata.GetMetadata<OpenToDemoAttribute>() is not null;
 
     private static void ConfigureAccounts(IdentityOptions options)
     {
