@@ -2,7 +2,7 @@ import { ArrowClockwise, Check, HourglassMedium, LockOpen, SealCheck } from '@ph
 import { useState } from 'react'
 import type { Grading } from '../../api'
 import { Field } from '../../components/fields'
-import { Button, ErrorNote, Extra } from '../../components/ui'
+import { Button, ErrorNote, Extra, Working } from '../../components/ui'
 import { count, formatScore } from '../../format'
 import { CheckField } from './CheckField'
 import { findSpot } from './findSpot'
@@ -49,7 +49,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
         {forgotten > 0 && <p className="mt-1 font-semibold text-[#9c1638]">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
       </div>
       <ErrorNote>{error}</ErrorNote>
-      {classifying && <output className="mb-3 block text-pencil">Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</output>}
+      {classifying && <output className="mb-3 block text-pencil"><Working>Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</Working></output>}
       {!classifying && hasUnknown && (
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <p>Certains types d’erreurs n’ont pas été trouvés.</p>
@@ -66,7 +66,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
       <div className="mt-4">
         {locked
           ? <Button onClick={() => void reopen()}><LockOpen size={20} aria-hidden />Modifier la note</Button>
-          : <Button tone="primary" className="max-sm:w-full" disabled={busy} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la note</Extra></span></Button>}
+          : <Button tone="primary" className="max-sm:w-full" busy={busy} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la note</Extra></span></Button>}
       </div>
     </div>
   )

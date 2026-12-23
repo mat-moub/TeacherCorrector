@@ -1,11 +1,17 @@
-import { ArrowLeft } from '@phosphor-icons/react'
+import { ArrowLeft, CircleNotch } from '@phosphor-icons/react'
 import type { ComponentProps, MouseEvent, ReactNode } from 'react'
 import { Link } from 'react-router'
 import { buttonClass, iconButtonClass } from './buttonClass'
 import type { Tone } from './buttonClass'
 
-export function Button({ tone = 'plain', className = '', ...props }: ComponentProps<'button'> & { tone?: Tone }) {
-  return <button type="button" {...props} className={`${buttonClass(tone)} ${className}`} />
+/** `busy`: its action is running. A spinner takes the place of the icon, and it cannot be pressed again. */
+export function Button({ tone = 'plain', busy = false, className = '', disabled, children, ...props }: ComponentProps<'button'> & { tone?: Tone; busy?: boolean }) {
+  return (
+    <button type="button" {...props} disabled={disabled || busy} aria-busy={busy || undefined}
+      className={`${buttonClass(tone)} ${busy ? '[&>svg:not([data-spinner])]:hidden' : ''} ${className}`}>
+      {busy && <Spinner />}{children}
+    </button>
+  )
 }
 
 /** A square button holding only an icon; its label is read aloud and shown on hover. */
@@ -43,7 +49,26 @@ export function Dock({ label, children }: { label: string; children: ReactNode }
 export const ErrorNote = ({ children }: { children?: ReactNode }) =>
   children ? <p role="alert" className="rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">{children}</p> : null
 
-export const Loading = () => <output className="block py-10 text-pencil">Chargement…</output>
+/** Turns while something is running. Says nothing: the words beside it do. */
+export const Spinner = ({ size = 20 }: { size?: number }) => <CircleNotch data-spinner size={size} weight="bold" aria-hidden className="shrink-0 animate-spin" />
+
+/** Says what is running, with a spinner. */
+export const Working = ({ children, className = '' }: { children: ReactNode; className?: string }) => (
+  <span className={`flex items-center gap-2 ${className}`}><Spinner />{children}</span>
+)
+
+/** How far a task of several steps is; the step under way pulses. Says nothing: the words beside it do. */
+export function ProgressBar({ done, total, className = 'bg-rule', fill = 'bg-ink' }: { done: number; total: number; className?: string; fill?: string }) {
+  const share = (steps: number) => `${total ? Math.min(100, steps / total * 100) : 0}%`
+  return (
+    <div aria-hidden className={`relative h-2 overflow-hidden rounded-full ${className}`}>
+      {done < total && <div className={`absolute inset-y-0 left-0 animate-pulse rounded-full opacity-40 ${fill}`} style={{ width: share(done + 1) }} />}
+      <div className={`relative h-full rounded-full transition-[width] duration-500 ${fill}`} style={{ width: share(done) }} />
+    </div>
+  )
+}
+
+export const Loading = () => <output className="block py-10 text-pencil"><Working>Chargement…</Working></output>
 
 export function Empty({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
   return (

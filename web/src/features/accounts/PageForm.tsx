@@ -20,7 +20,7 @@ export function PageForm({ action, onSubmit, children }: { action: string; onSub
     }}>
       {children}
       <ErrorNote>{error}</ErrorNote>
-      <Button type="submit" tone="primary" disabled={busy}>{action}</Button>
+      <Button type="submit" tone="primary" busy={busy}>{action}</Button>
     </form>
   )
 }

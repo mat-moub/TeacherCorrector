@@ -5,7 +5,7 @@ import { api, kindLabels, pageUrl } from '../api'
 import { buttonClass } from '../components/buttonClass'
 import { ConfirmDialog, Dialog } from '../components/dialogs'
 import { PageTurner } from '../components/PageTurner'
-import { Button, ErrorNote, Extra, Loading, PageHead, Received } from '../components/ui'
+import { Button, ErrorNote, Extra, Loading, PageHead, ProgressBar, Received, Working } from '../components/ui'
 import { count, formatDay, fullName } from '../format'
 import { useLoad, useRefresh } from '../useLoad'
 import { AssignmentForm } from './AssignmentForm'
@@ -25,6 +25,8 @@ export function AssignmentPage() {
   const { assignment, copies, unassigned, referenceText, isReadingPaused } = data
   const photographed = assignment.received + unassigned.length
   const approved = copies.filter(c => c.score?.isApproved).length
+  const sent = [...copies.filter(c => c.pageIds.length > 0), ...unassigned]
+  const beingRead = isReadingPaused ? 0 : sent.filter(c => c.reading === 'Pending').length
   return (
     <>
       <PageHead title={assignment.title} note={`${kindLabels[assignment.kind]}, ${assignment.classroomName}, ${formatDay(assignment.givenOn)}, noté sur ${assignment.maxScore}`}>
@@ -37,6 +39,12 @@ export function AssignmentPage() {
         <p role="status" className="mb-6 rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">
           La lecture des copies est en attente : il n’y a plus de crédit IA cette semaine. Elle reprendra lundi, ou dès que l’administrateur en attribue.
         </p>
+      )}
+      {beingRead > 0 && (
+        <div role="status" className="mb-6 grid gap-2 rounded-lg bg-blotter px-5 py-4">
+          <Working className="font-semibold">Lecture des copies : {sent.length - beingRead} sur {sent.length}</Working>
+          <ProgressBar done={sent.length - beingRead} total={sent.length} />
+        </div>
       )}
       <details className="mb-8 rounded-lg bg-blotter px-5 py-3">
         <summary className="py-1 font-semibold">{assignment.kind === 'Dictation' ? 'Texte dicté' : 'Énoncé et réponses attendues'}</summary>

@@ -67,7 +67,7 @@ export function PageText({ pageId, read, onLook, onApproved }: Props) {
           <Dock label="Fin de la lecture">
             <div className="flex items-center gap-2">
               {undoTool}
-              <Button tone="primary" className="flex-1" disabled={doubts > 0 || approving} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la lecture</Extra></span></Button>
+              <Button tone="primary" className="flex-1" busy={approving} disabled={doubts > 0} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la lecture</Extra></span></Button>
             </div>
           </Dock>
         )}

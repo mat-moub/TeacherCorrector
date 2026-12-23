@@ -4,7 +4,7 @@ import { Link } from 'react-router'
 import { api } from '../../api'
 import type { Home as HomeData, Session } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
-import { ErrorNote, Loading } from '../../components/ui'
+import { ErrorNote, Loading, Working } from '../../components/ui'
 import { count } from '../../format'
 import { useLoad, useRefresh } from '../../useLoad'
 import { CreditLine } from '../CreditMeter'
@@ -35,7 +35,7 @@ export function Home({ session }: { session: Session }) {
             <section className="mb-10">
               <h2 className="mb-3 text-2xl">À faire</h2>
               {home.tasks.length > 0 ? <Tasks tasks={home.tasks} /> : <NothingToDo home={home} />}
-              {home.copiesBeingRead > 0 && <p className="mt-3 text-pencil">{count(home.copiesBeingRead, 'copie')} en cours de lecture…</p>}
+              {home.copiesBeingRead > 0 && <p className="mt-3 text-pencil"><Working>{count(home.copiesBeingRead, 'copie')} en cours de lecture…</Working></p>}
             </section>
             <UnfinishedGuides all={guides} />
           </>
