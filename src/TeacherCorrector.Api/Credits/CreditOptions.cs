@@ -8,6 +8,12 @@ public sealed class CreditOptions
 {
     public decimal WeeklyBudgetInEuros { get; set; } = 5;
 
+    /// <summary>The same for a teacher without a school, whom nobody has vouched for.</summary>
+    public decimal WeeklyBudgetWithoutSchoolInEuros { get; set; } = 1;
+
+    /// <summary>What the teachers without a school may spend all together: anyone can sign up.</summary>
+    public decimal CommonBudgetWithoutSchoolInEuros { get; set; } = 20;
+
     /// <summary>With the prices below, reading one page costs about one credit.</summary>
     public decimal EurosPerCredit { get; set; } = 0.005m;
     public decimal DocumentIntelligenceEurosPerThousandPages { get; set; } = 1.5m;

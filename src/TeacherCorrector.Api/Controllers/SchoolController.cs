@@ -1,5 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Services;
 
@@ -17,9 +19,11 @@ public sealed class SchoolController(MembershipService memberships) : Controller
 
     /// <summary>Changes nothing. A POST, to keep the code out of the addresses that servers log.</summary>
     [HttpPost("preview")]
+    [EnableRateLimiting(RequestLimits.Attempts)]
     public Task<SchoolPreviewDto> PreviewAsync(SchoolCodeRequest request, CancellationToken ct) => memberships.PreviewAsync(request.Code, ct);
 
     [HttpPut]
+    [EnableRateLimiting(RequestLimits.Attempts)]
     public async Task<IActionResult> JoinAsync(SchoolCodeRequest request, CancellationToken ct)
     {
         await memberships.JoinAsync(request.Code, ct);

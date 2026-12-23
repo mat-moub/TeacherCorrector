@@ -13,7 +13,7 @@ approves the score. The grading of maths is planned, not started. Do not add it 
 ```
 src/TeacherCorrector.Api/
   Program.cs       Composition: services, middleware, startup. No business rule.
-  Auth/            Accounts, cookie, ICurrentUser, creation of the first administrator and their school
+  Auth/            Accounts, sign-up, forgotten password, limits of attempts, cookie, ICurrentUser, first administrator and their school
   Contracts/       API requests and responses (records), with field validation
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
@@ -22,13 +22,14 @@ src/TeacherCorrector.Api/
   Guides/          Guided discovery of the features, example to practice on
   Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
   Credits/         Weekly AI quota of each teacher: cost of the calls, balance, credits added
+  Mail/            Sending of the messages, through Brevo
   Data/            Entities, AppDbContext, EF Core migrations
 tests/             xUnit tests: the real application on in-memory SQLite
 web/src/
   api.ts           The only place that calls the API
   useLoad.ts       Loads the data of a screen
   components/      Shared elements: ui, fields, dialogs, Layout
-  features/        One screen per file; a folder when it needs several (home/, guides/, classroom/, sending/, checking/, grading/, teachers/)
+  features/        One screen per file; a folder when it needs several (accounts/, home/, guides/, classroom/, sending/, checking/, grading/, teachers/)
   test/            Vitest tests
 .github/workflows/ Deployment of main to production
 ```
@@ -56,7 +57,7 @@ the same way.
    those of its teachers, and nobody else does, the administrator included. Every read or change of school data requested
    by a user starts with it. A forbidden item answers 404, like a missing one. Only `PageReadingQueue`, which works for no
    user, does without it.
-2. **Pupils' data.** They are minors. No name, photo or copy text in logs, tests, technical error messages or Git. A
+2. **Pupils' data.** They are minors. Whatever changes in what is stored, sent or shown is written on the page `PersonalData`. No name, photo or copy text in logs, tests, technical error messages or Git. A
    photo is only served, or sent to a reader, after an access check.
 3. **Received files.** The type is read from the content (`ImageFormat`), never from the name or the header. The stored
    name is generated.
@@ -119,6 +120,7 @@ or a context to isolate. No "one interface per service", and no repository layer
 
 - Every new rule and every fixed bug has a test. For a bug, write the failing test first.
 - Every new route has an access test: without a session, and with another teacher's account.
+- An answer given before signing in never tells whether an address has an account.
 - C# tests need neither SQL Server nor any external service. Names: `Subject_Situation_Result`.
 - Test data is made up.
 

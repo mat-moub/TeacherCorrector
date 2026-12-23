@@ -76,6 +76,60 @@ public sealed class CreditTests
     }
 
     [Fact]
+    public async Task Credits_WithoutASchool_AreFewerUntilTheTeacherJoinsOne()
+    {
+        using var app = new SchoolApp();
+        using var anne = await app.TeacherAsync("anne@ecole.test", inSchool: false);
+        Assert.Equal((200, 200), await CreditsAsync(anne));
+        Assert.Equal(1000, (await anne.JsonAsync("/api/credits")).GetProperty("inSchool").GetInt32());
+        using var admin = await app.ClientAsync(SchoolApp.AdminEmail);
+        (await anne.JoinAsync(await admin.SchoolCodeAsync())).EnsureSuccessStatusCode();
+        Assert.Equal((1000, 1000), await CreditsAsync(anne));
+        Assert.Equal(JsonValueKind.Null, (await anne.JsonAsync("/api/credits")).GetProperty("inSchool").ValueKind);
+    }
+
+    [Fact]
+    public async Task CommonBudget_OnceSpent_StopsTheTeachersWithoutASchoolOnly()
+    {
+        using var app = new SchoolApp { CommonBudget = OneCredit };
+        using var anne = await app.TeacherAsync("anne@ecole.test", inSchool: false);
+        using var paul = await app.TeacherAsync("paul@ecole.test", inSchool: false);
+        using var lea = await app.TeacherAsync("lea@ecole.test");
+        foreach (var teacher in new[] { anne, paul, lea })
+        {
+            var (_, assignment, students) = await teacher.ClassAsync();
+            (await teacher.SendPageAsync(assignment, students[0], SchoolRequests.Jpeg)).EnsureSuccessStatusCode();
+        }
+
+        // Anne's page, then Lea's: Paul, who spent nothing, waits.
+        Assert.True(await app.ReadNextAsync());
+        Assert.True(await app.ReadNextAsync());
+        Assert.False(await app.ReadNextAsync());
+        Assert.Equal((0, 200), await CreditsAsync(paul));
+        Assert.True((await CreditsAsync(lea)).Remaining > 0);
+
+        // What an administrator adds does not depend on the others.
+        using var admin = await app.ClientAsync(SchoolApp.AdminEmail);
+        (await GrantAsync(admin, await IdAsync(paul), 10)).EnsureSuccessStatusCode();
+        Assert.Equal((10, 210), await CreditsAsync(paul));
+        Assert.True(await app.ReadNextAsync());
+    }
+
+    [Fact]
+    public async Task CommonBudget_KeepsWhatADeletedAccountSpent()
+    {
+        using var app = new SchoolApp { CommonBudget = OneCredit };
+        using var anne = await app.TeacherAsync("anne@ecole.test", inSchool: false);
+        var (_, assignment, students) = await anne.ClassAsync();
+        (await anne.SendPageAsync(assignment, students[0], SchoolRequests.Jpeg)).EnsureSuccessStatusCode();
+        Assert.True(await app.ReadNextAsync());
+        using var request = new HttpRequestMessage(HttpMethod.Delete, "/api/account") { Content = JsonContent.Create(new { password = SchoolApp.Password }) };
+        (await anne.SendAsync(request)).EnsureSuccessStatusCode();
+        using var paul = await app.TeacherAsync("paul@ecole.test", inSchool: false);
+        Assert.Equal((0, 200), await CreditsAsync(paul));
+    }
+
+    [Fact]
     public async Task Week_TurnsOnMondayAtMidnightInFrance()
     {
         using var app = new SchoolApp();

@@ -16,7 +16,7 @@ const empty: Home = { tasks: [], copiesBeingRead: 0, hasCopies: false, classroom
 function open(path: string, answers: Record<string, unknown>, isHead = false) {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false, isHead })
-    if (url === '/api/credits') return json({ remaining: 862, total: 1000, renewsOn: '2026-12-28' })
+    if (url === '/api/credits') return json({ remaining: 862, total: 1000, renewsOn: '2026-12-28', inSchool: null })
     if (url === '/api/school' && !answers[url]) return new Response(null, { status: 204 })
     if (url === '/api/guides') return json(answers[url] ?? guides(4, 3))
     return init.method === 'GET' ? json(answers[url] ?? []) : new Response(null, { status: 204 })

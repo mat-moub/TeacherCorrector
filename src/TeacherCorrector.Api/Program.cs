@@ -7,6 +7,7 @@ using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
 using TeacherCorrector.Api.Guides;
+using TeacherCorrector.Api.Mail;
 using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
@@ -19,7 +20,8 @@ builder.Services.AddDbContext<AppDbContext>((services, options) =>
             : throw new InvalidOperationException("Connection string 'DefaultConnection' not found."),
         // Two people writing at the same moment can block each other: one of them then starts again.
         server => server.EnableRetryOnFailure()));
-builder.Services.AddSchoolIdentity();
+builder.Services.AddSchoolIdentity(builder.Configuration);
+builder.Services.AddMail(builder.Configuration);
 builder.Services.AddSchoolServices(builder.Configuration);
 builder.Services.AddFoundry(builder.Configuration);
 builder.Services.AddAiCredits(builder.Configuration);
@@ -57,6 +59,7 @@ if (!app.Environment.IsDevelopment())
 app.UseDefaultFiles();
 app.UseStaticFiles();
 app.UseRequestHeaderProtection();
+app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

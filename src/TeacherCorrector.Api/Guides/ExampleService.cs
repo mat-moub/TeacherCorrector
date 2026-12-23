@@ -6,7 +6,7 @@ using TeacherCorrector.Api.Services;
 namespace TeacherCorrector.Api.Guides;
 
 /// <summary>Gives a teacher the example class to practice on, and takes it away with everything in it.</summary>
-public sealed class ExampleService(AppDbContext db, SchoolAccess access, SubmissionService submissions, IPageStore store, ICurrentUser current, TimeProvider clock)
+public sealed class ExampleService(AppDbContext db, SchoolAccess access, ClassroomService classrooms, IPageStore store, ICurrentUser current, TimeProvider clock)
 {
     /// <summary>Creates the class anew, its copies waiting to be checked.</summary>
     public async Task CreateAsync(CancellationToken ct)
@@ -41,22 +41,12 @@ public sealed class ExampleService(AppDbContext db, SchoolAccess access, Submiss
     public Task DeleteAsync(CancellationToken ct)
     {
         var teacherId = current.Id;
-        return RemoveAsync(access.Classrooms.Where(c => c.IsExample && c.TeacherId == teacherId), ct);
+        return classrooms.DeleteWithContentAsync(access.Classrooms.Where(c => c.IsExample && c.TeacherId == teacherId), ct);
     }
 
     /// <summary>For an account about to be deleted. The example holds no real pupil, hence no access check.</summary>
-    public Task DeleteOfAsync(string teacherId, CancellationToken ct) => RemoveAsync(db.Classrooms.Where(c => c.IsExample && c.TeacherId == teacherId), ct);
-
-    private async Task RemoveAsync(IQueryable<Classroom> examples, CancellationToken ct)
-    {
-        var classrooms = await examples.Include(c => c.Students).Include(c => c.Assignments).AsSplitQuery().ToListAsync(ct);
-        if (classrooms.Count == 0) return;
-        var ids = classrooms.ConvertAll(c => c.Id);
-        db.Students.RemoveRange(classrooms.SelectMany(c => c.Students));
-        db.Assignments.RemoveRange(classrooms.SelectMany(c => c.Assignments));
-        db.Classrooms.RemoveRange(classrooms);
-        await submissions.SaveDeletionAsync(s => ids.Contains(s.Assignment!.ClassroomId), ct);
-    }
+    public Task DeleteOfAsync(string teacherId, CancellationToken ct) =>
+        classrooms.DeleteWithContentAsync(db.Classrooms.Where(c => c.IsExample && c.TeacherId == teacherId), ct);
 
     private Submission ToSubmission(Student student, ExampleCopy copy, string storageKey)
     {

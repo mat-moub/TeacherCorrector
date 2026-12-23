@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Services;
@@ -9,7 +11,7 @@ namespace TeacherCorrector.Api.Controllers;
 
 [ApiController]
 [Route("api/session")]
-public sealed class SessionController(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn, MembershipService memberships) : ControllerBase
+public sealed class SessionController(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn, MembershipService memberships, RegistrationService registration) : ControllerBase
 {
     /// <summary>The signed-in person, or no content: asking who is signed in is not an error.</summary>
     [HttpGet]
@@ -17,15 +19,30 @@ public sealed class SessionController(UserManager<ApplicationUser> users, SignIn
         await users.GetUserAsync(User) is { } user ? await SessionAsync(user, ct) : NoContent();
 
     [HttpPost]
+    [EnableRateLimiting(RequestLimits.Attempts)]
     public async Task<SessionDto> LoginAsync(LoginRequest request, CancellationToken ct)
     {
         // The same answer whatever is wrong: it must not tell which addresses have an account.
         var refusal = new SchoolException(StatusCodes.Status401Unauthorized, "Adresse e-mail ou mot de passe incorrect.");
-        if (await users.FindByEmailAsync(request.Email.Trim()) is not { IsActive: true } user) throw refusal;
-        var result = await signIn.PasswordSignInAsync(user, request.Password, request.Remember, lockoutOnFailure: true);
+        if (await users.FindByEmailAsync(request.Email.Trim()) is not { IsActive: true } user)
+        {
+            // Takes as long as checking a password, which would tell it otherwise.
+            users.PasswordHasher.HashPassword(new(), request.Password);
+            throw refusal;
+        }
+
+        var result = await signIn.CheckPasswordSignInAsync(user, request.Password, lockoutOnFailure: true);
         if (result.IsLockedOut)
             throw new SchoolException(StatusCodes.Status429TooManyRequests, "Trop d'essais. Réessayez dans 10 minutes.");
-        return result.Succeeded ? await SessionAsync(user, ct) : throw refusal;
+        if (!result.Succeeded) throw refusal;
+        if (!user.EmailConfirmed)
+        {
+            await registration.SendAnotherLinkAsync(user, ct);
+            throw new SchoolException(StatusCodes.Status403Forbidden, "Confirmez d'abord votre adresse : un nouveau lien vient de vous être envoyé par e-mail.");
+        }
+
+        await signIn.SignInAsync(user, request.Remember);
+        return await SessionAsync(user, ct);
     }
 
     [HttpDelete]

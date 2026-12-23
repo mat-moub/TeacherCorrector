@@ -17,6 +17,7 @@ public static class SchoolServicesSetup
         services.AddScoped<MembershipService>();
         services.AddScoped<TeacherService>();
         services.AddScoped<ClassroomService>();
+        services.AddScoped<AccountDeletionService>();
         services.AddScoped<HomeService>();
         services.AddScoped<StudentService>();
         services.AddScoped<AssignmentService>();

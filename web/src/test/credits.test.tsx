@@ -6,7 +6,7 @@ import App from '../App'
 import type { AssignmentDetail, Credits, Teacher } from '../api'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
-const credits = (remaining: number): Credits => ({ remaining, total: 1000, renewsOn: '2026-12-28' })
+const credits = (remaining: number): Credits => ({ remaining, total: 1000, renewsOn: '2026-12-28', inSchool: null })
 
 /** Opens a page of the application. What is posted is returned. */
 function open(path: string, answers: Record<string, () => unknown>, isAdministrator = false) {
@@ -44,7 +44,7 @@ it('tells what stops without credit', async () => {
 
 it('lets the administrator add credits to a teacher', async () => {
   let remaining = 0
-  const teacher = (): Teacher => ({ id: 't', firstName: 'Paul', lastName: 'Roux', email: 'paul@ecole.test', isActive: true, isAdministrator: false, schoolId: null, isHead: false, classrooms: 1, credits: credits(remaining) })
+  const teacher = (): Teacher => ({ id: 't', firstName: 'Paul', lastName: 'Roux', email: 'paul@ecole.test', isActive: true, isAdministrator: false, schoolId: null, isHead: false, isConfirmed: true, classrooms: 1, credits: credits(remaining) })
   const sent = open('/enseignants', { '/api/teachers': () => [teacher()] }, true)
   await userEvent.click(await screen.findByRole('button', { name: 'Attribuer des crédits à Paul Roux' }))
   await userEvent.clear(screen.getByLabelText('Crédits à ajouter'))

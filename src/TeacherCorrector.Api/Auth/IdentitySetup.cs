@@ -9,7 +9,7 @@ namespace TeacherCorrector.Api.Auth;
 public static class IdentitySetup
 {
     /// <summary>Accounts, the session cookie and the identity of the person asking.</summary>
-    public static IServiceCollection AddSchoolIdentity(this IServiceCollection services)
+    public static IServiceCollection AddSchoolIdentity(this IServiceCollection services, IConfiguration configuration)
     {
         services.AddIdentity<ApplicationUser, IdentityRole>(ConfigureAccounts)
             .AddEntityFrameworkStores<AppDbContext>()
@@ -24,6 +24,12 @@ public static class IdentitySetup
         services.AddHttpContextAccessor();
         services.AddScoped<ICurrentUser, HttpCurrentUser>();
         services.AddScoped<AdministratorSeeder>();
+        services.Configure<RegistrationOptions>(configuration.GetSection("Registration"));
+        services.AddSingleton<MailboxProtection>();
+        services.AddScoped<AccountMails>();
+        services.AddScoped<RegistrationService>();
+        services.AddScoped<PasswordResetService>();
+        services.AddRequestLimits();
         return services;
     }
 

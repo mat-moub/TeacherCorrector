@@ -20,6 +20,9 @@ public sealed class ApplicationUser : IdentityUser
     public int? SchoolId { get; set; }
     public School? School { get; set; }
 
+    /// <summary>When this teacher signed up on their own. Null for an account created by an administrator.</summary>
+    public DateTime? SignedUpUtc { get; set; }
+
     /// <summary>The guides this teacher no longer wants to see.</summary>
     public Guide HiddenGuides { get; set; }
 }
@@ -82,10 +85,15 @@ public enum ReadingStatus
 public sealed class AiCharge
 {
     public long Id { get; set; }
-    public required string TeacherId { get; set; }
+
+    /// <summary>Null once the account is deleted: what it spent still counts in the common budget.</summary>
+    public string? TeacherId { get; set; }
 
     /// <summary>The Monday of the week it counts in.</summary>
     public DateOnly WeekStart { get; set; }
+
+    /// <summary>Spent by a teacher without a school, from the budget they share.</summary>
+    public bool IsFromCommonBudget { get; set; }
     public long MicroEuros { get; set; }
     public DateTime CreatedUtc { get; set; }
 }

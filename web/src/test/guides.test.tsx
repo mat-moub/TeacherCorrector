@@ -26,7 +26,7 @@ function open(path: string, start: Guides, change: (request: string) => Guides |
     }
     if (address === 'guides') return json(guides)
     if (address === 'home') return json({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] })
-    if (address === 'credits') return json({ remaining: 1000, total: 1000, renewsOn: '2026-12-28' })
+    if (address === 'credits') return json({ remaining: 1000, total: 1000, renewsOn: '2026-12-28', inSchool: null })
     if (address === 'classrooms') return json(classrooms)
     if (/^assignments\/\d+$/.test(address)) {
       const detail: AssignmentDetail = {

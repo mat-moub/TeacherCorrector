@@ -8,13 +8,13 @@ import { useLoad } from '../useLoad'
 export function CreditMeter() {
   const { data, error } = useLoad(api.credits)
   if (!data) return <ErrorNote>{error}</ErrorNote>
-  const { remaining, total, renewsOn } = data
+  const { remaining, total, renewsOn, inSchool } = data
   return (
     <section aria-label="Crédits IA" className="mb-10 max-w-lg">
       <h2 className="text-xl">Crédits IA de la semaine</h2>
       <p className="mt-1 font-semibold">{count(remaining, 'crédit restant', 'crédits restants')} sur {total}</p>
       <Bar credits={data} className="mt-1.5" />
-      <p className="mt-1.5 text-sm text-pencil">Nouveaux crédits le {formatDay(renewsOn)}.</p>
+      <p className="mt-1.5 text-sm text-pencil">Nouveaux crédits le {formatDay(renewsOn)}.{inSchool !== null && ` Rattaché à une école, vous en auriez ${inSchool} par semaine.`}</p>
       {remaining === 0 && <NoCredit />}
     </section>
   )

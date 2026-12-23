@@ -6,7 +6,7 @@ using TeacherCorrector.Api.Data;
 
 namespace TeacherCorrector.Api.Services;
 
-public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurrentUser current)
+public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurrentUser current, SubmissionService submissions)
 {
     public static readonly Expression<Func<Classroom, ClassroomDto>> ToDto = c =>
         new(c.Id, c.Name, c.Level, c.TeacherId, c.Teacher!.FirstName + " " + c.Teacher.LastName, c.Students.Count, c.Assignments.Count, c.IsExample);
@@ -38,6 +38,18 @@ public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurr
             throw SchoolException.Conflict("Cette classe contient encore des élèves ou des devoirs. Supprimez-les d'abord.");
         db.Classrooms.Remove(classroom);
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>Removes classes with their pupils, assignments, copies and photos. The caller has already checked the access to them.</summary>
+    public async Task DeleteWithContentAsync(IQueryable<Classroom> deleted, CancellationToken ct)
+    {
+        var classrooms = await deleted.Include(c => c.Students).Include(c => c.Assignments).AsSplitQuery().ToListAsync(ct);
+        if (classrooms.Count == 0) return;
+        var ids = classrooms.ConvertAll(c => c.Id);
+        db.Students.RemoveRange(classrooms.SelectMany(c => c.Students));
+        db.Assignments.RemoveRange(classrooms.SelectMany(c => c.Assignments));
+        db.Classrooms.RemoveRange(classrooms);
+        await submissions.SaveDeletionAsync(s => ids.Contains(s.Assignment!.ClassroomId), ct);
     }
 
     /// <summary>The requested teacher when the head of a school names one of its teachers, else <paramref name="fallbackId"/>.</summary>

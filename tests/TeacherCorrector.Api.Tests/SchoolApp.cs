@@ -1,7 +1,9 @@
+using System.Collections.Concurrent;
 using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -15,7 +17,9 @@ using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Grading;
+using TeacherCorrector.Api.Mail;
 using TeacherCorrector.Api.Reading;
+using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Tests;
 
@@ -35,6 +39,18 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
 
     /// <summary>Empty to run the application without the reading, as before its setup.</summary>
     public string ReadingKey { get; init; } = "test-key";
+
+    /// <summary>The messages sent, instead of Brevo.</summary>
+    public FakeMailbox Mailbox { get; } = new();
+
+    /// <summary>Empty to run the application before its messages are set up.</summary>
+    public string MailKey { get; init; } = "mail-key";
+
+    /// <summary>Whether teachers can sign up themselves.</summary>
+    public bool IsRegistrationOpen { get; init; } = true;
+
+    /// <summary>What the teachers without a school may spend together in a week, in euros. The default is the one of the application.</summary>
+    public decimal CommonBudget { get; init; } = 20;
 
     /// <summary>What each teacher may spend on AI in a week, in euros. The default is the one of the application.</summary>
     public decimal WeeklyBudget { get; init; } = 5;
@@ -92,12 +108,19 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         builder.UseSetting("OpenAI:Endpoint", "https://reading.test/openai/v1");
         builder.UseSetting("OpenAI:ApiKey", ReadingKey);
         builder.UseSetting("Credits:WeeklyBudgetInEuros", WeeklyBudget.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("Credits:CommonBudgetWithoutSchoolInEuros", CommonBudget.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("Mail:ApiKey", MailKey);
+        builder.UseSetting("Mail:SenderAddress", "bonjour@site.test");
+        builder.UseSetting("Mail:ContactAddress", "contact@site.test");
+        builder.UseSetting("Mail:SiteAddress", "https://site.test");
+        builder.UseSetting("Registration:IsOpen", IsRegistrationOpen.ToString());
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
             services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(PageReadingWorker)));
             services.AddSingleton<TimeProvider>(Clock);
+            services.AddSingleton<IMailSender>(Mailbox);
             // The fakes report their calls to the meter of the request, as the real clients do.
             services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => MainReader.BilledBy(provider, meter => meter.AddDocumentIntelligencePage()));
             services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => SecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
@@ -113,6 +136,30 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         if (!disposing) return;
         connection.Dispose();
         if (Directory.Exists(StoragePath)) Directory.Delete(StoragePath, recursive: true);
+    }
+}
+
+/// <summary>Keeps the messages instead of sending them.</summary>
+public sealed class FakeMailbox : IMailSender
+{
+    private readonly ConcurrentQueue<Message> messages = new();
+
+    public IReadOnlyCollection<Message> Messages => messages;
+    public bool IsDown { get; set; }
+
+    public Task SendAsync(Message message, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (IsDown) throw SchoolException.Unavailable("L'e-mail n'a pas pu partir.");
+        messages.Enqueue(message);
+        return Task.CompletedTask;
+    }
+
+    /// <summary>What the link of the last message sent to an address carries.</summary>
+    public (string UserId, string Token) LastLink(string address)
+    {
+        var fragment = Regex.Match(messages.Last(m => m.To == address).Text, "#compte=(?<id>[^&]+)&jeton=(?<token>[^\\s]+)");
+        return (Uri.UnescapeDataString(fragment.Groups["id"].Value), Uri.UnescapeDataString(fragment.Groups["token"].Value));
     }
 }
 

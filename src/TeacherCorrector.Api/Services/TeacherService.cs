@@ -19,7 +19,7 @@ public sealed class TeacherService(AppDbContext db, UserManager<ApplicationUser>
             .ToListAsync(ct);
         var balances = await credits.BalancesAsync([.. rows.Select(r => r.User.Id)], ct);
         return [.. rows.Select(r => new TeacherDto(r.User.Id, r.User.FirstName, r.User.LastName, r.User.Email!, r.User.IsActive,
-            administrators.Contains(r.User.Id), r.User.SchoolId, r.IsHead, r.Classrooms, balances[r.User.Id]))];
+            administrators.Contains(r.User.Id), r.User.SchoolId, r.IsHead, r.User.EmailConfirmed, r.Classrooms, balances[r.User.Id]))];
     }
 
     public async Task<string> CreateAsync(TeacherRequest request, CancellationToken ct)

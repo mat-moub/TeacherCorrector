@@ -65,10 +65,11 @@ public sealed class AccountTests : IDisposable
     [InlineData("POST", "/api/schools")]
     [InlineData("PUT", "/api/schools/1")]
     [InlineData("DELETE", "/api/schools/1")]
+    [InlineData("DELETE", "/api/account")]
     public async Task SchoolChange_WithoutSession_IsRefused(string method, string path)
     {
         using var client = await app.ClientAsync();
-        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { code = "7K2M-9QXD", name = "École", headId = "1" }) };
+        using var request = new HttpRequestMessage(new HttpMethod(method), path) { Content = JsonContent.Create(new { code = "7K2M-9QXD", name = "École", headId = "1", password = SchoolApp.Password }) };
         Assert.Equal(HttpStatusCode.Unauthorized, (await client.SendAsync(request)).StatusCode);
     }
 

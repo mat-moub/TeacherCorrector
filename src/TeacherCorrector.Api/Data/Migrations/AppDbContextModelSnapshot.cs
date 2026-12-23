@@ -185,11 +185,13 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Property<DateTime>("CreatedUtc")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("IsFromCommonBudget")
+                        .HasColumnType("bit");
+
                     b.Property<long>("MicroEuros")
                         .HasColumnType("bigint");
 
                     b.Property<string>("TeacherId")
-                        .IsRequired()
                         .HasColumnType("nvarchar(450)");
 
                     b.Property<DateOnly>("WeekStart")
@@ -267,6 +269,9 @@ namespace TeacherCorrector.Api.Data.Migrations
 
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime?>("SignedUpUtc")
+                        .HasColumnType("datetime2");
 
                     b.Property<bool>("TwoFactorEnabled")
                         .HasColumnType("bit");
@@ -631,8 +636,7 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.HasOne("TeacherCorrector.Api.Data.ApplicationUser", null)
                         .WithMany()
                         .HasForeignKey("TeacherId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.SetNull);
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.ApplicationUser", b =>
