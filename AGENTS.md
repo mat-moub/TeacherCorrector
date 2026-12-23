@@ -31,7 +31,7 @@ web/src/
   components/      Shared elements: ui, fields, dialogs, Layout
   features/        One screen per file; a folder when it needs several (accounts/, home/, guides/, classroom/, sending/, checking/, grading/, teachers/)
   test/            Vitest tests
-.github/workflows/ Deployment of main to production
+.github/workflows/ Checks of the pull requests, deployment of main to production
 ```
 
 ## Commands
@@ -126,5 +126,6 @@ or a context to isolate. No "one interface per service", and no repository layer
 
 ## Commits
 
-Short imperative message. Build, lint and tests are green before every commit. Work happens on `main`: **every push to
-`main` deploys to production**, so only push when asked to.
+Short imperative message. Build, lint and tests are green before every commit, and on the pull request before it is
+merged: GitHub may use a more recent SDK, with stricter analyzers. Work happens on `main`: **every push to `main` deploys
+to production**, so only push when asked to.

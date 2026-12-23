@@ -70,9 +70,10 @@ development only and are never delivered to the server. Do not reuse this passwo
 ## Deployment
 
 As for AgentRAG, GitHub Actions ([deploy.yml](.github/workflows/deploy.yml)) deploys `main` to the IIS site on every
-push, or on demand from the Actions tab. It checks and tests the front end and the API, puts them together, then sends
-them with WebDeploy. A build, lint or test error stops everything before anything is sent. The host must support
-ASP.NET Core 10, WebDeploy and SQL Server.
+push, or on demand from the Actions tab. It checks and tests the front end and the API, puts them
+together, then sends them with WebDeploy. A build, lint or test error stops everything before anything is sent. A pull
+request goes through the same steps, without the delivery: merge it once they pass. The host must support ASP.NET Core
+10, WebDeploy and SQL Server.
 
 ### One-time setup
 

@@ -18,7 +18,7 @@ public sealed class MailTests
         await Sender(brevo).SendAsync(Hello, CancellationToken.None);
         Assert.Equal(("https://api.brevo.com/v3/smtp/email", "clé-de-test"), (brevo.Address, brevo.Key));
         Assert.True(brevo.HasLength);
-        var body = JsonDocument.Parse(brevo.Body).RootElement;
+        var body = JsonElement.Parse(brevo.Body);
         Assert.Equal("bonjour@site.test", body.GetProperty("sender").GetProperty("email").GetString());
         Assert.Equal("contact@site.test", body.GetProperty("replyTo").GetProperty("email").GetString());
         Assert.Equal("anne@ecole.test", body.GetProperty("to")[0].GetProperty("email").GetString());
