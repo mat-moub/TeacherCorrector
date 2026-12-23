@@ -1,7 +1,8 @@
+import { ArrowClockwise, Check, HourglassMedium, LockOpen, SealCheck } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Grading } from '../../api'
 import { Field } from '../../components/fields'
-import { Button, ErrorNote } from '../../components/ui'
+import { Button, ErrorNote, Extra } from '../../components/ui'
 import { count, formatScore } from '../../format'
 import { CheckField } from './CheckField'
 import { findSpot } from './findSpot'
@@ -39,18 +40,20 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
   const forgotten = grading.words.filter(w => w.isWithinLength && w.mistake?.category === 'Missing').length
   return (
     <div>
-      <div className="mb-5 border-b border-violet pb-4">
-        <p aria-live="polite"><b className="font-school text-3xl">{formatScore(grading.score)} / {grading.maxScore}</b> <span className="text-lg text-pencil">({grading.percent} %)</span></p>
+      <div className="mb-4 border-b border-violet pb-3">
+        <div className="flex flex-wrap items-center justify-between gap-x-4">
+          <p aria-live="polite"><b className="font-school text-3xl">{formatScore(grading.score)} / {grading.maxScore}</b> <span className="text-lg text-pencil">({grading.percent} %)</span></p>
+          <p className={`flex items-center gap-1.5 font-semibold ${locked ? 'text-done' : 'text-pencil'}`}>{locked ? <><SealCheck size={22} aria-hidden />Note validée</> : <><HourglassMedium size={20} aria-hidden />À valider</>}</p>
+        </div>
         <p className="mt-1">{count(grading.length, 'mot')}, {count(grading.countedMistakes, 'erreur comptée', 'erreurs comptées')}{grading.hasCareBonus ? ', +1 pour le soin' : ''}</p>
         {forgotten > 0 && <p className="mt-1 font-semibold text-[#9c1638]">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
-        <p className={`mt-1 font-semibold ${locked ? 'text-done' : 'text-pencil'}`}>{locked ? 'Note validée' : 'Note proposée, à valider'}</p>
       </div>
       <ErrorNote>{error}</ErrorNote>
       {classifying && <output className="mb-3 block text-pencil">Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</output>}
       {!classifying && hasUnknown && (
         <div className="mb-3 flex flex-wrap items-center gap-3">
           <p>Certains types d’erreurs n’ont pas été trouvés.</p>
-          <Button onClick={retryCategories}>Réessayer</Button>
+          <Button onClick={retryCategories}><ArrowClockwise size={20} aria-hidden />Réessayer</Button>
         </div>
       )}
       <GradedText words={grading.words} selected={selected} onSelect={select} />
@@ -62,8 +65,8 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
       </div>
       <div className="mt-4">
         {locked
-          ? <Button onClick={() => void reopen()}>Modifier la note</Button>
-          : <Button tone="primary" disabled={busy} onClick={() => void finish()}>Valider la note</Button>}
+          ? <Button onClick={() => void reopen()}><LockOpen size={20} aria-hidden />Modifier la note</Button>
+          : <Button tone="primary" className="max-sm:w-full" disabled={busy} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la note</Extra></span></Button>}
       </div>
     </div>
   )

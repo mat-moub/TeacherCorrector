@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { createEvent, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
@@ -95,9 +95,9 @@ describe('the checking screen', () => {
   it('settles each doubt, approves the page, and opens the next copy', async () => {
     const saved = open(() => new Response(null, { status: 204 }))
     await userEvent.click(await screen.findByRole('button', { name: 'Choisir « chat »' }))
-    expect(screen.getByRole('button', { name: 'Valider la lecture' })).toBeDisabled()
+    expect(screen.queryByRole('button', { name: 'Valider la lecture' })).not.toBeInTheDocument()
 
-    const field = screen.getByLabelText('Ou écrire ce que l’élève a écrit')
+    const field = screen.getByLabelText('L’élève a écrit')
     await userEvent.clear(field)
     await userEvent.type(field, 'dor{Enter}')
     await userEvent.click(screen.getByRole('button', { name: 'Valider la lecture' }))
@@ -108,6 +108,41 @@ describe('the checking screen', () => {
       { url: '/api/pages/10/reading', words: 'Le chat dor', isChecked: false },
       { url: '/api/pages/10/reading', words: 'Le chat dor', isChecked: true },
     ])
+  })
+
+  it('keeps the word as it is or corrects it with the same button', async () => {
+    const saved = open(() => new Response(null, { status: 204 }))
+    expect(await screen.findByRole('button', { name: 'Garder « cha »' })).toHaveFocus()
+    await userEvent.type(screen.getByLabelText('L’élève a écrit'), 's')
+    await userEvent.click(screen.getByRole('button', { name: 'Corriger' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Garder « dort »' }))
+    expect(saved.map(s => s.words)).toEqual(['Le chas dort', 'Le chas dort'])
+  })
+
+  it('cannot be approved while a doubt is left, even when no word is selected', async () => {
+    open(() => new Response(null, { status: 204 }))
+    await userEvent.click(await screen.findByRole('button', { name: 'cha, à vérifier' }))
+    expect(screen.getByRole('button', { name: 'Valider la lecture' })).toBeDisabled()
+  })
+
+  it('adds a word after the selected one, and erases a word', async () => {
+    const saved = open(() => new Response(null, { status: 204 }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Ajouter un mot après' }))
+    await userEvent.type(screen.getByLabelText(/^Mot après «.cha.»$/), 'gris')
+    await userEvent.click(screen.getByRole('button', { name: 'Ajouter' }))
+    await waitFor(() => expect(saved.at(-1)?.words).toBe('Le cha gris dort'))
+    await userEvent.click(screen.getByRole('button', { name: 'Effacer le mot' }))
+    await waitFor(() => expect(saved.at(-1)?.words).toBe('Le cha gris'))
+  })
+
+  it('leaves the focus in the field when a tool is tapped, so that the keyboard does not move it away', async () => {
+    open(() => new Response(null, { status: 204 }))
+    const press = createEvent.mouseDown(await screen.findByRole('button', { name: 'Effacer le mot' }))
+    fireEvent(screen.getByRole('button', { name: 'Effacer le mot' }), press)
+    expect(press.defaultPrevented).toBe(true)
+    const inField = createEvent.mouseDown(screen.getByLabelText('L’élève a écrit'))
+    fireEvent(screen.getByLabelText('L’élève a écrit'), inField)
+    expect(inField.defaultPrevented).toBe(false)
   })
 
   it('highlights the selected word on the photo and comes closer to it', async () => {
@@ -143,12 +178,12 @@ describe('the checking screen', () => {
 
   it('keeps the text and says so when a correction is not saved', async () => {
     open(() => new Response(JSON.stringify({ detail: 'Panne.' }), { status: 500 }))
-    await userEvent.click(await screen.findByRole('button', { name: 'Garder les 2 mots restants' }))
+    await userEvent.click(await screen.findByRole('button', { name: 'Tout garder' }))
     expect(await screen.findByRole('alert')).toHaveTextContent('ne sont pas enregistrées')
     await userEvent.click(screen.getByRole('button', { name: 'Valider la lecture' }))
     await waitFor(() => expect(screen.getByRole('button', { name: 'Valider la lecture' })).toBeEnabled())
     expect(screen.getByRole('heading', { name: 'E1 Test' })).toBeInTheDocument()
-    await userEvent.click(screen.getByRole('button', { name: 'Annuler' }))
-    expect(screen.getByText('Encore 2 mots à vérifier')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler la dernière correction' }))
+    expect(screen.getByText('2 mots à vérifier')).toBeInTheDocument()
   })
 })

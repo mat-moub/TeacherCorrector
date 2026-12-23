@@ -3,7 +3,7 @@ import { Link } from 'react-router'
 import { api, kindLabels } from '../api'
 import type { Assignment, Session } from '../api'
 import { buttonClass } from '../components/buttonClass'
-import { ErrorNote, Loading, PageHead, Received } from '../components/ui'
+import { ErrorNote, Extra, Loading, PageHead, Received } from '../components/ui'
 import { count, formatDay } from '../format'
 import { useLoad } from '../useLoad'
 
@@ -66,7 +66,7 @@ function Group({ title, assignments, send = false }: { title: string; assignment
               <p className="text-pencil">{kindLabels[a.kind]}, {a.classroomName}, {formatDay(a.givenOn)}</p>
             </div>
             <Received received={a.received} students={a.students} />
-            {send && <Link to={`/envoi?devoir=${a.id}`} className={buttonClass()}><Camera size={20} aria-hidden />Envoyer des copies</Link>}
+            {send && <Link to={`/envoi?devoir=${a.id}`} className={buttonClass()}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>}
           </li>
         ))}
       </ul>

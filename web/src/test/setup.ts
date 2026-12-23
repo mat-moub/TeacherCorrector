@@ -9,3 +9,4 @@ Object.defineProperty(HTMLDialogElement.prototype, 'close', { value: function (t
 Object.defineProperty(URL, 'createObjectURL', { value: () => 'blob:photo', configurable: true })
 Object.defineProperty(URL, 'revokeObjectURL', { value: () => undefined, configurable: true })
 Object.defineProperty(Element.prototype, 'scrollTo', { value: () => undefined, configurable: true })
+Object.defineProperty(Element.prototype, 'scrollIntoView', { value: () => undefined, configurable: true })

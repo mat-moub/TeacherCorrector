@@ -15,7 +15,7 @@ export function Layout({ session }: { session: Session }) {
   return (
     <div className="min-h-dvh lg:grid lg:grid-cols-[14rem_1fr]">
       <a href="#contenu" className="sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-20 focus:bg-paper focus:p-3">Aller au contenu</a>
-      <aside className="z-10 max-lg:fixed max-lg:inset-x-0 max-lg:bottom-0 max-lg:border-t-2 max-lg:border-margin max-lg:bg-paper lg:border-r-2 lg:border-margin">
+      <aside className="z-10 typing:hidden max-lg:fixed max-lg:h-(--nav-height) max-lg:inset-x-0 max-lg:bottom-0 max-lg:border-t-2 max-lg:border-margin max-lg:bg-paper lg:border-r-2 lg:border-margin">
         <div className="lg:sticky lg:top-0 lg:py-8">
           <p className="mb-8 hidden px-6 font-school text-lg font-bold lg:block">TeacherCorrector</p>
           <nav aria-label="Navigation principale" className="flex lg:grid lg:gap-1 lg:pl-3">
@@ -28,7 +28,7 @@ export function Layout({ session }: { session: Session }) {
           </nav>
         </div>
       </aside>
-      <main id="contenu" className="mx-auto w-full max-w-5xl px-4 pt-8 pb-28 sm:px-8 lg:px-12 lg:pt-12"><Outlet /></main>
+      <main id="contenu" className="mx-auto w-full max-w-5xl px-4 pt-4 sm:pt-8 pb-28 sm:px-8 lg:px-12 lg:pt-12"><Outlet /></main>
     </div>
   )
 }

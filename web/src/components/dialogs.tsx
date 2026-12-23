@@ -1,4 +1,5 @@
-import { X } from '@phosphor-icons/react'
+import { Check, Trash, X } from '@phosphor-icons/react'
+import type { Icon } from '@phosphor-icons/react'
 import { useEffect, useId, useRef, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Button, ErrorNote, IconButton } from './ui'
@@ -26,8 +27,8 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
 }
 
 /** A form in a dialog: closes once saved, stays open with the reason when it could not be. */
-export function FormDialog({ title, save, onSave, onClose, children }:
-  { title: string; save: string; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
+export function FormDialog({ title, save, saveIcon: SaveIcon = Check, onSave, onClose, children }:
+  { title: string; save: string; saveIcon?: Icon; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   return (
@@ -48,14 +49,14 @@ export function FormDialog({ title, save, onSave, onClose, children }:
         <ErrorNote>{error}</ErrorNote>
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Annuler</Button>
-          <Button type="submit" tone="primary" disabled={busy}>{save}</Button>
+          <Button type="submit" tone="primary" disabled={busy}><SaveIcon size={20} aria-hidden />{save}</Button>
         </div>
       </form>
     </Dialog>
   )
 }
 
-/** Asks before something that cannot be undone. */
+/** Asks before a deletion, which cannot be undone. */
 export const ConfirmDialog = ({ title, confirm, onConfirm, onClose, children }:
   { title: string; confirm: string; onConfirm: () => Promise<void>; onClose: () => void; children: ReactNode }) =>
-  <FormDialog title={title} save={confirm} onSave={onConfirm} onClose={onClose}><p className="text-pencil">{children}</p></FormDialog>
+  <FormDialog title={title} save={confirm} saveIcon={Trash} onSave={onConfirm} onClose={onClose}><p className="text-pencil">{children}</p></FormDialog>

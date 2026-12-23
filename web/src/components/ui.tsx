@@ -1,15 +1,43 @@
-import type { ButtonHTMLAttributes, ReactNode } from 'react'
-import { buttonClass } from './buttonClass'
+import { ArrowLeft } from '@phosphor-icons/react'
+import type { ComponentProps, MouseEvent, ReactNode } from 'react'
+import { Link } from 'react-router'
+import { buttonClass, iconButtonClass } from './buttonClass'
 import type { Tone } from './buttonClass'
 
-export function Button({ tone = 'plain', className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { tone?: Tone }) {
+export function Button({ tone = 'plain', className = '', ...props }: ComponentProps<'button'> & { tone?: Tone }) {
   return <button type="button" {...props} className={`${buttonClass(tone)} ${className}`} />
 }
 
 /** A square button holding only an icon; its label is read aloud and shown on hover. */
-export function IconButton({ label, className = '', ...props }: ButtonHTMLAttributes<HTMLButtonElement> & { label: string }) {
+export function IconButton({ label, className = '', ...props }: ComponentProps<'button'> & { label: string }) {
   return <button type="button" aria-label={label} title={label} {...props}
-    className={`grid size-11 shrink-0 place-items-center rounded-md text-pencil hover:bg-blotter hover:text-ink ${className}`} />
+    className={`${iconButtonClass} ${className}`} />
+}
+
+/** An icon over one short word, for the tools at the bottom of the screen; the label says the whole action. */
+export function ToolButton({ label, icon, children, className = '', ...props }: ComponentProps<'button'> & { label: string; icon: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} title={label} {...props}
+      className={`grid min-h-12 min-w-11 shrink-0 content-center justify-items-center gap-0.5 rounded-md px-0.5 text-[0.6875rem] font-semibold sm:min-w-13 sm:text-xs text-pencil hover:bg-paper hover:text-ink disabled:cursor-not-allowed disabled:opacity-40 ${className}`}>
+      {icon}{children}
+    </button>
+  )
+}
+
+/** Words that a phone has no room for: they are read aloud there, and shown on wider screens. */
+export const Extra = ({ children }: { children: ReactNode }) => <span className="max-sm:sr-only">{children}</span>
+
+/** A tap on a tool leaves the focus in the field: otherwise the keyboard goes away first, the tool moves, and the tap is lost. */
+const keepFocus = (e: MouseEvent) => { if ((e.target as Element).closest('button')) e.preventDefault() }
+
+/** The tools for what is selected, always at the same place: under the thumb on a phone, below the text on a computer. */
+export function Dock({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- nothing to do here from the keyboard
+    <section aria-label={label} onMouseDown={keepFocus} className="sticky bottom-(--nav-height) typing:bottom-0 z-[5] -mx-4 mt-4 grid gap-2 border-t border-ink bg-blotter px-4 py-2.5 sm:bottom-[calc(var(--nav-height)+1rem)] sm:mx-0 sm:rounded-lg sm:border sm:px-3">
+      {children}
+    </section>
+  )
 }
 
 export const ErrorNote = ({ children }: { children?: ReactNode }) =>
@@ -27,14 +55,18 @@ export function Empty({ title, children, action }: { title: string; children: Re
   )
 }
 
-export function PageHead({ title, note, children }: { title: string; note?: ReactNode; children?: ReactNode }) {
+/** The title of a screen and its actions. With `back`, a work screen: everything stays on one line to leave room for the copy. */
+export function PageHead({ title, note, back, children }: { title: string; note?: ReactNode; back?: { to: string; label: string }; children?: ReactNode }) {
   return (
-    <header className="mb-8 flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
-      <div>
-        <h1 className="text-3xl leading-tight sm:text-4xl">{title}</h1>
-        {note && <p className="mt-1 text-pencil">{note}</p>}
+    <header className={`flex justify-between gap-x-4 gap-y-3 sm:mb-8 sm:gap-x-8 ${back ? 'mb-2 items-center' : 'mb-6 flex-wrap items-end'}`}>
+      <div className="flex min-w-0 items-center gap-1">
+        {back && <Link to={back.to} aria-label={back.label} title={back.label} className={`${iconButtonClass} -ml-3`}><ArrowLeft size={24} aria-hidden /></Link>}
+        <div className="min-w-0">
+          <h1 className={`leading-tight break-words sm:text-4xl ${back ? 'text-xl' : 'text-3xl'}`}>{title}</h1>
+          {note && <p className="text-pencil max-sm:text-sm sm:mt-1">{note}</p>}
+        </div>
       </div>
-      {children && <div className="flex flex-wrap gap-2">{children}</div>}
+      {children && <div className={`flex gap-2 ${back ? 'shrink-0' : 'flex-wrap'}`}>{children}</div>}
     </header>
   )
 }

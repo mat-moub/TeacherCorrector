@@ -1,3 +1,4 @@
+import { Check, SignOut } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api } from '../api'
 import type { Session } from '../api'
@@ -17,7 +18,7 @@ export function Account({ session, onLogout }: { session: Session; onLogout: () 
   return (
     <>
       <PageHead title={`${session.firstName} ${session.lastName}`} note={session.email}>
-        <Button onClick={() => run(async () => { await api.logout(); onLogout() })}>Se déconnecter</Button>
+        <Button onClick={() => run(async () => { await api.logout(); onLogout() })}><SignOut size={20} aria-hidden />Se déconnecter</Button>
       </PageHead>
       <h2 className="mb-4 text-xl">Changer de mot de passe</h2>
       <form className="grid max-w-md gap-5" onSubmit={e => {
@@ -33,7 +34,7 @@ export function Account({ session, onLogout }: { session: Session; onLogout: () 
         <Field label="Nouveau mot de passe" hint="Au moins 10 caractères." type="password" autoComplete="new-password" minLength={10} required value={next} onChange={e => setNext(e.target.value)} />
         <ErrorNote>{error}</ErrorNote>
         {done && <output className="font-semibold text-done">Mot de passe changé.</output>}
-        <Button type="submit" tone="primary" className="justify-self-start">Changer le mot de passe</Button>
+        <Button type="submit" tone="primary" className="justify-self-start"><Check size={20} aria-hidden />Changer le mot de passe</Button>
       </form>
     </>
   )

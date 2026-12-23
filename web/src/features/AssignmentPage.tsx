@@ -1,10 +1,11 @@
-import { Camera } from '@phosphor-icons/react'
+import { Camera, PencilSimple, Plus, SealCheck, Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, kindLabels, pageUrl } from '../api'
 import { buttonClass } from '../components/buttonClass'
 import { ConfirmDialog, Dialog } from '../components/dialogs'
-import { Button, ErrorNote, Loading, PageHead, Received } from '../components/ui'
+import { PageTurner } from '../components/PageTurner'
+import { Button, ErrorNote, Extra, Loading, PageHead, Received } from '../components/ui'
 import { count, formatDay, fullName } from '../format'
 import { useLoad, useRefresh } from '../useLoad'
 import { AssignmentForm } from './AssignmentForm'
@@ -27,9 +28,9 @@ export function AssignmentPage() {
   return (
     <>
       <PageHead title={assignment.title} note={`${kindLabels[assignment.kind]}, ${assignment.classroomName}, ${formatDay(assignment.givenOn)}, noté sur ${assignment.maxScore}`}>
-        <Button onClick={() => setOpen('edit')}>Modifier</Button>
-        <Button tone="danger" onClick={() => setOpen('delete')}>Supprimer</Button>
-        <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden />Envoyer des copies</Link>
+        <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>
+        <Button tone="danger" onClick={() => setOpen('delete')}><Trash size={20} aria-hidden /><Extra>Supprimer</Extra></Button>
+        <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
       <details className="mb-8 rounded-lg bg-blotter px-5 py-3">
@@ -39,13 +40,13 @@ export function AssignmentPage() {
       {assignment.kind === 'Dictation' && !referenceText && photographed > 0 && (
         <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p>Il manque le texte dicté pour corriger les copies.</p>
-          <Button onClick={() => setOpen('edit')}>Ajouter le texte dicté</Button>
+          <Button onClick={() => setOpen('edit')}><Plus size={20} aria-hidden />Ajouter le texte dicté</Button>
         </div>
       )}
       <UnassignedCopies unassigned={unassigned} copies={copies} onAssigned={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
-        {approved > 0 && <p className="font-semibold text-done">{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
+        {approved > 0 && <p className="flex items-center gap-1.5 font-semibold text-done"><SealCheck size={20} aria-hidden />{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
         <Received received={assignment.received} students={assignment.students} />
       </div>
       {copies.length === 0 && <p className="text-pencil">Cette classe n'a pas encore d'élèves. <Link className="font-semibold text-ink underline" to={`/classes/${assignment.classroomId}`}>Ajouter des élèves</Link></p>}
@@ -57,10 +58,11 @@ export function AssignmentPage() {
               ? <span className="text-pencil">Pas encore reçue</span>
               : (
                 <>
-                  <span className="rounded bg-done-soft px-2 py-0.5 text-sm font-semibold text-done">Reçue, {count(c.pageIds.length, 'page')}</span>
-                  <CopyReading assignmentId={id} copy={c} onRetried={reload} />
-                  {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
                   <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ name: fullName(c), pageIds: c.pageIds, page })} />
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden max-sm:w-full">
+                    <CopyReading assignmentId={id} copy={c} onRetried={reload} />
+                    {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
+                  </div>
                 </>
               )}
           </li>
@@ -95,13 +97,8 @@ function CopyViewer({ name, pageIds, page, onDeleted, onClose }: Viewing & { onD
     <Dialog wide title={`${name}, page ${index + 1} sur ${pageIds.length}`} onClose={onClose}>
       <img src={pageUrl(pageIds[index])} alt={`${name}, page ${index + 1}`} className="mx-auto max-h-[65dvh] max-w-full" />
       <div className="mt-5 flex flex-wrap justify-between gap-2">
-        <Button tone="danger" onClick={() => setConfirming(true)}>Supprimer cette page</Button>
-        {pageIds.length > 1 && (
-          <div className="flex gap-2">
-            <Button disabled={index === 0} onClick={() => setIndex(i => i - 1)}>Page précédente</Button>
-            <Button disabled={index === pageIds.length - 1} onClick={() => setIndex(i => i + 1)}>Page suivante</Button>
-          </div>
-        )}
+        <Button tone="danger" onClick={() => setConfirming(true)}><Trash size={20} aria-hidden /><span>Supprimer <Extra>cette page</Extra></span></Button>
+        {pageIds.length > 1 && <PageTurner index={index} count={pageIds.length} onTurn={setIndex} />}
       </div>
     </Dialog>
   )

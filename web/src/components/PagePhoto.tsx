@@ -1,6 +1,8 @@
 import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pageUrl } from '../api'
+import { PageTurner } from './PageTurner'
+import type { Pages } from './PageTurner'
 import type { Spot } from './spot'
 import { IconButton } from './ui'
 
@@ -11,7 +13,7 @@ const wordZoom = zooms.indexOf(300)
 const percent = (fraction: number) => `${fraction * 100}%`
 
 /** The photo of the page, which stays in sight while the text scrolls. It comes closer to the given spot and highlights it. */
-export function PagePhoto({ pageId, label, spot }: { pageId: number; label: string; spot?: Spot }) {
+export function PagePhoto({ pageId, label, spot, pages }: { pageId: number; label: string; spot?: Spot; pages: Pages }) {
   // Once the teacher has chosen a zoom, moving to another word keeps it.
   const [chosenZoom, setChosenZoom] = useState<number>()
   const zoom = chosenZoom ?? (spot ? wordZoom : 0)
@@ -38,7 +40,8 @@ export function PagePhoto({ pageId, label, spot }: { pageId: number; label: stri
             )}
           </div>
         </section>
-        <div className="absolute right-3 bottom-3 flex rounded-md border border-rule bg-paper">
+        {pages.count > 1 && <div className="absolute bottom-3 left-3 rounded-md border border-rule bg-paper typing:hidden"><PageTurner {...pages} /></div>}
+        <div className="absolute right-3 bottom-3 flex rounded-md border border-rule bg-paper typing:hidden">
           <IconButton label="Réduire la photo" disabled={zoom === 0} onClick={() => setChosenZoom(zoom - 1)}><MagnifyingGlassMinus size={22} aria-hidden /></IconButton>
           <IconButton label="Agrandir la photo" disabled={zoom === zooms.length - 1} onClick={() => setChosenZoom(zoom + 1)}><MagnifyingGlassPlus size={22} aria-hidden /></IconButton>
         </div>

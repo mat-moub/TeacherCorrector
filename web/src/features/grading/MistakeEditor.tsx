@@ -1,24 +1,44 @@
+import { ArrowRight } from '@phosphor-icons/react'
 import { mistakeCategories } from '../../api'
-import type { GradedWord, Mistake, MistakeCategory } from '../../api'
-import { Select } from '../../components/fields'
+import type { GradedWord, Mistake } from '../../api'
+import { Dock, Extra } from '../../components/ui'
 import { categories } from './categories'
 import { CheckField } from './CheckField'
 
 /** What the teacher decides about one mistake: its kind, and whether it counts. It stays in sight of a word chosen far above. */
 export function MistakeEditor({ word, mistake, locked, onChange }: { word: GradedWord; mistake: Mistake; locked: boolean; onChange: (mistake: Mistake) => void }) {
   return (
-    <section aria-label="Erreur choisie" className="sticky bottom-20 z-[5] mt-4 grid gap-2 rounded-lg border border-ink bg-blotter p-3 lg:bottom-4">
-      <p className="font-school text-lg">
-        {word.written ? <>Écrit : <b>{word.written}</b></> : 'Rien d’écrit'}
-        {word.expected ? <>, attendu : <b>{word.expected}</b></> : ', mot en trop'}
-      </p>
-      <Select label="Type d’erreur" disabled={locked} value={mistake.category ?? ''} onChange={e => onChange({ ...mistake, category: e.target.value as MistakeCategory })}>
-        {!mistake.category && <option value="" disabled>À préciser</option>}
-        {mistakeCategories.map(c => <option key={c} value={c}>{categories[c].letter}, {categories[c].label}</option>)}
-      </Select>
-      {word.isWithinLength
-        ? <CheckField label="Compter cette erreur" disabled={locked} checked={mistake.isCounted} onChange={isCounted => onChange({ ...mistake, isCounted })} />
-        : <p className="text-pencil">Cette erreur est après la longueur demandée : elle ne compte pas.</p>}
-    </section>
+    <Dock label="Erreur choisie">
+      <div className="flex items-center justify-between gap-3">
+        <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-school text-lg"><WrittenAndExpected word={word} /></p>
+        {word.isWithinLength && <CheckField label={<span>Compter <Extra>cette erreur</Extra></span>} disabled={locked} checked={mistake.isCounted} onChange={isCounted => onChange({ ...mistake, isCounted })} />}
+      </div>
+      {!word.isWithinLength && <p className="text-sm text-pencil">Après la longueur demandée : ne compte pas.</p>}
+      <fieldset disabled={locked} className="grid grid-cols-4 gap-1">
+        <legend className="sr-only">Type d’erreur</legend>
+        {mistakeCategories.map(c => {
+          const { letter, label, short } = categories[c]
+          const chosen = c === mistake.category
+          return (
+            <button key={c} type="button" aria-label={label} title={label} aria-pressed={chosen} onClick={() => { if (!chosen) onChange({ ...mistake, category: c }) }}
+              className={`grid min-h-12 content-center justify-items-center rounded-md border text-xs leading-tight disabled:cursor-not-allowed ${chosen ? 'border-ink bg-ink text-white' : 'border-rule bg-paper enabled:hover:border-ink disabled:opacity-50'}`}>
+              <b className="text-base leading-tight">{letter}</b>{short ?? label}
+            </button>
+          )
+        })}
+      </fieldset>
+    </Dock>
+  )
+}
+
+function WrittenAndExpected({ word: { written, expected } }: { word: GradedWord }) {
+  if (written === null) return <>Oublié : <b>{expected}</b></>
+  if (expected === null) return <><b>{written}</b> en trop</>
+  return (
+    <>
+      <span className="sr-only">Écrit :</span><span className="underline decoration-margin decoration-2 underline-offset-4">{written}</span>
+      <ArrowRight size={18} aria-hidden className="shrink-0 text-pencil" />
+      <span className="sr-only">attendu :</span><b>{expected}</b>
+    </>
   )
 }
