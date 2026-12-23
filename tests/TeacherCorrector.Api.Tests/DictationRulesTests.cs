@@ -1,4 +1,5 @@
 using TeacherCorrector.Api.Grading;
+using TeacherCorrector.Api.Reading;
 
 namespace TeacherCorrector.Api.Tests;
 
@@ -43,7 +44,7 @@ public sealed class DictationRulesTests
     [Fact]
     public void TitleAndNotes_AroundTheDictation_AreNotMistakes()
     {
-        var dictation = DictationComparison.Compare("Lundi 13\nDictée du chat\nLe chat dort.\nBravo", "Le chat dort.");
+        var dictation = Compare("Lundi 13\nDictée du chat\nLe chat dort.\nBravo", "Le chat dort.");
         Assert.Equal(["Lundi", "13", "Dictée", "du", "chat", "Bravo"], dictation.Outside);
         Assert.DoesNotContain(dictation.Words, w => w.Mistake is not null);
     }
@@ -53,12 +54,12 @@ public sealed class DictationRulesTests
 
     [Fact]
     public void EmptyCopy_HasNoWordOfTheText() =>
-        Assert.DoesNotContain(DictationComparison.Compare("", Text).Words, w => w.Written is not null);
+        Assert.DoesNotContain(Compare("", Text).Words, w => w.Written is not null);
 
     [Fact]
     public void MistakeAfterTheLengthAsked_DoesNotCount()
     {
-        var words = DictationComparison.Compare("Le cha dor. Ile a quatorze ans, d'abord.", Text).Words;
+        var words = Compare("Le cha dor. Ile a quatorze ans, d'abord.", Text).Words;
         Assert.Equal(3, DictationScore.CountedMistakes(words, 8));
         Assert.Equal(2, DictationScore.CountedMistakes(words, 3));
         Assert.Equal(1, DictationScore.CountedMistakes(words, 2));
@@ -76,7 +77,39 @@ public sealed class DictationRulesTests
     [Fact]
     public void Score_IsRoundedToATenth() => Assert.Equal(16.9m, DictationScore.Score(49, 58, 20));
 
+    [Fact]
+    public void Words_AreFoundOnTheirPage_WhenJoinedSplitOrForgotten()
+    {
+        // The same text as the one compared before spots existed, cut word included.
+        var pages = new[]
+        {
+            (PageId: 5, Lines: ReadingText.Format([[Word("Zoé", 0) with { IsSetAside = true }], [Word("Le", 1), Word("cha-", 2)], [Word("ton", 0), Word("à", 1), Word("près", 2)]])),
+            (PageId: 6, Lines: ReadingText.Format([[Word("mange.", 3), new("Il", null, false)]])),
+        };
+        var parts = WrittenPart.Split(pages);
+        Assert.Equal(DictationText.Split(ReadingText.PupilText(pages.Select(p => p.Lines))), parts.Select(p => p.Text));
+
+        var spots = DictationComparison.Compare(parts, "Le chaton après mange bien. Il").Words.ToDictionary(w => w.Expected!, w => w.Spot);
+        Assert.Equal(new WordSpot(5, Place(1)), spots["Le"]);
+        Assert.Equal(new WordSpot(5, Place(2)), spots["chaton"]);
+        Assert.Equal(new WordSpot(5, new(0.1, 0.5, 0.18, 0.1)), spots["après"]);
+        Assert.Equal(new WordSpot(6, Place(3)), spots["mange"]);
+        Assert.Null(spots["bien"]);
+        Assert.Equal(new WordSpot(6, Place(3)), spots["."]);
+        Assert.Equal(new WordSpot(6, null), spots["Il"]);
+    }
+
+    private static WordPlace Place(int position) => new(position / 10.0, 0.5, 0.08, 0.1);
+
+    private static ReadWord Word(string text, int position) => new(text, null, false, Place: Place(position));
+
+    private static ComparedDictation Compare(string copy, string text) => DictationComparison.Compare(Parts(copy), text);
+
+    /// <summary>The words of a one-page copy, line by line.</summary>
+    private static IReadOnlyList<WrittenPart> Parts(string copy) =>
+        WrittenPart.Split([(1, ReadingText.Format(copy.Split('\n').Select(line => line.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => new ReadWord(w, null, false)))))]);
+
     /// <summary>"written>expected category", with a star when the mistake does not count.</summary>
-    private static string[] Mistakes(string copy, string text) => [.. DictationComparison.Compare(copy, text).Words.Where(w => w.Mistake is not null)
+    private static string[] Mistakes(string copy, string text) => [.. Compare(copy, text).Words.Where(w => w.Mistake is not null)
         .Select(w => $"{w.Written}>{w.Expected} {w.Mistake!.Category?.ToString() ?? "?"}{(w.Mistake.IsCounted ? "" : "*")}")];
 }

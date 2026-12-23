@@ -182,6 +182,36 @@ public sealed class PageReadingTests
         Assert.False(await app.ReadNextAsync());
     }
 
+    [Fact]
+    public async Task Words_KeepTheirPlace_WhenTheTeacherSavesThem()
+    {
+        using var app = new SchoolApp();
+        app.MainReader.Lines = app.SecondReader.Lines = ["Le"];
+        app.MainReader.Place = new(0.1, 0.2, 0.3, 0.05);
+        using var anne = await app.TeacherAsync("anne@ecole.test");
+        var copy = await SendCopyAsync(anne);
+        await app.ReadNextAsync();
+        var address = $"/api/pages/{copy.Page}/reading";
+
+        var lines = (await anne.JsonAsync(address)).GetProperty("lines");
+        (await anne.PutAsJsonAsync(address, new { lines, isChecked = true })).EnsureSuccessStatusCode();
+
+        var place = (await anne.JsonAsync(address)).GetProperty("lines")[0][0].GetProperty("place");
+        Assert.Equal([0.1, 0.2, 0.3, 0.05], new[] { "left", "top", "width", "height" }.Select(side => place.GetProperty(side).GetDouble()));
+    }
+
+    [Fact]
+    public async Task Word_PlacedOutsideThePhoto_IsRefused()
+    {
+        using var app = new SchoolApp();
+        using var anne = await app.TeacherAsync("anne@ecole.test");
+        var copy = await SendCopyAsync(anne);
+        await app.ReadNextAsync();
+        var word = new { text = "Le", isDoubtful = false, place = new { left = 2, top = 0, width = 0.1, height = 0.1 } };
+        var response = await anne.PutAsJsonAsync($"/api/pages/{copy.Page}/reading", new { lines = new[] { new[] { word } }, isChecked = true });
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
     [Theory]
     [InlineData("cha?")]
     [InlineData("")]

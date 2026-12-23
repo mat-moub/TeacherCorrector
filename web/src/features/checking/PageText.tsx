@@ -1,17 +1,28 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { ReadWord } from '../../api'
+import type { Spot } from '../../components/spot'
 import { Button, ErrorNote } from '../../components/ui'
 import { count } from '../../format'
 import { useChecking } from './useChecking'
 import { WordEditor } from './WordEditor'
-import { addAfter, countDoubts, countSetAside, keepAll, putBack, removeLine, replaceWord } from './words'
+import { addAfter, countDoubts, countSetAside, findSpot, keepAll, putBack, removeLine, replaceWord } from './words'
 import type { Word } from './words'
 
+interface Props {
+  pageId: number
+  read: ReadWord[][]
+  /** Tells where the selected word is on the photo. */
+  onLook: (spot?: Spot) => void
+  onApproved: () => Promise<void>
+}
+
 /** The text read on a page, word by word, until the teacher approves it. */
-export function PageText({ pageId, read, onApproved }: { pageId: number; read: ReadWord[][]; onApproved: () => Promise<void> }) {
+export function PageText({ pageId, read, onLook, onApproved }: Props) {
   const { lines, selected, select, change, undo, canUndo, error, approve } = useChecking(pageId, read)
   const [approving, setApproving] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const spot = useMemo(() => findSpot(lines, selected), [lines, selected])
+  useEffect(() => onLook(spot), [onLook, spot])
   const doubts = countDoubts(lines)
   const setAside = countSetAside(lines)
   const shown = showAll ? lines : lines.map(line => line.filter(w => !w.isSetAside)).filter(line => line.length > 0)

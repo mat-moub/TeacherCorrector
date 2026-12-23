@@ -16,8 +16,10 @@ export interface Assignment {
 }
 export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
-/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. */
-export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean }
+/** Where something is on a photo, in fractions of its width and height. */
+export interface Place { left: number; top: number; width: number; height: number }
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when only the second reader saw the word, and on pages read before places existed. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place }
 export interface PageReading { status: ReadingStatus; lines: ReadWord[][] }
 /** Only proposed until the teacher approves it. */
 export interface CopyScore { value: number; isApproved: boolean }
@@ -30,8 +32,8 @@ export interface AssignmentDetail { assignment: Assignment; referenceText: strin
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
 export interface Mistake { category: MistakeCategory | null; isCounted: boolean }
-/** `written` is null for a forgotten word, `expected` for an added one. */
-export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean }
+/** `written` is null for a forgotten word, `expected` for an added one. `spot` tells where the word is on the photos: its place is null when only the page is known. */
+export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean; spot: { pageId: number; place: Place | null } | null }
 export interface Grading {
   words: GradedWord[]; outside: string[]; textWords: number; length: number; hasCareBonus: boolean
   countedMistakes: number; score: number; maxScore: number; percent: number; isApproved: boolean

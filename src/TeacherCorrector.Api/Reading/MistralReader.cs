@@ -10,7 +10,7 @@ public sealed class MistralReader(HttpClient http, IOptions<FoundryOptions> opti
 {
     private static readonly Uri Address = new("/providers/mistral/azure/ocr", UriKind.Relative);
 
-    public async Task<IReadOnlyList<IReadOnlyList<string>>> ReadAsync(PagePhoto photo, CancellationToken ct)
+    public async Task<IReadOnlyList<IReadOnlyList<SeenWord>>> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, Address);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", options.Value.ApiKey);
@@ -26,8 +26,8 @@ public sealed class MistralReader(HttpClient http, IOptions<FoundryOptions> opti
     }
 
     /// <summary>The words of a line, without the Markdown marks around them (titles, lists, tables).</summary>
-    private static List<string> Words(string line) =>
-        [.. line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim('#', '*', '|', '$')).Where(w => w.Any(char.IsLetterOrDigit))];
+    private static List<SeenWord> Words(string line) =>
+        [.. line.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries).Select(w => w.Trim('#', '*', '|', '$')).Where(w => w.Any(char.IsLetterOrDigit)).Select(w => new SeenWord(w))];
 
     private sealed record Question([property: JsonPropertyName("model")] string Model, [property: JsonPropertyName("document")] Document Document);
 

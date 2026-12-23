@@ -15,6 +15,8 @@
   --color-rule: #cbd6ec;
   --color-violet: #a594d3;
   --color-margin: #d92b56;
+  /* A highlighter pen, over the photos. */
+  --color-marker: #ffe14d;
   --color-done: #17714f;
   --color-done-soft: #e2f3ec;
   --color-margin-soft: #fdecf0;

@@ -1,7 +1,7 @@
 namespace TeacherCorrector.Api.Reading;
 
 /// <summary>A word and its place on the page, upright. Y is the middle of the word.</summary>
-public sealed record PlacedWord(string Text, double Left, double Right, double Y, double Height);
+public sealed record UprightWord(SeenWord Seen, double Left, double Right, double Y, double Height);
 
 /// <summary>Puts scattered words back into lines: on a handwritten page the reader returns them in pieces.</summary>
 public static class LineAssembler
@@ -10,11 +10,11 @@ public static class LineAssembler
     private const double LineTolerance = 0.5;
     private const string ClosingPunctuation = ",.;:!?…";
 
-    public static IReadOnlyList<IReadOnlyList<string>> Assemble(IReadOnlyCollection<PlacedWord> words)
+    public static IReadOnlyList<IReadOnlyList<SeenWord>> Assemble(IReadOnlyCollection<UprightWord> words)
     {
         if (words.Count == 0) return [];
         var tolerance = words.Select(w => w.Height).Order().ElementAt(words.Count / 2) * LineTolerance;
-        var lines = new List<List<PlacedWord>>();
+        var lines = new List<List<UprightWord>>();
         foreach (var word in words.OrderBy(w => w.Left))
         {
             // Compared to the nearest word on the left, not to the whole line, so that a slanting line stays in one piece.
@@ -23,19 +23,19 @@ public static class LineAssembler
             else line.Add(word);
         }
 
-        return [.. lines.OrderBy(l => l.Average(w => w.Y)).Select(l => JoinPunctuation(l.Select(w => w.Text)))];
+        return [.. lines.OrderBy(l => l.Average(w => w.Y)).Select(l => JoinPunctuation(l.Select(w => w.Seen)))];
     }
 
-    private static bool IsNext(PlacedWord previous, PlacedWord word, double tolerance) =>
+    private static bool IsNext(UprightWord previous, UprightWord word, double tolerance) =>
         Math.Abs(previous.Y - word.Y) < tolerance && previous.Right < (word.Left + word.Right) / 2;
 
     /// <summary>A lone comma or full stop belongs to the word before it.</summary>
-    private static List<string> JoinPunctuation(IEnumerable<string> words)
+    private static List<SeenWord> JoinPunctuation(IEnumerable<SeenWord> words)
     {
-        var joined = new List<string>();
+        var joined = new List<SeenWord>();
         foreach (var word in words)
         {
-            if (joined.Count > 0 && word.All(ClosingPunctuation.Contains)) joined[^1] += word;
+            if (joined.Count > 0 && word.Text.All(ClosingPunctuation.Contains)) joined[^1] = joined[^1] with { Text = joined[^1].Text + word.Text };
             else joined.Add(word);
         }
 

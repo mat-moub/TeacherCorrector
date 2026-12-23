@@ -4,7 +4,6 @@ using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
-using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Grading;
@@ -104,8 +103,8 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     {
         var length = DictationText.CountWords(copy.Assignment!.ReferenceText);
         if (length == 0) throw SchoolException.Conflict("Ajoutez d'abord le texte dicté au devoir.");
-        var pages = await db.SubmissionPages.Where(p => p.SubmissionId == copy.Id).OrderBy(p => p.Number).Select(p => p.Reading!.Lines).ToListAsync(ct);
-        var dictation = DictationComparison.Compare(ReadingText.PupilText(pages), copy.Assignment.ReferenceText);
+        var pages = await db.SubmissionPages.Where(p => p.SubmissionId == copy.Id).OrderBy(p => p.Number).Select(p => new { p.Id, p.Reading!.Lines }).ToListAsync(ct);
+        var dictation = DictationComparison.Compare(WrittenPart.Split(pages.Select(p => (p.Id, p.Lines))), copy.Assignment.ReferenceText);
 
         // Forgotten words do not count: without this, an empty copy would get the best score.
         if (!dictation.Words.Any(w => w.Written is not null && w.Expected is not null))
@@ -151,7 +150,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     private static GradingDto ToDto(CopyGrading grading, int maxScore)
     {
         var dictation = Read(grading);
-        var words = dictation.Words.Zip(DictationScore.WithinLength(dictation.Words, grading.Length), (w, within) => new GradedWordDto(w.Written, w.Expected, w.Mistake, within));
+        var words = dictation.Words.Zip(DictationScore.WithinLength(dictation.Words, grading.Length), (w, within) => new GradedWordDto(w.Written, w.Expected, w.Mistake, within, w.Spot));
         return new([.. words], dictation.Outside, TextWords(dictation), grading.Length, grading.HasCareBonus,
             DictationScore.CountedMistakes(dictation.Words, grading.Length), DictationScore.Score(grading.Points, grading.Length, maxScore),
             maxScore, DictationScore.Percent(grading.Points, grading.Length), grading.IsApproved);

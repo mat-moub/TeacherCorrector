@@ -4,7 +4,8 @@ using TeacherCorrector.Api.Grading;
 namespace TeacherCorrector.Api.Contracts;
 
 /// <param name="IsWithinLength">False after the length asked of the pupil: a mistake there never counts.</param>
-public sealed record GradedWordDto(string? Written, string? Expected, Mistake? Mistake, bool IsWithinLength);
+/// <param name="Spot">Where the word is on the photos, to show it. Null for a forgotten word.</param>
+public sealed record GradedWordDto(string? Written, string? Expected, Mistake? Mistake, bool IsWithinLength, WordSpot? Spot);
 
 /// <param name="TextWords">The words of the whole dictated text.</param>
 /// <param name="Length">The words asked of this pupil: the whole text, or its beginning.</param>

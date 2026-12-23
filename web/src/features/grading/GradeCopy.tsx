@@ -8,6 +8,7 @@ import { Button, Empty, ErrorNote, Loading, PageHead } from '../../components/ui
 import { fullName } from '../../format'
 import { useLoad } from '../../useLoad'
 import { isToGrade, nextCopy } from '../nextCopy'
+import type { PageSpot } from './findSpot'
 import { GradingPanel } from './GradingPanel'
 
 /** Where the teacher goes over the mistakes of a dictation and its score. */
@@ -44,9 +45,15 @@ export function GradeCopy() {
 function CopyGrading({ assignmentId, copy, onApproved }: { assignmentId: number; copy: Copy; onApproved: () => Promise<void> }) {
   const { data, error } = useLoad(() => api.grading(assignmentId, copy.studentId))
   const [page, setPage] = useState(0)
+  const [target, setTarget] = useState<PageSpot>()
+  const pageId = copy.pageIds[page]
+  const look = (next?: PageSpot) => {
+    setTarget(next)
+    if (next) setPage(Math.max(0, copy.pageIds.indexOf(next.pageId)))
+  }
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <PagePhoto key={copy.pageIds[page]} pageId={copy.pageIds[page]} label={`Copie de ${fullName(copy)}, page ${page + 1}`} />
+      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}, page ${page + 1}`} spot={target?.pageId === pageId ? target.spot : undefined} />
       <div className="min-w-0">
         {copy.pageIds.length > 1 && (
           <div className="mb-4 flex flex-wrap items-center gap-2">
@@ -56,7 +63,7 @@ function CopyGrading({ assignmentId, copy, onApproved }: { assignmentId: number;
           </div>
         )}
         {!data && (error ? <ErrorNote>{error}</ErrorNote> : <Loading />)}
-        {data && <GradingPanel assignmentId={assignmentId} studentId={copy.studentId} proposed={data} onApproved={onApproved} />}
+        {data && <GradingPanel assignmentId={assignmentId} studentId={copy.studentId} proposed={data} onLook={look} onApproved={onApproved} />}
       </div>
     </div>
   )

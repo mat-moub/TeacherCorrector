@@ -30,13 +30,13 @@ public static class DictationComparison
     /// <summary>How many words of the copy answer how many words of the text.</summary>
     private static readonly (int Written, int Expected)[] Steps = [(1, 1), (1, 2), (2, 1), (1, 0), (0, 1)];
 
-    public static ComparedDictation Compare(string copy, string reference)
+    public static ComparedDictation Compare(IReadOnlyList<WrittenPart> copy, string reference)
     {
-        string[] written = [.. DictationText.Split(copy)];
+        string[] written = [.. copy.Select(p => p.Text)];
         string[] expected = [.. DictationText.Split(reference)];
         var (costs, steps) = Align(written, expected);
         var end = FindEnd(costs, written, expected);
-        var (start, words) = WalkBack(steps, written, expected, end);
+        var (start, words) = WalkBack(steps, [.. copy], expected, end);
         return new([.. words.Select(w => w with { Mistake = FindMistake(w) })], [.. written[..start], .. written[end..]]);
     }
 
@@ -99,14 +99,15 @@ public static class DictationComparison
         return end;
     }
 
-    private static (int Start, List<GradedWord> Words) WalkBack((int Written, int Expected)[,] steps, string[] written, string[] expected, int end)
+    private static (int Start, List<GradedWord> Words) WalkBack((int Written, int Expected)[,] steps, WrittenPart[] written, string[] expected, int end)
     {
         var (i, j) = (end, expected.Length);
         var words = new List<GradedWord>();
         while (j > 0)
         {
             var step = steps[i, j];
-            words.Add(new(Join(written[(i - step.Written)..i]), Join(expected[(j - step.Expected)..j]), null));
+            var parts = written[(i - step.Written)..i];
+            words.Add(new(Join([.. parts.Select(p => p.Text)]), Join(expected[(j - step.Expected)..j]), null, WrittenPart.Join(parts)));
             (i, j) = (i - step.Written, j - step.Expected);
         }
 
@@ -119,7 +120,7 @@ public static class DictationComparison
     /// <summary>Teachers report forgotten words and punctuation, but take no point away for them unless they choose to.</summary>
     private static Mistake? FindMistake(GradedWord word)
     {
-        var (written, expected, _) = word;
+        var (written, expected) = (word.Written, word.Expected);
         if (written == expected) return null;
         if (DictationText.IsMark(expected ?? written!)) return new(MistakeCategory.Punctuation, false);
         if (written is null) return new(MistakeCategory.Missing, false);

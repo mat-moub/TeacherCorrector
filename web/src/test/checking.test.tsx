@@ -4,7 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import type { Copy, ReadWord } from '../api'
-import { addAfter, countDoubts, keepAll, nextDoubt, numberWords, putBack, removeLine, replaceWord } from '../features/checking/words'
+import { addAfter, countDoubts, findSpot, keepAll, nextDoubt, numberWords, putBack, removeLine, replaceWord } from '../features/checking/words'
+import { between } from '../components/spot'
 import { isToCheck, nextCopy } from '../features/nextCopy'
 import type { Lines } from '../features/checking/words'
 
@@ -36,6 +37,22 @@ describe('the words of a page', () => {
     expect(show(removeLine(marked, 4))).toEqual(['~Zoé? ~12', '~A'])
     expect(show(putBack(marked, 0))).toEqual(['Zoé? ~12', '~A Le cha?'])
   })
+  it('are looked for at their place, or between their neighbours', () => {
+    const placed = numberWords(read('Le cha? d dort', 'ici'))
+    placed[0][0].place = { left: 0.1, top: 0.2, width: 0.1, height: 0.1 }
+    placed[0][1].place = { left: 0.25, top: 0.25, width: 0.125, height: 0.125 }
+    placed[0][3].place = { left: 0.5, top: 0.1875, width: 0.25, height: 0.125 }
+    expect(findSpot(placed, 1)).toEqual({ place: placed[0][1].place, isExact: true })
+    expect(findSpot(placed, 2)).toEqual({ place: { left: 0.25, top: 0.1875, width: 0.5, height: 0.1875 }, isExact: false })
+    expect(findSpot(placed, 4)).toBeUndefined()
+    expect(findSpot(placed)).toBeUndefined()
+    const corrected = keepAll(replaceWord(placed, 1, 'gros cha'))
+    expect(corrected[0].map(w => w.place?.left)).toEqual([0.1, 0.25, 0.25, undefined, 0.5])
+  })
+  it('at the end of a line are not looked for across the two lines', () => {
+    const before = { left: 0.75, top: 0.25, width: 0.125, height: 0.125 }
+    expect(between(before, { left: 0.125, top: 0.5, width: 0.125, height: 0.125 })).toEqual({ place: before, isExact: false })
+  })
   it('lead from one doubt to the next, then back to the top', () => {
     expect(nextDoubt(page, page)).toBe(1)
     expect(nextDoubt(page, removeLine(page, 3), 3)).toBe(5)
@@ -57,7 +74,7 @@ describe('the checking screen', () => {
   const json = (body: unknown) => new Response(JSON.stringify(body))
   const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
 
-  function open(save: () => Response, text = 'Le cha?chat dort?') {
+  function open(save: () => Response, page = read('Le cha?chat dort?')) {
     const saved: { url: string; words: string; isChecked: boolean }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
@@ -67,7 +84,7 @@ describe('the checking screen', () => {
         if (response.ok) saved.push({ url, words: body.lines.flat().map(w => w.text).join(' '), isChecked: body.isChecked })
         return response
       }
-      if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: read(text) })
+      if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: page })
       if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour') })
       return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [] })
     }))
@@ -93,8 +110,29 @@ describe('the checking screen', () => {
     ])
   })
 
+  it('highlights the selected word on the photo and comes closer to it', async () => {
+    const lines = read('Le cha? dort?')
+    lines[0][1].place = { left: 0.25, top: 0.5, width: 0.125, height: 0.0625 }
+    lines[0][2].place = { left: 0.5, top: 0.5, width: 0.125, height: 0.0625 }
+    open(() => new Response(null, { status: 204 }), lines)
+    const keep = await screen.findByRole('button', { name: 'Garder « cha »' })
+    const photo = screen.getByRole('img', { name: 'Copie de E1 Test' })
+    const mark = () => photo.parentElement!.querySelector('mark')
+    await waitFor(() => expect(mark()).not.toBeNull())
+    expect(mark()).toHaveStyle({ left: '25%', top: '50%', width: '12.5%', height: '6.25%' })
+    expect(photo.parentElement).toHaveStyle({ width: '300%' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Réduire la photo' }))
+    await userEvent.click(keep)
+    await waitFor(() => expect(mark()).toHaveStyle({ left: '50%' }))
+    expect(photo.parentElement).toHaveStyle({ width: '200%' })
+
+    await userEvent.click(screen.getByRole('button', { name: 'Garder « dort »' }))
+    await waitFor(() => expect(mark()).toBeNull())
+  })
+
   it('hides the words set aside, and puts one back', async () => {
-    const saved = open(() => new Response(null, { status: 204 }), '~Zoé Le chat')
+    const saved = open(() => new Response(null, { status: 204 }), read('~Zoé Le chat'))
     expect(await screen.findByText(/^1 mot écarté/)).toBeInTheDocument()
     expect(screen.queryByText('Zoé')).not.toBeInTheDocument()
     await userEvent.click(screen.getByRole('button', { name: 'Afficher' }))

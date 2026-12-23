@@ -26,8 +26,38 @@ public sealed class ReaderTests
 
         var lines = await new DocumentIntelligenceReader(http, Options, NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(Photo, CancellationToken.None);
 
-        Assert.Equal(["Le", "chat", "dort"], Assert.Single(lines));
+        Assert.Equal(["Le", "chat", "dort"], Assert.Single(lines).Select(w => w.Text));
         Assert.Equal($"DELETE {FakeAzure.Result}", azure.Requests[^1]);
+    }
+
+    /// <summary>One word, at the top left of the photo as the teacher sees it, for each way Azure may measure the page.</summary>
+    [Theory]
+    [InlineData(1, 0, 400, 200, "[40,20,120,20,120,40,40,40]")]
+    [InlineData(6, -90, 200, 400, "[20,360,20,280,40,280,40,360]")]
+    [InlineData(6, 0, 400, 200, "[40,20,120,20,120,40,40,40]")]
+    [InlineData(8, 90, 200, 400, "[180,40,180,120,160,120,160,40]")]
+    [InlineData(3, 180, 400, 200, "[360,180,280,180,280,160,360,160]")]
+    [InlineData(3, 0, 400, 200, "[40,20,120,20,120,40,40,40]")]
+    public async Task DocumentIntelligence_Word_IsPlacedOnThePhotoAsItIsShown(byte orientation, int angle, int width, int height, string polygon)
+    {
+        using var azure = new FakeAzure($$$"""
+            {"status":"succeeded","analyzeResult":{"pages":[{"angle":{{{angle}}},"width":{{{width}}},"height":{{{height}}},"words":[{"content":"Le","polygon":{{{polygon}}}}]}]}}
+            """);
+        using var http = azure.Client();
+        var isStoredSideways = orientation >= 5;
+        var photo = new PagePhoto(Jpeg(orientation, isStoredSideways ? (200, 400) : (400, 200)), "image/jpeg");
+
+        var lines = await new DocumentIntelligenceReader(http, Options, NullLogger<DocumentIntelligenceReader>.Instance).ReadAsync(photo, CancellationToken.None);
+
+        Assert.Equal(new WordPlace(0.1, 0.1, 0.2, 0.1), Assert.Single(Assert.Single(lines)).Place);
+    }
+
+    [Fact]
+    public void StoredPhoto_CutAnywhere_IsStillRead()
+    {
+        var photo = Jpeg(6, (400, 200));
+        Assert.Equal(new StoredPhoto(1, true), StoredPhoto.Read(photo));
+        for (var length = 0; length < photo.Length; length++) Assert.False(StoredPhoto.Read(photo.AsSpan(0, length)).IsWide);
     }
 
     [Fact]
@@ -46,7 +76,7 @@ public sealed class ReaderTests
         using var azure = new FakeAzure("""{"pages":[{"markdown":"# Dictée\n\n| **Le** | chat |\n| --- | --- |\n\ndort."}]}""");
         using var http = azure.Client();
         var lines = await new MistralReader(http, Options).ReadAsync(Photo, CancellationToken.None);
-        Assert.Equal(["Dictée", "Le chat", "dort."], lines.Select(l => string.Join(' ', l)));
+        Assert.Equal(["Dictée", "Le chat", "dort."], lines.Select(l => string.Join(' ', l.Select(w => w.Text))));
     }
 
     [Fact]
@@ -65,4 +95,12 @@ public sealed class ReaderTests
         using var http = azure.Client();
         await Assert.ThrowsAsync<HttpRequestException>(() => new MistralReader(http, Options).ReadAsync(Photo, CancellationToken.None));
     }
+
+    /// <summary>The start of a photo: the note on its orientation, in big-endian order, then its size.</summary>
+    private static byte[] Jpeg(byte orientation, (int Width, int Height) size) =>
+    [
+        0xFF, 0xD8,
+        0xFF, 0xE1, 0, 34, .. "Exif\0\0MM\0*"u8, 0, 0, 0, 8, 0, 1, 0x01, 0x12, 0, 3, 0, 0, 0, 1, 0, orientation, 0, 0, 0, 0, 0, 0,
+        0xFF, 0xC0, 0, 8, 8, (byte)(size.Height >> 8), (byte)size.Height, (byte)(size.Width >> 8), (byte)size.Width, 0,
+    ];
 }
