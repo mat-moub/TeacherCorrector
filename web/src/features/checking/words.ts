@@ -50,15 +50,15 @@ export function nextDoubt(before: Lines, after: Lines, id?: number): number | un
   return [...order.slice(start), ...order.slice(0, start)].find(w => doubts.has(w))
 }
 
-/** Where to look on the photo for a word: at its place or, when it is unknown, between the words around it. */
+/** Where to look on the photo for a word: at its place or, when it is unknown, between the pupil's words around it. The teacher's marks stand anywhere. */
 export function findSpot(lines: Lines, id?: number): Spot | undefined {
   const line = lines.find(l => l.some(w => w.id === id))
   if (!line) return undefined
   const index = line.findIndex(w => w.id === id)
   const { place } = line[index]
   if (place) return { place, isExact: true }
-  const before = line.findLastIndex((w, i) => i < index && w.place)
-  const after = line.findIndex((w, i) => i > index && w.place)
+  const before = line.findLastIndex((w, i) => i < index && w.place && !w.isSetAside)
+  const after = line.findIndex((w, i) => i > index && w.place && !w.isSetAside)
   if (before < 0 && after >= 0) return beside(line[after].place!, 'left', widthOf(line.slice(index, after), line[after]))
   if (after < 0 && before >= 0) return beside(line[before].place!, 'right', widthOf(line.slice(before + 1, index + 1), line[before]))
   return between(line[before]?.place, line[after]?.place)

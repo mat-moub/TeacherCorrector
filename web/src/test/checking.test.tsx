@@ -59,6 +59,14 @@ describe('the words of a page', () => {
     expect(findSpot(placed, 3)).toEqual(beside(0.5 + 5 / 64, 6 / 64))
     expect(findSpot(placed, 4)).toEqual(beside(0.5 + 5 / 64, 15 / 64))
   })
+  it('are never looked for beside a word set aside, such as a mark of the teacher', () => {
+    const placed = numberWords(read('~II Pour? jouer', '~A Pour?'))
+    const mark = { left: 0.125, top: 0.25, width: 1 / 64, height: 0.0625 }
+    placed[0][0].place = placed[1][0].place = mark
+    placed[0][2].place = { left: 0.5, top: 0.25, width: 5 / 64, height: 0.125 }
+    expect(findSpot(placed, 1)).toEqual({ place: { left: 0.5 - 7 / 64, top: 0.25, width: 7 / 64, height: 0.125 }, isExact: false })
+    expect(findSpot(placed, 4)).toBeUndefined()
+  })
   it('are looked for on the nearest word when the photo ends beside it', () => {
     const placed = numberWords(read('Pour? jouer', 'jouer dehors?'))
     const [first, last] = [{ left: 0, top: 0.25, width: 0.25, height: 0.125 }, { left: 0.75, top: 0.5, width: 0.25, height: 0.125 }]

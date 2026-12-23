@@ -66,6 +66,39 @@ public sealed class ReadingRulesTests
         Assert.Equal(expected, Show(ReadingComparison.Compare(main, [Line("Il court il part a Pour jouer dehors")])));
     }
 
+    /// <summary>The teacher's marks under a line make a line of their own, that the second reader seldom sees.</summary>
+    [Theory]
+    [InlineData("il part a|Pour jouer dehors", "il part a|A? O?|Pour? jouer dehors")]
+    [InlineData("il part a|A O|Pour jouer dehors", "il part a|A O|Pour? jouer dehors")]
+    [InlineData("il part a|Pour|jouer dehors", "il part a|A? O?|Pour? jouer dehors")]
+    [InlineData("il part a Pour jouer dehors", "il part a|A? O?|Pour? jouer dehors")]
+    [InlineData("il part a demain|jouer dehors", "il part a demain?|A? O?|jouer dehors")]
+    public void MissedWord_BesideTheTeachersMarks_GoesToTheLineOfThePupil(string second, string expected)
+    {
+        IReadOnlyList<IReadOnlyList<SeenWord>> main =
+        [
+            [Placed("il", 0.21, 0.2), Placed("part", 0.4, 0.2), Placed("a", 0.8, 0.2)],
+            [Placed("A", 0.22, 0.25), Placed("O", 0.5, 0.25)],
+            [Placed("jouer", 0.34, 0.3), Placed("dehors", 0.6, 0.3)],
+        ];
+        Assert.Equal(expected, Show(ReadingComparison.Compare(main, [.. second.Split('|').Select(Line)])));
+    }
+
+    [Fact]
+    public void MissedWord_AmongManyMarks_StillGoesToTheHoleAtTheMargin()
+    {
+        // More lines are made of marks, far to the right, than of the pupil's text.
+        IReadOnlyList<IReadOnlyList<SeenWord>> main =
+        [
+            [Placed("il", 0.21, 0.2), Placed("part", 0.3, 0.2), Placed("a", 0.45, 0.2), Placed("la", 0.5, 0.2), Placed("mer", 0.6, 0.2), Placed("demain", 0.7, 0.2)],
+            [Placed("O", 0.5, 0.25)],
+            [Placed("jouer", 0.34, 0.3), Placed("dehors", 0.6, 0.3)],
+            [Placed("H", 0.6, 0.35)],
+            [Placed("O", 0.7, 0.4)],
+        ];
+        Assert.Equal("il part a la mer demain|O?|Pour? jouer dehors|H?|O?", Show(ReadingComparison.Compare(main, [Line("il part a la mer demain Pour jouer dehors")])));
+    }
+
     [Fact]
     public void MissedWord_OnAPageTakenSideways_StaysAfterTheWordBefore()
     {
