@@ -167,7 +167,7 @@ public sealed class Submission
     public CopyGrading? Grading { get; set; }
 }
 
-/// <summary>The grading proposed for a dictation, as the teacher left it. Removed when the text it compares changes.</summary>
+/// <summary>The grading proposed for a dictation, as the teacher left it. Removed when the text it compares changes, unless the change is made in it.</summary>
 public sealed class CopyGrading
 {
     public int SubmissionId { get; set; }

@@ -99,6 +99,18 @@ public sealed class DictationRulesTests
         Assert.Equal(new WordSpot(6, null), spots["Il"]);
     }
 
+    [Fact]
+    public void Words_KnowWhatWasReadForThem_WithoutDoubtingTheMarkThatFollows()
+    {
+        var words = DictationComparison.Compare(
+            WrittenPart.Split([(5, ReadingText.Format([[Word("12", 0) with { IsSetAside = true }, Word("Le", 1), Word("cha-", 2)], [Word("ton", 0) with { WasDoubtful = true }, Word("à", 1), Word("près", 2) with { Alternative = "pré" }, Word("mange.", 3) with { WasDoubtful = true }]]))]),
+            "Le chaton après mange. Bien").Words;
+
+        Assert.Equal(["1|Le||False", "2,3|cha- ton||True", "4,5|à près|à pré|False", "6|mange.||True", "6|mange.||False", ""], words.Select(w => Show(w.Reading)));
+
+        static string Show(WordReading? r) => r is null ? "" : $"{string.Join(',', r.Numbers)}|{r.Text}|{r.Alternative}|{r.IsUncertain}";
+    }
+
     private static WordPlace Place(int position) => new(position / 10.0, 0.5, 0.08, 0.1);
 
     private static ReadWord Word(string text, int position) => new(text, null, false, Place: Place(position));

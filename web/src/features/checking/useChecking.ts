@@ -4,7 +4,7 @@ import type { ReadWord } from '../../api'
 import { nextDoubt, numberWords } from './words'
 import type { Lines } from './words'
 
-const forApi = (lines: Lines): ReadWord[][] => lines.map(line => line.map(({ text, alternative, isDoubtful, isSetAside, place }) => ({ text, alternative, isDoubtful, isSetAside, place })))
+const forApi = (lines: Lines): ReadWord[][] => lines.map(line => line.map(({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful }) => ({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful })))
 
 /** The text of a page being checked. Every change is saved at once, so that the teacher can stop and come back. */
 export function useChecking(pageId: number, read: ReadWord[][]) {

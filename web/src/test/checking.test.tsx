@@ -25,6 +25,18 @@ describe('the words of a page', () => {
     expect(show(addAfter(page, 2, 'bien'))[0]).toBe('Le cha? dort bien')
     expect(show(keepAll(page))).toEqual(['Le cha dort', 'H 1', 'bien ici'])
   })
+  it('stay known as doubtful once settled, with what else was read there', () => {
+    const doubt = numberWords(read('Le cha?chat dort'))
+    const word = (lines: Lines, index = 1) => { const { text, alternative, isDoubtful, wasDoubtful } = lines[0][index]; return { text, alternative, isDoubtful, wasDoubtful } }
+    const kept = { text: 'cha', alternative: 'chat', isDoubtful: false, wasDoubtful: true }
+    const corrected = { text: 'chat', alternative: 'cha', isDoubtful: false, wasDoubtful: true }
+    expect(word(keepAll(doubt))).toEqual(kept)
+    expect(word(replaceWord(doubt, 1, 'cha'))).toEqual(kept)
+    expect(word(replaceWord(doubt, 1, 'chat'))).toEqual(corrected)
+    expect(word(replaceWord(replaceWord(doubt, 1, 'chat'), 1, 'cha'))).toEqual({ ...kept, alternative: 'chat' })
+    expect(word(replaceWord(doubt, 1, 'gros cha'), 2).wasDoubtful).toBe(true)
+    expect(word(replaceWord(doubt, 2, 'dor'), 2).wasDoubtful).toBeFalsy()
+  })
   it('lose their line with the last of them', () => {
     expect(show(removeLine(page, 3))).toEqual(['Le cha? dort', 'bien? ici'])
     expect(show(replaceWord(replaceWord(page, 3, ''), 4, ''))).toEqual(['Le cha? dort', 'bien? ici'])
@@ -100,7 +112,7 @@ describe('the checking screen', () => {
   const json = (body: unknown) => new Response(JSON.stringify(body))
   const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
 
-  function open(save: () => Response, page = read('Le cha?chat dort?')) {
+  function open(save: () => Response, page = read('Le cha?chat dort?'), path = '/devoirs/7/copies/1') {
     const saved: { url: string; words: string; isChecked: boolean }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
@@ -114,7 +126,7 @@ describe('the checking screen', () => {
       if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour') })
       return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [] })
     }))
-    render(<MemoryRouter initialEntries={['/devoirs/7/copies/1']}><App /></MemoryRouter>)
+    render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
     return saved
   }
 
@@ -143,6 +155,27 @@ describe('the checking screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Corriger' }))
     await userEvent.click(screen.getByRole('button', { name: 'Garder « dort »' }))
     expect(saved.map(s => s.words)).toEqual(['Le chas dort', 'Le chas dort'])
+  })
+
+  it('shows the words that were doubtful, and saves nothing when one is only looked at', async () => {
+    const page = read('Le cha dort')
+    page[0][1] = { ...page[0][1], alternative: 'chat', wasDoubtful: true }
+    const saved = open(() => new Response(null, { status: 204 }), page)
+    const word = await screen.findByRole('button', { name: 'cha, déjà vérifié' })
+    await userEvent.click(word)
+    await userEvent.click(screen.getByRole('button', { name: 'Garder « cha »' }))
+    expect(saved).toEqual([])
+    await userEvent.click(word)
+    await userEvent.click(screen.getByRole('button', { name: 'Choisir « chat »' }))
+    expect(await screen.findByRole('button', { name: 'chat, déjà vérifié' })).toBeInTheDocument()
+    expect(saved).toHaveLength(1)
+  })
+
+  it('goes back to the grading it was opened from', async () => {
+    open(() => new Response(null, { status: 204 }), read('Le chat'), '/devoirs/7/copies/1?retour=correction')
+    expect(await screen.findByRole('link', { name: 'Retour à la correction' })).toHaveAttribute('href', '/devoirs/7/copies/1/correction')
+    await userEvent.click(await screen.findByRole('button', { name: 'Valider la lecture' }))
+    expect(await screen.findByText('Dictée 1, correction')).toBeInTheDocument()
   })
 
   it('cannot be approved while a doubt is left, even when no word is selected', async () => {

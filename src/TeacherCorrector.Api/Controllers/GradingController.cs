@@ -22,6 +22,11 @@ public sealed class GradingController(GradingService gradings) : ControllerBase
     public Task<GradingDto> SaveAsync(int assignmentId, int studentId, GradingRequest request, CancellationToken ct) =>
         gradings.SaveAsync(assignmentId, studentId, request, ct);
 
+    /// <summary>Corrects the reading of a word. The words after it can move: the grading answered replaces the one received before.</summary>
+    [HttpPut("words/{position:int}")]
+    public Task<GradingDto> RewriteWordAsync(int assignmentId, int studentId, int position, WordRewriteRequest request, CancellationToken ct) =>
+        gradings.RewriteWordAsync(assignmentId, studentId, position, request, ct);
+
     [HttpPut("approval")]
     public Task<GradingDto> ApproveAsync(int assignmentId, int studentId, CancellationToken ct) => gradings.SetApprovalAsync(assignmentId, studentId, true, ct);
 

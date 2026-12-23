@@ -144,6 +144,54 @@ public sealed class GradingTests
     }
 
     [Fact]
+    public async Task WordReadWrong_IsCorrectedInTheGrading_AndTheOtherChoicesAreKept()
+    {
+        using var app = new SchoolApp();
+        using var anne = await app.TeacherAsync("anne@ecole.test");
+        var copy = await CheckedCopyAsync(app, anne, "Le cha dor.");
+        var words = new object[] { new { text = "Le" }, new { text = "cha", alternative = "chat", wasDoubtful = true }, new { text = "dor." } };
+        (await anne.PutAsJsonAsync($"/api/pages/{copy.Page}/reading", new { isChecked = true, lines = new[] { words } })).EnsureSuccessStatusCode();
+        var reading = (await GradingAsync(await ProposeAsync(anne, copy))).GetProperty("words")[1].GetProperty("reading");
+        Assert.True(reading.GetProperty("isUncertain").GetBoolean());
+        Assert.Equal("chat", reading.GetProperty("alternative").GetString());
+        await SaveAsync(anne, copy, 3, true, new { position = 2, category = "Conjugation", isCounted = true });
+
+        // Two words for one: those that follow move, with what the teacher chose for them.
+        var split = await GradingAsync(await RewriteAsync(anne, copy, 1, "gros chat", "cha"));
+        Assert.Equal(["Le", "gros", "chat", "dor", "."], split.GetProperty("words").EnumerateArray().Select(w => w.GetProperty("written").GetString()));
+        Assert.Equal("Conjugation", Category(split, 3));
+        Assert.True(split.GetProperty("hasCareBonus").GetBoolean());
+
+        await SaveAsync(anne, copy, 3, false, new { position = 1, category = "Agreement", isCounted = false });
+        var corrected = await GradingAsync(await RewriteAsync(anne, copy, 3, "dort.", "dor."));
+        Assert.Equal("Agreement", Category(corrected, 1));
+        Assert.False(corrected.GetProperty("words")[1].GetProperty("mistake").GetProperty("isCounted").GetBoolean());
+        Assert.Equal(20m, corrected.GetProperty("score").GetDecimal());
+
+        var page = await anne.JsonAsync($"/api/pages/{copy.Page}/reading");
+        Assert.Equal("Checked", page.GetProperty("status").GetString());
+        Assert.Equal(["Le", "gros", "chat", "dort."], page.GetProperty("lines")[0].EnumerateArray().Select(w => w.GetProperty("text").GetString()));
+        Assert.True(page.GetProperty("lines")[0][2].GetProperty("wasDoubtful").GetBoolean());
+    }
+
+    [Fact]
+    public async Task WordThatMovedOrIsMissing_OrInAnApprovedScore_IsNotCorrected()
+    {
+        using var app = new SchoolApp();
+        using var anne = await app.TeacherAsync("anne@ecole.test");
+        var copy = await CheckedCopyAsync(app, anne, "Le cha");
+        await ProposeAsync(anne, copy);
+        foreach (var (position, former) in new[] { (1, "chat"), (2, "dort"), (-1, "Le"), (99, "Le") })
+            Assert.Equal(HttpStatusCode.Conflict, (await RewriteAsync(anne, copy, position, "chat", former)).StatusCode);
+        Assert.Equal(HttpStatusCode.BadRequest, (await RewriteAsync(anne, copy, 1, new string('a', 101), "cha")).StatusCode);
+
+        await ApproveAsync(anne, copy);
+        Assert.Equal(HttpStatusCode.Conflict, (await RewriteAsync(anne, copy, 1, "chat", "cha")).StatusCode);
+        await ReopenAsync(anne, copy);
+        (await RewriteAsync(anne, copy, 1, "chat", "cha")).EnsureSuccessStatusCode();
+    }
+
+    [Fact]
     public async Task Grading_WhenAPageIsAddedOrRemoved_IsForgotten()
     {
         using var app = new SchoolApp();
@@ -206,12 +254,14 @@ public sealed class GradingTests
         Assert.Equal(HttpStatusCode.Unauthorized, (await ApproveAsync(visitor, copy)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await ReopenAsync(visitor, copy)).StatusCode);
         Assert.Equal(HttpStatusCode.Unauthorized, (await SaveAsync(visitor, copy, 3, false)).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await RewriteAsync(visitor, copy, 1, "chat", "cha")).StatusCode);
         using var paul = await app.TeacherAsync("paul@ecole.test");
         Assert.Equal(HttpStatusCode.NotFound, (await ProposeAsync(paul, copy)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ClassifyAsync(paul, copy)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ApproveAsync(paul, copy)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await ReopenAsync(paul, copy)).StatusCode);
         Assert.Equal(HttpStatusCode.NotFound, (await SaveAsync(paul, copy, 3, false)).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await RewriteAsync(paul, copy, 1, "chat", "cha")).StatusCode);
     }
 
     private static Task<HttpResponseMessage> ProposeAsync(HttpClient teacher, GradedCopy copy) => teacher.PostAsync(Address(copy), null);
@@ -233,6 +283,9 @@ public sealed class GradingTests
 
     private static Task<HttpResponseMessage> SaveAsync(HttpClient teacher, GradedCopy copy, int length, bool hasCareBonus, params object[] mistakes) =>
         teacher.PutAsJsonAsync(Address(copy), new { length, hasCareBonus, mistakes });
+
+    private static Task<HttpResponseMessage> RewriteAsync(HttpClient teacher, GradedCopy copy, int position, string text, string formerText) =>
+        teacher.PutAsJsonAsync($"{Address(copy)}/words/{position}", new { text, formerText });
 
     private static string Address(GradedCopy copy) => $"/api/assignments/{copy.Assignment}/students/{copy.Student}/grading";
 

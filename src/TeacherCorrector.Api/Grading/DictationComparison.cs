@@ -107,7 +107,7 @@ public static class DictationComparison
         {
             var step = steps[i, j];
             var parts = written[(i - step.Written)..i];
-            words.Add(new(Join([.. parts.Select(p => p.Text)]), Join(expected[(j - step.Expected)..j]), null, WrittenPart.Join(parts)));
+            words.Add(new(Join([.. parts.Select(p => p.Text)]), Join(expected[(j - step.Expected)..j]), null, WrittenPart.Join(parts), WrittenPart.JoinReadings(parts)));
             (i, j) = (i - step.Written, j - step.Expected);
         }
 

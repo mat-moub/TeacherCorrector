@@ -33,7 +33,7 @@ export function GradeCopy() {
   return (
     <>
       <PageHead title={fullName(copy)} note={`${data.assignment.title}, correction`} back={{ to: `/devoirs/${id}`, label: 'Retour au devoir' }}>
-        <Link to={`/devoirs/${id}/copies/${studentId}`} className={buttonClass()}><BookOpenText size={20} aria-hidden /><Extra>Revoir la lecture</Extra></Link>
+        <Link to={`/devoirs/${id}/copies/${studentId}?retour=correction`} className={buttonClass()}><BookOpenText size={20} aria-hidden /><Extra>Revoir la lecture</Extra></Link>
         {next && <Link to={`/devoirs/${id}/copies/${next.studentId}/correction`} className={buttonClass()}><Extra>Copie suivante</Extra><ArrowRight size={20} aria-hidden /></Link>}
       </PageHead>
       <CopyGrading key={studentId} assignmentId={id} copy={copy} onApproved={goOn} />

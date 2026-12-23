@@ -1,17 +1,29 @@
-import { ArrowRight } from '@phosphor-icons/react'
+import { ArrowRight, Eye } from '@phosphor-icons/react'
 import { mistakeCategories } from '../../api'
 import type { GradedWord, Mistake } from '../../api'
-import { Dock, Extra } from '../../components/ui'
+import { Dock, Extra, ToolButton } from '../../components/ui'
 import { categories } from '../../components/categories'
 import { CheckField } from './CheckField'
 
+interface Props {
+  word: GradedWord
+  mistake: Mistake
+  locked: boolean
+  onChange: (mistake: Mistake) => void
+  /** The teacher doubts what was read, rather than what the pupil wrote. */
+  onReread: () => void
+}
+
 /** What the teacher decides about one mistake: its kind, and whether it counts. It stays in sight of a word chosen far above. */
-export function MistakeEditor({ word, mistake, locked, onChange }: { word: GradedWord; mistake: Mistake; locked: boolean; onChange: (mistake: Mistake) => void }) {
+export function MistakeEditor({ word, mistake, locked, onChange, onReread }: Props) {
   return (
     <Dock label="Erreur choisie">
       <div className="flex items-center justify-between gap-3">
         <p className="flex min-w-0 flex-wrap items-center gap-x-2 font-school text-lg"><WrittenAndExpected word={word} /></p>
-        {word.isWithinLength && <CheckField label={<span>Compter <Extra>cette erreur</Extra></span>} disabled={locked} checked={mistake.isCounted} onChange={isCounted => onChange({ ...mistake, isCounted })} />}
+        <div className="flex shrink-0 items-center gap-2">
+          {word.reading && !locked && <ToolButton label="Corriger la lecture de ce mot" icon={<Eye size={22} aria-hidden />} onClick={onReread}>Relire</ToolButton>}
+          {word.isWithinLength && <CheckField label={<span>Compter <Extra>cette erreur</Extra></span>} disabled={locked} checked={mistake.isCounted} onChange={isCounted => onChange({ ...mistake, isCounted })} />}
+        </div>
       </div>
       {!word.isWithinLength && <p className="text-sm text-pencil">Après la longueur demandée : ne compte pas.</p>}
       <fieldset disabled={locked} className="grid grid-cols-4 gap-1">

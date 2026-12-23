@@ -120,6 +120,26 @@ public sealed class ReadingRulesTests
     public void Words_WithoutAPlace_AreKeptAsBeforePlacesExisted() =>
         Assert.Equal("""[[{"Text":"Le","Alternative":null,"IsDoubtful":false,"IsSetAside":false}]]""", ReadingText.Format([[new ReadWord("Le", null, false)]]));
 
+    [Theory]
+    [InlineData("chien", "Zoé|Le chien?chat dort")]
+    [InlineData("gros chat", "Zoé|Le gros chat dort")]
+    [InlineData(" ", "Zoé|Le dort")]
+    public void Word_Rewritten_LeavesTheOthersAlone(string text, string expected) => Assert.Equal(expected, Rewrite([2], text));
+
+    [Theory]
+    [InlineData("chat dormait", "Zoé|Le chat dormait?dort")]
+    [InlineData("chaton", "Zoé|Le chaton")]
+    public void SeveralWords_AreRewrittenOneForOne_OrTogether(string text, string expected) => Assert.Equal(expected, Rewrite([2, 3], text));
+
+    /// <summary>Rewrites "Le chat dort", under a name set aside. Shows after "?" what each word replaced.</summary>
+    private static string Rewrite(IReadOnlyList<int> numbers, string text)
+    {
+        var page = ReadingText.Format([[new ReadWord("Zoé", null, false, IsSetAside: true)], [new("Le", null, false), new("chat", null, false, WasDoubtful: true), new("dort", null, false)]]);
+        var lines = ReadingText.Parse(ReadingText.Rewrite(page, numbers, text));
+        Assert.All(lines.SelectMany(l => l).Where(w => w.Text.StartsWith("ch", StringComparison.Ordinal)), w => Assert.True(w.WasDoubtful));
+        return string.Join('|', lines.Select(l => string.Join(' ', l.Select(w => w.Alternative is null ? w.Text : $"{w.Text}?{w.Alternative}"))));
+    }
+
     private static string Show(IReadOnlyList<IReadOnlyList<ReadWord>> lines) =>
         string.Join('|', lines.Select(l => string.Join(' ', l.Select(w => w.IsDoubtful ? w.Text + "?" : w.Text))));
 
