@@ -10,8 +10,8 @@ const tilleuls: MySchool = { name: 'École des Tilleuls', headName: 'Paul Roux',
 const headed: MySchool = { ...tilleuls, headName: 'Anne Martin', isHead: true, code: '7K2M-9QXD' }
 const colleague = (id: string, firstName: string, lastName: string): SchoolTeacher => ({ id, firstName, lastName, isActive: true, classrooms: 1 })
 const account = (id: string, firstName: string, change: Partial<Teacher> = {}): Teacher => ({
-  id, firstName, lastName: 'Roux', email: `${id}@ecole.test`, isActive: true, isAdministrator: false, schoolId: null, isHead: false, classrooms: 0,
-  credits: { remaining: 1000, total: 1000, renewsOn: '2026-12-28' }, ...change,
+  id, firstName, lastName: 'Roux', email: `${id}@ecole.test`, isActive: true, isAdministrator: false, schoolId: null, isHead: false, isConfirmed: true, classrooms: 0,
+  credits: { remaining: 1000, total: 1000, renewsOn: '2026-12-28', inSchool: null }, ...change,
 })
 
 /** Opens a page of the application. `answers` are found by method and address: anything else answers an empty list. What is sent is returned. */
@@ -84,8 +84,9 @@ it('leaves a school after a confirmation', async () => {
 })
 
 it('keeps the teachers screen from a teacher', async () => {
-  open('/enseignants', { 'GET session': () => anne })
-  expect(await screen.findByRole('heading', { name: 'Bonjour Anne' })).toBeInTheDocument()
+  const guide = { stepsDone: 0, isHidden: false, followed: null }
+  open('/enseignants', { 'GET session': () => anne, 'GET guides': () => ({ dictation: guide, classroom: guide }), 'GET home': () => ({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }) })
+  expect(await screen.findByRole('heading', { name: 'Bienvenue Anne' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Enseignants' })).not.toBeInTheDocument()
 })
 

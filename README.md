@@ -2,10 +2,11 @@
 
 Helps primary school teachers grade their pupils' copies.
 
-**Current state: proof of concept of the user workflow.** You can sign in, join a school, manage teachers, classes,
+**Current state: proof of concept of the user workflow.** You can create an account, join a school, manage teachers, classes,
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
 whose name they carry, then you check the text next to the photo, one doubtful word after the other. Dictations are then
-graded: you adjust the mistakes found, the score follows, and you approve it. Grading maths is not built yet.
+graded: you adjust the mistakes found, the score follows, and you approve it. The page of a class shows what the approved
+scores say about it. Grading maths is not built yet.
 
 ## Layout
 
@@ -51,8 +52,15 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | `OpenAI:ReadingTimeoutSeconds` | Longest reading of a page, 60 seconds by default. |
 | `OpenAI:ChatModel` | Name of the chat deployment that sorts the words of a page, proposes the kind of each mistake and finds a dictated text. It must accept images. |
 | `OpenAI:ChatTimeoutSeconds` | Longest wait for each of its answers, 60 seconds by default. |
-| `Credits:WeeklyBudgetInEuros` | What each teacher may spend on AI every week, 5 by default. |
-| `Credits:EurosPerCredit` | Value of one credit, 0.005 by default: a teacher has 1000 credits a week. |
+| `Mail:ApiKey` | Key of the Brevo account that sends the messages. |
+| `Mail:SenderAddress` | Who the messages come from, on a domain authenticated in Brevo. |
+| `Mail:ContactAddress` | Who answers the teachers. Receives the replies, and is shown on the page about personal data. |
+| `Mail:SiteAddress` | The https address of the site, for the links of the messages. |
+| `Registration:IsOpen` | `true` to let teachers create their account themselves, `false` by default. Needs the four settings above. |
+| `Credits:WeeklyBudgetInEuros` | What each teacher in a school may spend on AI every week, 5 by default. |
+| `Credits:WeeklyBudgetWithoutSchoolInEuros` | The same for a teacher without a school, 1 by default. |
+| `Credits:CommonBudgetWithoutSchoolInEuros` | What all the teachers without a school may spend together every week, 20 by default. |
+| `Credits:EurosPerCredit` | Value of one credit, 0.005 by default: a teacher has 1000 credits a week, or 200 without a school. |
 | `Credits:DocumentIntelligenceEurosPerThousandPages`, `Credits:MistralEurosPerThousandPages` | Price of the two readers, 1.5 and 4 by default. |
 | `Credits:ChatEurosPerMillionInputTokens`, `Credits:ChatEurosPerMillionOutputTokens` | Price of the chat model, 0.10 and 0.50 by default. |
 
@@ -109,6 +117,29 @@ They stay on the server, in `private/copies`. MonsterASP.NET gives every site th
 application can write to it, it is not reachable over HTTP and deployments do not touch it. On another host, set
 `Storage__Path` to a folder with the same properties. The application does not back the photos up.
 
+### Open the sign-up
+
+It stays closed, and forgotten passwords are renewed by the administrator, until these steps are done:
+
+1. Ask the data protection officer of the education authority whether the application may receive pupils' data, and check
+   that the page `/donnees` (`web/src/features/accounts/PersonalData.tsx`) says what is really done with it.
+2. In [Brevo](https://www.brevo.com), authenticate a domain you own with the DNS records it gives (DKIM and DMARC), add
+   the sender address and create an API key. A free address (Gmail, Outlook) cannot be authenticated: the messages would
+   be refused or end up in the spam folder.
+3. On the host, set `Mail__ApiKey`, `Mail__SenderAddress`, `Mail__ContactAddress` and `Mail__SiteAddress`. Forgotten
+   passwords work from then on: try with your own account.
+4. Set `Registration__IsOpen` to `true`.
+
+## Accounts
+
+A teacher signs up with their address and a password, then opens the link received and types the password again: the link
+alone would let someone open an account in the name of another person. No answer tells whether an address has an account;
+only a message to that address does. An address not confirmed is forgotten after seven days. The number of attempts and of
+messages is limited, by place and by address (`Auth/RequestLimits.cs`, `Auth/AccountMails.cs`).
+
+A teacher deletes their account from their page, with their classes, pupils, copies and photos. The head of a school must
+first be replaced, and the administrator's account stays.
+
 ## Reading the copies
 
 Every page received is read in the background, one at a time, then kept in the database. A failed reading is tried again
@@ -160,13 +191,28 @@ teacher reads the text over before saving it, because every score rests on it.
 - Approving a score makes it final. Its text, pages, dictated text and scale are then refused any change until the teacher
   reopens it. Deleting the assignment or the pupil stays possible.
 
+The page of a class shows the average of its last five dictations, the kinds of mistakes found in them and the results of
+each pupil. Everything there is out of 20, whatever the scale of the dictation, and rests on approved scores only: a proposed
+score, and a mistake that does not count, say nothing yet.
+
 Chat models were tried and rejected for reading the copies: they silently correct the mistakes. The result is deleted from
 Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone
 Standard**, so that pupils' copies are processed in the European Union.
 
+## Guides and example
+
+The first days, the home page presents each feature with a guide: a few steps on the teacher's own work, on the real
+screens. How far they are comes from what they have done; only the guides they hide are remembered. A new feature gets its
+guide in `web/src/features/guides/guides.ts` and `Guides/GuideService.cs`.
+
+The dictation guide can be followed on an example: a class of three invented pupils whose copies were drawn and are already
+read, in `Guides/Example`. It spends no credit, appears in no result, stays hidden from the head of the school and receives
+no real copy. Deleting it removes everything in it.
+
 ## AI credits
 
-Every teacher has the same AI allowance each week, shown in credits and never in money. It comes back on Monday at
+Every teacher has an AI allowance each week, shown in credits and never in money: 1000 in a school, 200 without one. The
+teachers without a school also share a common budget: once it is spent, they all wait for the next week. The allowance comes back on Monday at
 midnight, French time; what is left is lost. An administrator can add credits to the current week of an account, from the
 list of teachers.
 

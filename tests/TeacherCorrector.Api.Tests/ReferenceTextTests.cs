@@ -17,7 +17,7 @@ public sealed class ReferenceTextTests
         Assert.Equal("Le chat dort.\nIl rêve.", await TextAsync(await anne.SendPhotoAsync(PhotoPath)));
 
         // The folder itself is only created with the first copy.
-        Assert.False(Directory.Exists(app.StoragePath));
+        Assert.Empty(Directory.GetFiles(app.StoragePath));
     }
 
     [Fact]

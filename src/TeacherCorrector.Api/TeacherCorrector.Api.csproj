@@ -16,6 +16,12 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- The copies of the example: drawn, with invented pupils. -->
+    <EmbeddedResource Include="Guides/Example/*" />
+    <Content Remove="Guides/Example/*" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- Holds the local administrator's password: it must never reach a server. -->
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>

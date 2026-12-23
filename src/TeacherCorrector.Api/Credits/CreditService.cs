@@ -8,33 +8,37 @@ namespace TeacherCorrector.Api.Credits;
 
 /// <summary>
 /// The AI credits of each teacher: the same allowance every week, from Monday, plus what an administrator adds to that
-/// week. It does not check who asks: the callers do.
+/// week. Teachers without a school have a smaller one, taken from a budget they share. It does not check who asks: the
+/// callers do.
 /// </summary>
 public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<CreditOptions> options, TimeProvider clock)
 {
     private const decimal MicroEurosPerEuro = 1_000_000;
-
-    /// <summary>The week turns at midnight where the schools are.</summary>
-    private static readonly TimeZoneInfo SchoolTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
 
     public async Task<CreditsDto> BalanceAsync(string teacherId, CancellationToken ct) => (await BalancesAsync([teacherId], ct))[teacherId];
 
     public async Task<Dictionary<string, CreditsDto>> BalancesAsync(IReadOnlyCollection<string> teacherIds, CancellationToken ct)
     {
         var week = CurrentWeek();
-        var spent = await db.AiCharges.Where(c => c.WeekStart == week && teacherIds.Contains(c.TeacherId))
-            .GroupBy(c => c.TeacherId).Select(g => new { g.Key, Total = g.Sum(c => c.MicroEuros) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);
+        var spent = await db.AiCharges.Where(c => c.WeekStart == week && teacherIds.Contains(c.TeacherId!))
+            .GroupBy(c => c.TeacherId!).Select(g => new { g.Key, Total = g.Sum(c => c.MicroEuros) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);
         var granted = await db.CreditGrants.Where(g => g.WeekStart == week && teacherIds.Contains(g.TeacherId))
             .GroupBy(g => g.TeacherId).Select(g => new { g.Key, Total = g.Sum(c => c.Credits) }).ToDictionaryAsync(g => g.Key, g => g.Total, ct);
-        return teacherIds.ToDictionary(id => id, id => ToBalance(spent.GetValueOrDefault(id), granted.GetValueOrDefault(id), week));
+        var alone = await db.Users.Where(u => u.SchoolId == null && teacherIds.Contains(u.Id)).Select(u => u.Id).ToHashSetAsync(ct);
+        var common = alone.Count > 0 ? await CommonCreditsAsync(week, ct) : 0;
+        return teacherIds.ToDictionary(id => id, id => alone.Contains(id)
+            ? ToBalanceWithoutSchool(spent.GetValueOrDefault(id), granted.GetValueOrDefault(id), common, week)
+            : ToBalance(spent.GetValueOrDefault(id), granted.GetValueOrDefault(id), week));
     }
 
     /// <summary>The teachers for whom nothing more can be asked this week.</summary>
     public async Task<List<string>> ExhaustedTeacherIdsAsync(CancellationToken ct)
     {
         var week = CurrentWeek();
-        var spenders = await db.AiCharges.Where(c => c.WeekStart == week).Select(c => c.TeacherId).Distinct().ToListAsync(ct);
-        return [.. (await BalancesAsync(spenders, ct)).Where(b => b.Value.Remaining == 0).Select(b => b.Key)];
+        var isCommonBudgetSpent = await CommonCreditsAsync(week, ct) == 0;
+        var suspects = await db.Users.Where(u => db.AiCharges.Any(c => c.WeekStart == week && c.TeacherId == u.Id) || (isCommonBudgetSpent && u.SchoolId == null))
+            .Select(u => u.Id).ToListAsync(ct);
+        return [.. (await BalancesAsync(suspects, ct)).Where(b => b.Value.Remaining == 0).Select(b => b.Key)];
     }
 
     /// <summary>
@@ -68,23 +72,50 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
     {
         var cost = meter.Take();
         if (cost == 0) return;
-        db.AiCharges.Add(new() { TeacherId = teacherId, WeekStart = CurrentWeek(), MicroEuros = cost, CreatedUtc = clock.GetUtcNow().UtcDateTime });
-        // Not cancelled with the request: the calls are billed whatever happens next.
+        // Not cancelled with the request: the calls are billed whatever happens next, even if the account was deleted meanwhile.
+        var teacher = await db.Users.Where(u => u.Id == teacherId).Select(u => new { u.Id, u.SchoolId }).SingleOrDefaultAsync(CancellationToken.None);
+        db.AiCharges.Add(new()
+        {
+            TeacherId = teacher?.Id,
+            WeekStart = CurrentWeek(),
+            IsFromCommonBudget = teacher?.SchoolId is null,
+            MicroEuros = cost,
+            CreatedUtc = clock.GetUtcNow().UtcDateTime
+        });
         await db.SaveChangesAsync(CancellationToken.None);
     }
 
-    /// <summary>A credit started is a credit used, so that nothing left to spend shows as zero.</summary>
+    /// <summary>What the teachers without a school can still spend together this week.</summary>
+    private async Task<int> CommonCreditsAsync(DateOnly week, CancellationToken ct)
+    {
+        var spent = await db.AiCharges.Where(c => c.WeekStart == week && c.IsFromCommonBudget).SumAsync(c => c.MicroEuros, ct);
+        return Left(ToCredits(options.Value.CommonBudgetWithoutSchoolInEuros), spent);
+    }
+
     private CreditsDto ToBalance(long spentMicroEuros, int granted, DateOnly week)
     {
-        var total = (int)(options.Value.WeeklyBudgetInEuros / options.Value.EurosPerCredit) + granted;
-        var used = (int)Math.Ceiling(spentMicroEuros / (options.Value.EurosPerCredit * MicroEurosPerEuro));
-        return new(Math.Max(0, total - used), total, week.AddDays(7));
+        var total = ToCredits(options.Value.WeeklyBudgetInEuros) + granted;
+        return new(Left(total, spentMicroEuros), total, week.AddDays(7), InSchool: null);
     }
+
+    /// <summary>Credits added by an administrator can be spent even when the common budget is used up.</summary>
+    private CreditsDto ToBalanceWithoutSchool(long spentMicroEuros, int granted, int common, DateOnly week)
+    {
+        var total = ToCredits(options.Value.WeeklyBudgetWithoutSchoolInEuros) + granted;
+        var left = Left(total, spentMicroEuros);
+        return new(Math.Min(left, Math.Max(common, granted)), total, week.AddDays(7), ToCredits(options.Value.WeeklyBudgetInEuros));
+    }
+
+    private int ToCredits(decimal euros) => (int)(euros / options.Value.EurosPerCredit);
+
+    /// <summary>A credit started is a credit used, so that nothing left to spend shows as zero.</summary>
+    private int Left(int total, long spentMicroEuros) =>
+        Math.Max(0, total - (int)Math.Ceiling(spentMicroEuros / (options.Value.EurosPerCredit * MicroEurosPerEuro)));
 
     /// <summary>The Monday of this week.</summary>
     private DateOnly CurrentWeek()
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), SchoolTime).DateTime);
+        var today = SchoolCalendar.Today(clock);
         return today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
     }
 }

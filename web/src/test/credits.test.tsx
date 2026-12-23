@@ -6,7 +6,7 @@ import App from '../App'
 import type { AssignmentDetail, Credits, Teacher } from '../api'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
-const credits = (remaining: number): Credits => ({ remaining, total: 1000, renewsOn: '2026-12-28' })
+const credits = (remaining: number): Credits => ({ remaining, total: 1000, renewsOn: '2026-12-28', inSchool: null })
 
 /** Opens a page of the application. What is posted is returned. */
 function open(path: string, answers: Record<string, () => unknown>, isAdministrator = false) {
@@ -24,10 +24,17 @@ function open(path: string, answers: Record<string, () => unknown>, isAdministra
 }
 
 it('shows the teacher their credits, never as money', async () => {
-  open('/', { '/api/credits': () => credits(420) })
+  open('/compte', { '/api/credits': () => credits(420) })
   expect(await screen.findByText('420 crédits restants sur 1000')).toBeInTheDocument()
   expect(screen.getByText('Nouveaux crédits le 28 décembre 2026.')).toBeInTheDocument()
   expect(document.body).not.toHaveTextContent(/€|euro/i)
+})
+
+it('sums the credits up below the work of the day', async () => {
+  const guide = { stepsDone: 0, isHidden: false, followed: null }
+  open('/', { '/api/credits': () => credits(420), '/api/guides': () => ({ dictation: guide, classroom: guide }), '/api/home': () => ({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }) })
+  expect(await screen.findByText('420 crédits IA')).toBeInTheDocument()
+  expect(screen.getByText('Nouveaux crédits lundi 28 décembre')).toBeInTheDocument()
 })
 
 it('tells what stops without credit', async () => {
@@ -37,7 +44,7 @@ it('tells what stops without credit', async () => {
 
 it('lets the administrator add credits to a teacher', async () => {
   let remaining = 0
-  const teacher = (): Teacher => ({ id: 't', firstName: 'Paul', lastName: 'Roux', email: 'paul@ecole.test', isActive: true, isAdministrator: false, schoolId: null, isHead: false, classrooms: 1, credits: credits(remaining) })
+  const teacher = (): Teacher => ({ id: 't', firstName: 'Paul', lastName: 'Roux', email: 'paul@ecole.test', isActive: true, isAdministrator: false, schoolId: null, isHead: false, isConfirmed: true, classrooms: 1, credits: credits(remaining) })
   const sent = open('/enseignants', { '/api/teachers': () => [teacher()] }, true)
   await userEvent.click(await screen.findByRole('button', { name: 'Attribuer des crédits à Paul Roux' }))
   await userEvent.clear(screen.getByLabelText('Crédits à ajouter'))
@@ -50,7 +57,7 @@ it('lets the administrator add credits to a teacher', async () => {
 
 it('says why copies are not being read', async () => {
   const detail: AssignmentDetail = {
-    assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 1, received: 1 },
+    assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 1, received: 1, isExample: false },
     referenceText: 'Le chat dort.', unassigned: [], isReadingPaused: true,
     copies: [{ copyId: 1, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: 'Received', reading: 'Pending', score: null, pageIds: [3] }],
   }

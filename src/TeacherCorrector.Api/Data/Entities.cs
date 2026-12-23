@@ -19,6 +19,21 @@ public sealed class ApplicationUser : IdentityUser
     /// <summary>Null for a teacher who works on their own: nobody else sees their classes.</summary>
     public int? SchoolId { get; set; }
     public School? School { get; set; }
+
+    /// <summary>When this teacher signed up on their own. Null for an account created by an administrator.</summary>
+    public DateTime? SignedUpUtc { get; set; }
+
+    /// <summary>The guides this teacher no longer wants to see.</summary>
+    public Guide HiddenGuides { get; set; }
+}
+
+/// <summary>The guided discovery of a feature. A new one takes the next power of two: they are kept together in one number.</summary>
+[Flags]
+public enum Guide
+{
+    None = 0,
+    Dictation = 1,
+    Classroom = 2
 }
 
 /// <summary>Teachers who share their classes with the person heading their school.</summary>
@@ -70,10 +85,15 @@ public enum ReadingStatus
 public sealed class AiCharge
 {
     public long Id { get; set; }
-    public required string TeacherId { get; set; }
+
+    /// <summary>Null once the account is deleted: what it spent still counts in the common budget.</summary>
+    public string? TeacherId { get; set; }
 
     /// <summary>The Monday of the week it counts in.</summary>
     public DateOnly WeekStart { get; set; }
+
+    /// <summary>Spent by a teacher without a school, from the budget they share.</summary>
+    public bool IsFromCommonBudget { get; set; }
     public long MicroEuros { get; set; }
     public DateTime CreatedUtc { get; set; }
 }
@@ -95,6 +115,9 @@ public sealed class Classroom
     public SchoolLevel Level { get; set; }
     public required string TeacherId { get; set; }
     public ApplicationUser? Teacher { get; set; }
+
+    /// <summary>The class of invented pupils given to practice. Only its teacher sees it, and it counts in no result.</summary>
+    public bool IsExample { get; set; }
     public List<Student> Students { get; } = [];
     public List<Assignment> Assignments { get; } = [];
 }

@@ -12,14 +12,14 @@ export function Assignments() {
   const navigate = useNavigate()
   const { data, error } = useLoad(async () => {
     const [assignments, classrooms] = await Promise.all([api.assignments(), api.classrooms()])
-    return { assignments, classrooms }
+    return { assignments, classrooms: classrooms.filter(c => !c.isExample) }
   })
   const [adding, setAdding] = useState(false)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
   const add = <Button tone="primary" onClick={() => setAdding(true)}><Plus size={20} aria-hidden />Préparer un devoir</Button>
   return (
     <>
-      <PageHead title="Devoirs">{data.assignments.length > 0 && add}</PageHead>
+      <PageHead title="Devoirs">{data.assignments.length > 0 && data.classrooms.length > 0 && add}</PageHead>
       <ErrorNote>{error}</ErrorNote>
       {data.assignments.length === 0 && (data.classrooms.length === 0
         ? <Empty title="Commencez par une classe" action={<Link to="/classes" className={buttonClass('primary')}>Créer une classe</Link>}>Un devoir est donné à une classe. Créez-la d'abord, avec ses élèves.</Empty>

@@ -16,6 +16,15 @@ export const formatScore = (score: number) => score.toLocaleString('fr-FR', { ma
 export const formatDay = (day: string) =>
   new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })
 
+/** "8 déc.", under a bar of a chart. */
+export const formatShortDay = (day: string) => new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
+
+/** "Mercredi 23 décembre", as pupils write it at the top of the page. */
+export const formatWeekday = (day: string) => {
+  const text = new Date(`${day}T00:00:00`).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  return text[0].toUpperCase() + text.slice(1)
+}
+
 export const today = () => new Date().toLocaleDateString('sv-SE')
 
 /**

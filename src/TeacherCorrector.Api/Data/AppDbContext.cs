@@ -80,7 +80,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         builder.Entity<CopyGrading>().HasKey(g => g.SubmissionId);
         builder.Entity<AiCharge>(charge =>
         {
-            charge.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.TeacherId).OnDelete(DeleteBehavior.Cascade);
+            charge.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.TeacherId).OnDelete(DeleteBehavior.SetNull);
             charge.HasIndex(c => new { c.WeekStart, c.TeacherId });
         });
         builder.Entity<CreditGrant>(grant =>

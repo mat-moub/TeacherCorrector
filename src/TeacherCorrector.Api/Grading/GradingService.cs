@@ -1,10 +1,10 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Contracts;
 using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
+using TeacherCorrector.Api.Guides;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Grading;
@@ -26,7 +26,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
         var grading = await FindGradingAsync(copy, ct);
-        var classified = await AskCategoriesAsync(copy.Assignment!.Classroom!.TeacherId, Read(grading).Words, ct);
+        var classified = await AskCategoriesAsync(copy.Assignment!.Classroom!, Read(grading).Words, ct);
 
         db.Entry(grading).State = EntityState.Detached;
         grading = await FindGradingAsync(copy, ct);
@@ -116,14 +116,15 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     }
 
     /// <summary>Without an answer the categories stay empty: the teacher can choose them, and the score is the same.</summary>
-    private async Task<IReadOnlyList<GradedWord>> AskCategoriesAsync(string teacherId, IReadOnlyList<GradedWord> words, CancellationToken ct)
+    private async Task<IReadOnlyList<GradedWord>> AskCategoriesAsync(Classroom classroom, IReadOnlyList<GradedWord> words, CancellationToken ct)
     {
+        if (classroom.IsExample) return ExampleDictation.Classify(words);
         if (!options.Value.IsConfigured || !words.Any(w => w.Mistake is { Category: null })) return words;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(options.Value.ChatTimeoutSeconds));
         try
         {
-            return await credits.SpendAsync(teacherId, () => classifier.ClassifyAsync(words, limit.Token), ct);
+            return await credits.SpendAsync(classroom.TeacherId, () => classifier.ClassifyAsync(words, limit.Token), ct);
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
         {
@@ -140,11 +141,11 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
 
     private static void Write(CopyGrading grading, ComparedDictation dictation)
     {
-        grading.Dictation = JsonSerializer.Serialize(dictation);
+        grading.Dictation = dictation.Format();
         grading.Points = DictationScore.Points(grading.Length, DictationScore.CountedMistakes(dictation.Words, grading.Length), grading.HasCareBonus);
     }
 
-    private static ComparedDictation Read(CopyGrading grading) => JsonSerializer.Deserialize<ComparedDictation>(grading.Dictation)!;
+    private static ComparedDictation Read(CopyGrading grading) => ComparedDictation.Parse(grading.Dictation);
 
     private static int TextWords(ComparedDictation dictation) => dictation.Words.Sum(w => w.Expected is null ? 0 : DictationText.CountWords(w.Expected));
 

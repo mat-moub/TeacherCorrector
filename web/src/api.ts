@@ -5,12 +5,17 @@ export const kindLabels: Record<AssignmentKind, string> = { Dictation: 'Dictée'
 
 /** `isHead`: they head a school, and see the classes of its teachers. */
 export interface Session { id: string; firstName: string; lastName: string; email: string; isAdministrator: boolean; isHead: boolean }
-/** The AI credits of an account for the current week; `renewsOn` is the Monday when they come back. */
-export interface Credits { remaining: number; total: number; renewsOn: string }
-/** An account, as the administrator sees it. `isHead`: they head the school `schoolId`. */
+/** What the pages shown before signing in can offer. `contact` answers questions about personal data. */
+export interface AccountOptions { canSignUp: boolean; canResetPassword: boolean; contact: string | null }
+export interface SignUpInput { firstName: string; lastName: string; email: string; password: string }
+/** What the link of a message carries, with the password typed on the page it opens. */
+export interface AccountLink { userId: string; token: string; password: string }
+/** The AI credits of an account for the current week; `renewsOn` is the Monday when they come back. `inSchool`: what a school would give instead, null when they are in one. */
+export interface Credits { remaining: number; total: number; renewsOn: string; inSchool: number | null }
+/** An account, as the administrator sees it. `isHead`: they head the school `schoolId`. `isConfirmed`: false until someone who signed up opens the link sent to them. */
 export interface Teacher {
   id: string; firstName: string; lastName: string; email: string; isActive: boolean; isAdministrator: boolean
-  schoolId: number | null; isHead: boolean; classrooms: number; credits: Credits
+  schoolId: number | null; isHead: boolean; isConfirmed: boolean; classrooms: number; credits: Credits
 }
 /** `schoolId` only counts for a new account: afterwards, the teacher alone joins a school. */
 export interface TeacherInput { firstName: string; lastName: string; email: string; password?: string; isActive: boolean; schoolId?: number }
@@ -23,13 +28,14 @@ export interface SchoolTeacher { id: string; firstName: string; lastName: string
 /** A school, as the administrator sees it. */
 export interface School { id: number; name: string; headId: string }
 export interface SchoolInput { name: string; headId: string }
-export interface Classroom { id: number; name: string; level: Level; teacherId: string; teacherName: string; students: number; assignments: number }
+/** `isExample`: the class of invented pupils given to practice. It cannot be changed, only deleted. */
+export interface Classroom { id: number; name: string; level: Level; teacherId: string; teacherName: string; students: number; assignments: number; isExample: boolean }
 export interface ClassroomInput { name: string; level: Level; teacherId?: string }
 export interface Student { id: number; firstName: string; lastName: string; classroomId: number; classroomName: string }
 export interface StudentInput { firstName: string; lastName: string }
 export interface Assignment {
   id: number; title: string; kind: AssignmentKind; givenOn: string; maxScore: number
-  classroomId: number; classroomName: string; students: number; received: number
+  classroomId: number; classroomName: string; students: number; received: number; isExample: boolean
 }
 export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
@@ -57,6 +63,32 @@ export interface Grading {
   countedMistakes: number; score: number; maxScore: number; percent: number; isApproved: boolean
 }
 export interface GradingInput { length: number; hasCareBonus: boolean; mistakes: (Mistake & { position: number })[] }
+
+/** What copies can be waiting for, in the order of the work. */
+export type HomeTaskKind = 'Assign' | 'Check' | 'Grade' | 'Retry' | 'Send'
+/** The copies waiting for the same thing, and where to start. `studentId` is null when the work starts on the page of the assignment. */
+export interface HomeTask { kind: HomeTaskKind; copies: number; assignmentId: number; assignmentTitle: string; classroomName: string; studentId: number | null; otherAssignments: number }
+/** Out of 20, whatever the scale of the dictation. */
+export interface DictationAverage { assignmentId: number; title: string; givenOn: string; average: number; copies: number }
+/** `isMine` is false for a class of another teacher of the school one heads. `averages`: the last dictations, the oldest first. */
+export interface ClassroomSummary { id: number; name: string; level: Level; teacherName: string; isMine: boolean; students: number; averages: DictationAverage[] }
+export interface Home { tasks: HomeTask[]; copiesBeingRead: number; hasCopies: boolean; classrooms: ClassroomSummary[] }
+
+/** The discovery of a feature. Its steps come from what the teacher has already done. */
+export type GuideName = 'dictation' | 'classroom'
+/** `textWords` is 0 while the dictated text is missing. `studentId`: whose copy waits for the next step, null when it is to be found on the page of the assignment. */
+export interface FollowedDictation { assignmentId: number; title: string; classroomName: string; textWords: number; isExample: boolean; studentId: number | null; isReading: boolean }
+/** `followed` is what the guide is about, null before the first dictation or class. */
+export interface Guides {
+  dictation: { stepsDone: number; isHidden: boolean; followed: FollowedDictation | null }
+  classroom: { stepsDone: number; isHidden: boolean; followed: { id: number; name: string; students: number } | null }
+}
+
+export interface MistakeCount { category: MistakeCategory; count: number }
+/** A pupil in the last dictations graded. `latest` is null without an approved score in the last one. */
+export interface StudentResult { id: number; firstName: string; lastName: string; latest: number | null; average: number | null; frequentMistake: MistakeCategory | null }
+/** What the approved scores say about a class. The mistakes and the pupils' results come from `dictations`, the last ones graded. */
+export interface ClassDashboard { classroom: Classroom; gradedDictations: number; dictations: DictationAverage[]; mistakes: MistakeCount[]; students: StudentResult[] }
 
 export const signedOutEvent = 'teachercorrector:signed-out'
 
@@ -93,6 +125,13 @@ export const api = {
   logout: () => request<void>('DELETE', 'session'),
   changePassword: (currentPassword: string, newPassword: string) => request<void>('PUT', 'session/password', { currentPassword, newPassword }),
 
+  accountOptions: () => request<AccountOptions>('GET', 'account/options'),
+  signUp: (input: SignUpInput) => request<void>('POST', 'account', input),
+  confirmAccount: (link: AccountLink) => request<void>('POST', 'account/confirmation', link),
+  askPasswordReset: (email: string) => request<void>('POST', 'account/password-reset', { email }),
+  resetPassword: (link: AccountLink) => request<void>('PUT', 'account/password', link),
+  deleteAccount: (password: string) => request<void>('DELETE', 'account', { password }),
+
   credits: () => request<Credits>('GET', 'credits'),
   grantCredits: (teacherId: string, credits: number) => request<void>('POST', `teachers/${teacherId}/credits`, { credits }),
 
@@ -112,6 +151,13 @@ export const api = {
   schools: () => request<School[]>('GET', 'schools'),
   saveSchool: (input: SchoolInput, id?: number) => request<void>(id ? 'PUT' : 'POST', id ? `schools/${id}` : 'schools', input),
   deleteSchool: (id: number) => request<void>('DELETE', `schools/${id}`),
+
+  home: () => request<Home>('GET', 'home'),
+  guides: () => request<Guides>('GET', 'guides'),
+  hideGuide: (guide: GuideName) => request<void>('DELETE', `guides/${guide}`),
+  createExample: () => request<void>('POST', 'guides/example'),
+  deleteExample: () => request<void>('DELETE', 'guides/example'),
+  classDashboard: (classroomId: number) => request<ClassDashboard>('GET', `classrooms/${classroomId}/dashboard`),
 
   classrooms: () => request<Classroom[]>('GET', 'classrooms'),
   saveClassroom: (input: ClassroomInput, id?: number) => request<void>(id ? 'PUT' : 'POST', id ? `classrooms/${id}` : 'classrooms', input),

@@ -1,13 +1,13 @@
 import { SignOut } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link } from 'react-router'
-import { api } from '../api'
-import type { MySchool, SchoolPreview } from '../api'
-import { FormDialog } from '../components/dialogs'
-import { Field } from '../components/fields'
-import { Button, ErrorNote } from '../components/ui'
-import { quote } from '../format'
-import { useLoad } from '../useLoad'
+import { api } from '../../api'
+import type { MySchool, SchoolPreview } from '../../api'
+import { FormDialog } from '../../components/dialogs'
+import { Field } from '../../components/fields'
+import { Button, ErrorNote } from '../../components/ui'
+import { quote } from '../../format'
+import { useLoad } from '../../useLoad'
 
 /** The school of the person signed in. Its head sees their classes: the teacher alone joins it, and leaves it when they want. */
 export function SchoolMembership() {
