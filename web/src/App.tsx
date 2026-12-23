@@ -26,6 +26,8 @@ export default function App() {
     return () => window.removeEventListener(signedOutEvent, signedOut)
   }, [])
 
+  const refreshSession = async () => setSession(await api.session() ?? null)
+
   if (error) return <main className="mx-auto grid max-w-md gap-4 p-8"><ErrorNote>{error}</ErrorNote><Button onClick={() => window.location.reload()}>Réessayer</Button></main>
   if (session === undefined) return <main className="p-8"><Loading /></main>
   if (session === null) return <Login onLogin={setSession} />
@@ -40,7 +42,7 @@ export default function App() {
         <Route path="envoi" element={<SendCopies />} />
         <Route path="classes" element={<Classrooms session={session} />} />
         <Route path="classes/:id" element={<ClassroomPage />} />
-        {session.isAdministrator && <Route path="enseignants" element={<Teachers session={session} />} />}
+        {(session.isAdministrator || session.isHead) && <Route path="enseignants" element={<Teachers session={session} onSchoolsChange={refreshSession} />} />}
         <Route path="compte" element={<Account session={session} onLogout={() => setSession(null)} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

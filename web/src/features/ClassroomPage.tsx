@@ -15,7 +15,7 @@ export function ClassroomPage() {
   const navigate = useNavigate()
   const { data, error, reload } = useLoad(async () => {
     const [classrooms, students, session] = await Promise.all([api.classrooms(), api.students(id), api.session()])
-    return { classroom: classrooms.find(c => c.id === id), students, isAdministrator: session?.isAdministrator ?? false }
+    return { classroom: classrooms.find(c => c.id === id), students, isHead: session?.isHead ?? false }
   }, String(id))
   const [open, setOpen] = useState<'add' | 'edit' | 'delete'>()
   const [editing, setEditing] = useState<Student>()
@@ -47,7 +47,7 @@ export function ClassroomPage() {
           </ul>
         )}
       {open === 'add' && <AddStudents classroomId={id} onSaved={reload} onClose={() => setOpen(undefined)} />}
-      {open === 'edit' && <ClassroomForm classroom={classroom} isAdministrator={data.isAdministrator} onSaved={reload} onClose={() => setOpen(undefined)} />}
+      {open === 'edit' && <ClassroomForm classroom={classroom} isHead={data.isHead} onSaved={reload} onClose={() => setOpen(undefined)} />}
       {open === 'delete' && (
         <ConfirmDialog title={`Supprimer ${classroom.name} ?`} confirm="Supprimer la classe" onClose={() => setOpen(undefined)}
           onConfirm={async () => { await api.deleteClassroom(id); await navigate('/classes') }}>

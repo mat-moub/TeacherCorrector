@@ -11,7 +11,7 @@ import { CreditMeter } from './CreditMeter'
 export function Dashboard({ session }: { session: Session }) {
   const { data, error } = useLoad(async () => {
     const [classrooms, assignments, teachers] = await Promise.all([
-      api.classrooms(), api.assignments(), session.isAdministrator ? api.teachers() : Promise.resolve([]),
+      api.classrooms(), api.assignments(), session.isHead ? api.schoolTeachers() : Promise.resolve([]),
     ])
     return { classrooms, assignments, teachers }
   })
@@ -20,8 +20,11 @@ export function Dashboard({ session }: { session: Session }) {
   const students = data.classrooms.reduce((sum, c) => sum + c.students, 0)
   const waiting = data.assignments.filter(a => a.received < a.students)
   const complete = data.assignments.filter(a => a.students > 0 && a.received >= a.students)
+  const colleagues = data.teachers.filter(t => t.id !== session.id).length
   const steps = [
-    ...(session.isAdministrator ? [{ done: data.teachers.length > 1, to: '/enseignants', text: 'Créer les comptes des enseignants' }] : []),
+    ...(session.isHead ? [{
+      done: colleagues > 0, to: '/enseignants', text: session.isAdministrator ? 'Créer les comptes des enseignants' : 'Donner le code de l’école aux enseignants',
+    }] : []),
     { done: data.classrooms.length > 0, to: '/classes', text: 'Créer une classe' },
     { done: students > 0, to: data.classrooms.length === 1 ? `/classes/${data.classrooms[0].id}` : '/classes', text: 'Ajouter les élèves de la classe' },
     { done: data.assignments.length > 0, to: '/devoirs', text: 'Préparer un devoir' },
@@ -29,7 +32,7 @@ export function Dashboard({ session }: { session: Session }) {
   ]
   const summary = [
     count(data.classrooms.length, 'classe'), count(students, 'élève'), count(data.assignments.length, 'devoir'),
-    ...(session.isAdministrator ? [count(data.teachers.filter(t => !t.isAdministrator).length, 'enseignant')] : []),
+    ...(colleagues > 0 ? [count(colleagues, 'enseignant')] : []),
   ]
   return (
     <>

@@ -3,11 +3,26 @@ export type Level = (typeof levels)[number]
 export type AssignmentKind = 'Dictation' | 'Maths'
 export const kindLabels: Record<AssignmentKind, string> = { Dictation: 'Dictée', Maths: 'Maths' }
 
-export interface Session { id: string; firstName: string; lastName: string; email: string; isAdministrator: boolean }
+/** `isHead`: they head a school, and see the classes of its teachers. */
+export interface Session { id: string; firstName: string; lastName: string; email: string; isAdministrator: boolean; isHead: boolean }
 /** The AI credits of an account for the current week; `renewsOn` is the Monday when they come back. */
 export interface Credits { remaining: number; total: number; renewsOn: string }
-export interface Teacher { id: string; firstName: string; lastName: string; email: string; isActive: boolean; isAdministrator: boolean; classrooms: number; credits: Credits }
-export interface TeacherInput { firstName: string; lastName: string; email: string; password?: string; isActive: boolean }
+/** An account, as the administrator sees it. `isHead`: they head the school `schoolId`. */
+export interface Teacher {
+  id: string; firstName: string; lastName: string; email: string; isActive: boolean; isAdministrator: boolean
+  schoolId: number | null; isHead: boolean; classrooms: number; credits: Credits
+}
+/** `schoolId` only counts for a new account: afterwards, the teacher alone joins a school. */
+export interface TeacherInput { firstName: string; lastName: string; email: string; password?: string; isActive: boolean; schoolId?: number }
+/** The school of the person signed in. `code` is null unless they head it. */
+export interface MySchool { name: string; headName: string; isHead: boolean; code: string | null }
+/** What a code opens. */
+export interface SchoolPreview { name: string; headName: string }
+/** A teacher, as the head of their school sees them. */
+export interface SchoolTeacher { id: string; firstName: string; lastName: string; isActive: boolean; classrooms: number }
+/** A school, as the administrator sees it. */
+export interface School { id: number; name: string; headId: string }
+export interface SchoolInput { name: string; headId: string }
 export interface Classroom { id: number; name: string; level: Level; teacherId: string; teacherName: string; students: number; assignments: number }
 export interface ClassroomInput { name: string; level: Level; teacherId?: string }
 export interface Student { id: number; firstName: string; lastName: string; classroomId: number; classroomName: string }
@@ -84,6 +99,19 @@ export const api = {
   teachers: () => request<Teacher[]>('GET', 'teachers'),
   saveTeacher: (input: TeacherInput, id?: string) => request<void>(id ? 'PUT' : 'POST', id ? `teachers/${id}` : 'teachers', input),
   deleteTeacher: (id: string) => request<void>('DELETE', `teachers/${id}`),
+
+  mySchool: () => request<MySchool | undefined>('GET', 'school'),
+  /** Tells which school a code opens, without joining it. */
+  previewSchool: (code: string) => request<SchoolPreview>('POST', 'school/preview', { code }),
+  joinSchool: (code: string) => request<void>('PUT', 'school', { code }),
+  leaveSchool: () => request<void>('DELETE', 'school'),
+  renewSchoolCode: () => request<void>('POST', 'school/code'),
+  schoolTeachers: () => request<SchoolTeacher[]>('GET', 'school/teachers'),
+  removeSchoolTeacher: (id: string) => request<void>('DELETE', `school/teachers/${id}`),
+
+  schools: () => request<School[]>('GET', 'schools'),
+  saveSchool: (input: SchoolInput, id?: number) => request<void>(id ? 'PUT' : 'POST', id ? `schools/${id}` : 'schools', input),
+  deleteSchool: (id: number) => request<void>('DELETE', `schools/${id}`),
 
   classrooms: () => request<Classroom[]>('GET', 'classrooms'),
   saveClassroom: (input: ClassroomInput, id?: number) => request<void>(id ? 'PUT' : 'POST', id ? `classrooms/${id}` : 'classrooms', input),

@@ -36,7 +36,7 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
           <ErrorNote>{error}</ErrorNote>
           <Button type="submit" tone="primary" disabled={busy}>Se connecter</Button>
         </form>
-        <p className="mt-6 text-sm text-pencil">Pas encore de compte, ou mot de passe oublié ? Adressez-vous à l'administrateur de votre école.</p>
+        <p className="mt-6 text-sm text-pencil">Pas encore de compte, ou mot de passe oublié ? Adressez-vous à l'administrateur de TeacherCorrector.</p>
       </div>
     </main>
   )

@@ -1,11 +1,16 @@
 import { useState } from 'react'
 import { api } from '../../api'
-import type { Teacher } from '../../api'
+import type { School, Teacher } from '../../api'
 import { FormDialog } from '../../components/dialogs'
-import { Field } from '../../components/fields'
+import { Field, Select } from '../../components/fields'
 
-export function TeacherForm({ teacher, self, onSaved, onClose }: { teacher?: Teacher; self: boolean; onSaved: () => Promise<void>; onClose: () => void }) {
-  const [form, setForm] = useState({ firstName: teacher?.firstName ?? '', lastName: teacher?.lastName ?? '', email: teacher?.email ?? '', password: '', isActive: teacher?.isActive ?? true })
+/** A new account starts in the school of the administrator, if they head one, unless they choose otherwise. */
+export function TeacherForm({ teacher, self, schools, ownSchoolId, onSaved, onClose }:
+  { teacher?: Teacher; self: boolean; schools: School[]; ownSchoolId?: number; onSaved: () => Promise<void>; onClose: () => void }) {
+  const [form, setForm] = useState({
+    firstName: teacher?.firstName ?? '', lastName: teacher?.lastName ?? '', email: teacher?.email ?? '', password: '', isActive: teacher?.isActive ?? true,
+    schoolId: teacher ? undefined : ownSchoolId,
+  })
   const set = (change: Partial<typeof form>) => setForm(f => ({ ...f, ...change }))
   return (
     <FormDialog title={teacher ? 'Modifier le compte' : 'Ajouter un enseignant'} save={teacher ? 'Enregistrer' : 'Créer le compte'} onClose={onClose}
@@ -13,6 +18,12 @@ export function TeacherForm({ teacher, self, onSaved, onClose }: { teacher?: Tea
       <Field label="Prénom" required maxLength={100} value={form.firstName} onChange={e => set({ firstName: e.target.value })} />
       <Field label="Nom" required maxLength={100} value={form.lastName} onChange={e => set({ lastName: e.target.value })} />
       <Field label="Adresse e-mail" type="email" autoComplete="off" required value={form.email} onChange={e => set({ email: e.target.value })} />
+      {!teacher && (
+        <Select label="École" hint="Le chef d’établissement de l’école verra les classes de ce compte." value={form.schoolId ?? ''} onChange={e => set({ schoolId: Number(e.target.value) || undefined })}>
+          <option value="">Aucune école</option>
+          {schools.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+        </Select>
+      )}
       {!self && (
         <>
           <Field label={teacher ? 'Nouveau mot de passe provisoire' : 'Mot de passe provisoire'} type="password" autoComplete="new-password" minLength={10} required={!teacher}
