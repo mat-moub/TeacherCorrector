@@ -1,5 +1,5 @@
 import { Check, Eraser, Lightbulb, Plus, Trash, X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Field } from '../../components/fields'
 import { Button, Dock, ToolButton } from '../../components/ui'
@@ -22,8 +22,8 @@ export function WordEditor({ word, onReplace, onAdd, onRemoveLine, tools, busy }
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState(word.text)
   const confirm = useRef<HTMLButtonElement>(null)
-  // Enter keeps the word and moves to the next doubt; a focused field would open the keyboard on a phone.
-  useEffect(() => confirm.current?.focus({ preventScroll: true }), [])
+  // Enter keeps the word and moves to the next doubt; a focused field would open the keyboard on a phone. Focused as soon as it is shown: a key pressed at once is not lost.
+  useLayoutEffect(() => confirm.current?.focus({ preventScroll: true }), [])
   const isKept = !adding && text === word.text
   const submit = (e: FormEvent) => {
     e.preventDefault()
