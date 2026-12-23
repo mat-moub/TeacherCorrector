@@ -20,7 +20,7 @@ src/TeacherCorrector.Api/
   Reading/         OCR of the pages: the two readers, their comparison, the words set aside, the pupil's name, the queue
   Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes, results of a class
   Guides/          Guided discovery of the features, example to practice on
-  Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
+  Foundry/         Settings, clients and time limit of the Azure resource shared by the readers and the chat model
   Credits/         Weekly AI quota of each teacher: cost of the calls, balance, credits added
   Mail/            Sending of the messages, through Brevo
   Data/            Entities, AppDbContext, EF Core migrations
@@ -68,7 +68,8 @@ the same way.
 7. **Secrets.** No real secret in Git. `appsettings.Development.json` holds local secrets: it is ignored by Git and
    never published. Never display its values.
 8. **Database.** Every schema change is a migration. Do not edit a migration that was already shared. The application
-   applies them when it starts, in production too: point out every new one before the push, above all if it deletes data.
+   applies them when it starts, in production too: point out every new one in the pull request, above all if it deletes
+   data.
 9. **AI calls.** Every one goes through `CreditService.SpendAsync`, which refuses it without credit and charges the
    teacher. The interface shows credits, never money.
 10. **Deployment.** Keep `target-delete: 'false'` in `deploy.yml`, and the photos (`Storage:Path`) outside `wwwroot`: a
@@ -124,8 +125,24 @@ or a context to isolate. No "one interface per service", and no repository layer
 - C# tests need neither SQL Server nor any external service. Names: `Subject_Situation_Result`.
 - Test data is made up.
 
+## End of a task
+
+Every task that changes the repository ends with these steps, without waiting to be asked:
+
+1. **Refactoring, if needed.** Read the changed code again, and the code it touches, against the SOLID and Clean Code
+   sections above. Fix what breaks them: a repeated rule, a class with two subjects, a long method, dead code, a color
+   outside `index.css`. Behavior stays the same and the tests prove it. If nothing needs it, change nothing.
+2. **Checks.** Build, lint and tests are green on both sides, with the commands above.
+3. **Pull request.** Push the work branch and open a pull request to `main`, or update the one already open for it. It
+   says what changes and why, and points out every new migration.
+4. **Follow-up.** Follow the pull request until the build and the tests of `deploy.yml` have ended. When one fails, read
+   its log, fix the cause, push again and go on following. Never skip or weaken a test to get green.
+5. **Report.** Give the link of the pull request and the real result of the checks.
+
+Never merge without an explicit request: **every push to `main`, a merge included, deploys to production**.
+
 ## Commits
 
-Short imperative message. Build, lint and tests are green before every commit, and on the pull request before it is
-merged: GitHub may use a more recent SDK, with stricter analyzers. Work happens on `main`: **every push to `main` deploys
-to production**, so only push when asked to.
+Short imperative message. A refactoring has its own commits, apart from the feature. Work happens on a branch, never
+directly on `main`. Build, lint and tests are green before every commit, and on the pull request before it is merged:
+GitHub may use a more recent SDK, with stricter analyzers.
