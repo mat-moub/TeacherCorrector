@@ -10,13 +10,14 @@ public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<Foundry
     private const string AnalyzePath = "/documentintelligence/documentModels/prebuilt-read:analyze?api-version=2024-11-30&locale=fr";
     private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(1);
 
-    public async Task<IReadOnlyList<IReadOnlyList<string>>> ReadAsync(PagePhoto photo, CancellationToken ct)
+    public async Task<IReadOnlyList<IReadOnlyList<SeenWord>>> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
         var result = await StartAsync(photo, ct);
         try
         {
             var analysis = await WaitAsync(result, ct);
-            return [.. analysis.Pages.SelectMany(p => LineAssembler.Assemble([.. p.Words.Select(w => Place(w, p.Angle))]))];
+            var stored = StoredPhoto.Read(photo.Content);
+            return [.. analysis.Pages.SelectMany(p => LineAssembler.Assemble([.. p.Words.Select(w => TurnUpright(w, p, stored))]))];
         }
         finally
         {
@@ -77,20 +78,42 @@ public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<Foundry
     }
 
     /// <summary>Turns the page upright: a photo taken sideways keeps its coordinates and gives its angle.</summary>
-    private static PlacedWord Place(Word word, double angle)
+    private static UprightWord TurnUpright(Word word, Page page, StoredPhoto stored)
     {
-        var (sin, cos) = Math.SinCos(-angle * Math.PI / 180);
-        var corners = word.Polygon.Chunk(2).Select(p => (X: (p[0] * cos) - (p[1] * sin), Y: (p[0] * sin) + (p[1] * cos))).ToList();
+        var (sin, cos) = Math.SinCos(-page.Angle * Math.PI / 180);
+        var corners = word.Corners.Select(p => (X: (p.X * cos) - (p.Y * sin), Y: (p.X * sin) + (p.Y * cos))).ToList();
         var (top, bottom) = (corners.Min(c => c.Y), corners.Max(c => c.Y));
-        return new(word.Content, corners.Min(c => c.X), corners.Max(c => c.X), (top + bottom) / 2, bottom - top);
+        return new(new(word.Content, FindPlace(word, page, stored)), corners.Min(c => c.X), corners.Max(c => c.X), (top + bottom) / 2, bottom - top);
+    }
+
+    private static WordPlace? FindPlace(Word word, Page page, StoredPhoto stored)
+    {
+        if (page.Width <= 0 || page.Height <= 0) return null;
+        var corners = word.Corners.Select(p => (X: p.X / page.Width, Y: p.Y / page.Height));
+        for (var turn = 0; turn < TurnsLeft(page, stored); turn++) corners = corners.Select(p => (X: 1 - p.Y, Y: p.X));
+        return WordPlace.Around([.. corners]);
+    }
+
+    /// <summary>
+    /// The turns between the page as Azure measured it and the photo as a browser shows it. Azure does not document
+    /// whether it follows the note left by the phone, so its answer tells: by the shape of the page, or, after a half turn
+    /// that keeps the shape, by a text found upside down.
+    /// </summary>
+    private static int TurnsLeft(Page page, StoredPhoto stored)
+    {
+        var isAsStored = stored.QuarterTurns == 2 ? Math.Abs(page.Angle) > 90 : page.Width > page.Height == stored.IsWide;
+        return isAsStored ? stored.QuarterTurns : 0;
     }
 
     private sealed record Operation(string Status, Analysis? AnalyzeResult);
 
     private sealed record Analysis(IReadOnlyList<Page> Pages);
 
-    private sealed record Page(double Angle, IReadOnlyList<Word> Words);
+    private sealed record Page(double Angle, double Width, double Height, IReadOnlyList<Word> Words);
 
     /// <param name="Polygon">The four corners, as x and y in turn.</param>
-    private sealed record Word(string Content, double[] Polygon);
+    private sealed record Word(string Content, double[] Polygon)
+    {
+        public IEnumerable<(double X, double Y)> Corners => Polygon.Chunk(2).Select(p => (p[0], p[1]));
+    }
 }

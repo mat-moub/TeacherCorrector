@@ -16,8 +16,10 @@ export interface Assignment {
 }
 export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
-/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. */
-export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean }
+/** Where something is on a photo, in fractions of its width and height. */
+export interface Place { left: number; top: number; width: number; height: number }
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when only the second reader saw the word, and on pages read before places existed. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place }
 export interface PageReading { status: ReadingStatus; lines: ReadWord[][] }
 /** Only proposed until the teacher approves it. */
 export interface CopyScore { value: number; isApproved: boolean }

@@ -4,6 +4,7 @@ import { api } from '../../api'
 import type { Copy } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
+import type { Spot } from '../../components/PagePhoto'
 import { Button, Empty, ErrorNote, Loading, PageHead } from '../../components/ui'
 import { fullName } from '../../format'
 import { useLoad, useRefresh } from '../../useLoad'
@@ -57,16 +58,17 @@ export function CheckCopy() {
 
 function CheckPage({ pageId, copy, onApproved }: { pageId: number; copy: Copy; onApproved: () => Promise<void> }) {
   const { data, error, reload } = useLoad(() => api.reading(pageId), String(pageId))
+  const [spot, setSpot] = useState<Spot>()
   useRefresh(data?.status === 'Pending', reload)
   return (
     <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}`} />
+      <PagePhoto pageId={pageId} label={`Copie de ${fullName(copy)}`} spot={spot} />
       <div className="min-w-0">
         <ErrorNote>{error}</ErrorNote>
         {!data && !error && <Loading />}
         {data?.status === 'Pending' && <p className="text-pencil">Cette page n'est pas encore lue. Le texte apparaîtra ici.</p>}
         {data?.status === 'Failed' && <p>Cette page n'a pas pu être lue. Relancez la lecture depuis la page du devoir.</p>}
-        {(data?.status === 'Done' || data?.status === 'Checked') && <PageText pageId={pageId} read={data.lines} onApproved={onApproved} />}
+        {(data?.status === 'Done' || data?.status === 'Checked') && <PageText pageId={pageId} read={data.lines} onLook={setSpot} onApproved={onApproved} />}
       </div>
     </div>
   )

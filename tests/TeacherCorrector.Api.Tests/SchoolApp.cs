@@ -100,19 +100,22 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
 public sealed class FakeReader : IPageReader
 {
     public string[] Lines { get; set; } = [];
+
+    /// <summary>The place given to every word.</summary>
+    public WordPlace? Place { get; set; }
     public Exception? Failure { get; set; }
     public int Calls { get; private set; }
 
     /// <summary>What happens while the page is being read.</summary>
     public Func<Task>? Meanwhile { get; set; }
 
-    public async Task<IReadOnlyList<IReadOnlyList<string>>> ReadAsync(PagePhoto photo, CancellationToken ct)
+    public async Task<IReadOnlyList<IReadOnlyList<SeenWord>>> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
         Calls++;
         if (Meanwhile is not null) await Meanwhile();
         if (Failure is not null) throw Failure;
-        return [.. Lines.Select(l => l.Split(' '))];
+        return [.. Lines.Select(l => l.Split(' ').Select(w => new SeenWord(w, Place)).ToList())];
     }
 }
 

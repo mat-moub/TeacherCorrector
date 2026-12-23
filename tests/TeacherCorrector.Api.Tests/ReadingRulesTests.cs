@@ -10,12 +10,12 @@ public sealed class ReadingRulesTests
     {
         // Each word sits 12 higher than the one on its left: at the end, the line has climbed above the start of the first one.
         var words = Enumerable.Range(0, 6).SelectMany(i => new[] { Word($"a{i}", i, 100 - (12 * i)), Word($"b{i}", i, 160 - (12 * i)) }).Reverse().ToList();
-        Assert.Equal(["a0 a1 a2 a3 a4 a5", "b0 b1 b2 b3 b4 b5"], LineAssembler.Assemble(words).Select(l => string.Join(' ', l)));
+        Assert.Equal(["a0 a1 a2 a3 a4 a5", "b0 b1 b2 b3 b4 b5"], LineAssembler.Assemble(words).Select(l => string.Join(' ', l.Select(w => w.Text))));
     }
 
     [Fact]
     public void Punctuation_ReadAlone_JoinsTheWordBefore() =>
-        Assert.Equal(["Le", "chat,", "dort."], Assert.Single(LineAssembler.Assemble([Word("Le", 0, 50), Word("chat", 1, 50), Word(",", 2, 50), Word("dort", 3, 50), Word(".", 4, 50)])));
+        Assert.Equal(["Le", "chat,", "dort."], Assert.Single(LineAssembler.Assemble([Word("Le", 0, 50), Word("chat", 1, 50), Word(",", 2, 50), Word("dort", 3, 50), Word(".", 4, 50)])).Select(w => w.Text));
 
     [Fact]
     public void Page_WithoutWords_HasNoLine()
@@ -40,12 +40,27 @@ public sealed class ReadingRulesTests
     [Fact]
     public void Words_SeenByOneReader_AreKeptAndDoubtful()
     {
-        var lines = ReadingComparison.Compare([["Le", "chat", "xx"], ["dort"]], [["Le", "petit", "chat"], ["dort"]]);
+        var lines = ReadingComparison.Compare([Line("Le chat xx"), Line("dort")], [Line("Le petit chat"), Line("dort")]);
         Assert.Equal(["Le", "petit?", "chat", "xx?"], lines[0].Select(w => w.IsDoubtful ? w.Text + "?" : w.Text));
         Assert.Equal(new ReadWord("dort", null, false), Assert.Single(lines[1]));
     }
 
-    private static ReadWord Only(string main, string second) => Assert.Single(Assert.Single(ReadingComparison.Compare([[main]], [[second]])));
+    [Fact]
+    public void Words_KeepThePlaceGivenByTheMainReader()
+    {
+        var place = new WordPlace(0.1, 0.2, 0.3, 0.05);
+        var line = Assert.Single(ReadingComparison.Compare([[new("Le", place), new("cha", place), new("xx", place)]], [Line("Le petit chat")]));
+        Assert.Equal([place, null, place, place], line.Select(w => w.Place));
+    }
 
-    private static PlacedWord Word(string text, int position, double y) => new(text, position * 100, (position * 100) + 80, y, 40);
+    /// <summary>Saving a page again removes its grading when its text differs, even by a new empty field.</summary>
+    [Fact]
+    public void Words_WithoutAPlace_AreKeptAsBeforePlacesExisted() =>
+        Assert.Equal("""[[{"Text":"Le","Alternative":null,"IsDoubtful":false,"IsSetAside":false}]]""", ReadingText.Format([[new ReadWord("Le", null, false)]]));
+
+    private static ReadWord Only(string main, string second) => Assert.Single(Assert.Single(ReadingComparison.Compare([Line(main)], [Line(second)])));
+
+    private static IReadOnlyList<SeenWord> Line(string words) => [.. words.Split(' ').Select(w => new SeenWord(w))];
+
+    private static UprightWord Word(string text, int position, double y) => new(new(text), position * 100, (position * 100) + 80, y, 40);
 }

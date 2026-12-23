@@ -24,7 +24,7 @@ public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck
         await photo.CopyToAsync(content, ct);
         var lines = await LimitAsync(limit => reader.ReadAsync(new(content.ToArray(), contentType), limit), options.Value.ReadingTimeoutSeconds, ct);
         return lines.Count > 0
-            ? string.Join('\n', lines.Select(line => string.Join(' ', line)))
+            ? string.Join('\n', lines.Select(line => string.Join(' ', line.Select(w => w.Text))))
             : throw SchoolException.Invalid("Aucun texte n'a été lu sur cette photo. Reprenez-la de plus près, bien à plat.");
     }
 

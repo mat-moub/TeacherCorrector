@@ -130,6 +130,10 @@ A copy sent without its pupil is filed by code, from the name read on it, among 
 The copies can also be sent in the order of the class, as a pile. Pages read before this sorting existed keep all their
 words: delete the page and send it again to have it sorted.
 
+While a word is checked, the photo comes closer to it and highlights it, at the place given by Document Intelligence. A
+word that only Mistral OCR saw has no place: a dashed frame then goes from the word before it to the one after. Pages read
+before places were kept show the photo alone; to have them, delete the page and send it again.
+
 Every correction is saved at once. A page is approved only when no doubtful word is left; correcting an approved page
 puts it back to be checked.
 
