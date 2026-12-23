@@ -12,6 +12,9 @@ public static partial class DictationText
 
     public static bool IsMark(string part) => !char.IsLetterOrDigit(part[0]);
 
+    /// <summary>Whether the last word of a line goes on with the first one of the next line.</summary>
+    public static bool IsCutAtLineEnd(string word) => LineCut().IsMatch(word.Normalize(NormalizationForm.FormC) + "\n");
+
     /// <summary>One way to write what differs only by the keyboard, the pen or a cut at the end of a line.</summary>
     private static string Normalize(string text) =>
         LineCut().Replace(text.Normalize(NormalizationForm.FormC), "").Replace('’', '\'').Replace('‘', '\'')

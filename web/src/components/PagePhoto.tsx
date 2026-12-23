@@ -1,15 +1,12 @@
 import { MagnifyingGlassMinus, MagnifyingGlassPlus } from '@phosphor-icons/react'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { pageUrl } from '../api'
-import type { Place } from '../api'
+import type { Spot } from './spot'
 import { IconButton } from './ui'
 
 const zooms = [100, 150, 200, 300]
 /** Close enough to tell the letters of a word, with its neighbours in sight. */
 const wordZoom = zooms.indexOf(300)
-
-/** What to look at on the photo. It is not exact when only the words around it could be found. */
-export interface Spot { place: Place; isExact: boolean }
 
 const percent = (fraction: number) => `${fraction * 100}%`
 
@@ -34,7 +31,7 @@ export function PagePhoto({ pageId, label, spot }: { pageId: number; label: stri
         <section ref={view} aria-label="Photo de la page" tabIndex={0} className="h-[36dvh] overflow-auto rounded-md border border-rule bg-blotter motion-safe:scroll-smooth lg:h-[80dvh]">
           <div className="relative" style={{ width: `${zooms[zoom]}%` }}>
             {/* Without its photo, the page has no height: the spot can only be found once it is loaded. */}
-            <img src={pageUrl(pageId)} alt={label} className="w-full max-w-none" onLoad={centre} />
+            <img key={pageId} src={pageUrl(pageId)} alt={label} className="w-full max-w-none" onLoad={centre} />
             {spot && (
               <mark ref={mark} aria-hidden className={`pointer-events-none absolute rounded-sm bg-marker/50 mix-blend-multiply outline-2 outline-offset-4 outline-ink ${spot.isExact ? '' : 'outline-dashed'}`}
                 style={{ left: percent(spot.place.left), top: percent(spot.place.top), width: percent(spot.place.width), height: percent(spot.place.height) }} />

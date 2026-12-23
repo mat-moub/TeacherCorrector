@@ -1,5 +1,6 @@
 import type { Place, ReadWord } from '../../api'
-import type { Spot } from '../../components/PagePhoto'
+import { between } from '../../components/spot'
+import type { Spot } from '../../components/spot'
 
 /** A word on the screen. Its id follows it while words are added or removed around it. */
 export interface Word extends ReadWord { id: number }
@@ -56,14 +57,5 @@ export function findSpot(lines: Lines, id?: number): Spot | undefined {
   const index = line.findIndex(w => w.id === id)
   const { place } = line[index]
   if (place) return { place, isExact: true }
-  const around = [line.slice(0, index).findLast(w => w.place), line.slice(index + 1).find(w => w.place)].flatMap(w => w?.place ?? [])
-  return around.length > 0 ? { place: surround(around), isExact: false } : undefined
-}
-
-function surround(places: Place[]): Place {
-  const left = Math.min(...places.map(p => p.left))
-  const top = Math.min(...places.map(p => p.top))
-  const right = Math.max(...places.map(p => p.left + p.width))
-  const bottom = Math.max(...places.map(p => p.top + p.height))
-  return { left, top, width: right - left, height: bottom - top }
+  return between(line.slice(0, index).findLast(w => w.place)?.place, line.slice(index + 1).find(w => w.place)?.place)
 }

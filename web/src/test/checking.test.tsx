@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import type { Copy, ReadWord } from '../api'
 import { addAfter, countDoubts, findSpot, keepAll, nextDoubt, numberWords, putBack, removeLine, replaceWord } from '../features/checking/words'
+import { between } from '../components/spot'
 import { isToCheck, nextCopy } from '../features/nextCopy'
 import type { Lines } from '../features/checking/words'
 
@@ -40,13 +41,17 @@ describe('the words of a page', () => {
     const placed = numberWords(read('Le cha? d dort', 'ici'))
     placed[0][0].place = { left: 0.1, top: 0.2, width: 0.1, height: 0.1 }
     placed[0][1].place = { left: 0.25, top: 0.25, width: 0.125, height: 0.125 }
-    placed[0][3].place = { left: 0.5, top: 0.125, width: 0.25, height: 0.125 }
+    placed[0][3].place = { left: 0.5, top: 0.1875, width: 0.25, height: 0.125 }
     expect(findSpot(placed, 1)).toEqual({ place: placed[0][1].place, isExact: true })
-    expect(findSpot(placed, 2)).toEqual({ place: { left: 0.25, top: 0.125, width: 0.5, height: 0.25 }, isExact: false })
+    expect(findSpot(placed, 2)).toEqual({ place: { left: 0.25, top: 0.1875, width: 0.5, height: 0.1875 }, isExact: false })
     expect(findSpot(placed, 4)).toBeUndefined()
     expect(findSpot(placed)).toBeUndefined()
     const corrected = keepAll(replaceWord(placed, 1, 'gros cha'))
     expect(corrected[0].map(w => w.place?.left)).toEqual([0.1, 0.25, 0.25, undefined, 0.5])
+  })
+  it('at the end of a line are not looked for across the two lines', () => {
+    const before = { left: 0.75, top: 0.25, width: 0.125, height: 0.125 }
+    expect(between(before, { left: 0.125, top: 0.5, width: 0.125, height: 0.125 })).toEqual({ place: before, isExact: false })
   })
   it('lead from one doubt to the next, then back to the top', () => {
     expect(nextDoubt(page, page)).toBe(1)
@@ -113,16 +118,17 @@ describe('the checking screen', () => {
     const keep = await screen.findByRole('button', { name: 'Garder « cha »' })
     const photo = screen.getByRole('img', { name: 'Copie de E1 Test' })
     const mark = () => photo.parentElement!.querySelector('mark')
+    await waitFor(() => expect(mark()).not.toBeNull())
     expect(mark()).toHaveStyle({ left: '25%', top: '50%', width: '12.5%', height: '6.25%' })
     expect(photo.parentElement).toHaveStyle({ width: '300%' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Réduire la photo' }))
     await userEvent.click(keep)
-    expect(mark()).toHaveStyle({ left: '50%' })
+    await waitFor(() => expect(mark()).toHaveStyle({ left: '50%' }))
     expect(photo.parentElement).toHaveStyle({ width: '200%' })
 
     await userEvent.click(screen.getByRole('button', { name: 'Garder « dort »' }))
-    expect(mark()).toBeNull()
+    await waitFor(() => expect(mark()).toBeNull())
   })
 
   it('hides the words set aside, and puts one back', async () => {

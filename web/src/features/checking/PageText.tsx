@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useMemo, useState } from 'react'
 import type { ReadWord } from '../../api'
-import type { Spot } from '../../components/PagePhoto'
+import type { Spot } from '../../components/spot'
 import { Button, ErrorNote } from '../../components/ui'
 import { count } from '../../format'
 import { useChecking } from './useChecking'

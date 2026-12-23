@@ -8,7 +8,7 @@ namespace TeacherCorrector.Api.Tests;
 /// <summary>The real classifier, in front of made-up answers of the chat model.</summary>
 public sealed class ClassifierTests
 {
-    private static readonly IReadOnlyList<GradedWord> Words = DictationComparison.Compare("Zoé Le cha a soif", "Le chat a soif.").Words;
+    private static readonly IReadOnlyList<GradedWord> Words = DictationComparison.Compare([.. DictationText.Split("Zoé Le cha a soif").Select(w => new WrittenPart(w, new(1, null), 0))], "Le chat a soif.").Words;
 
     [Fact]
     public async Task Mistake_TakesTheCategoryOfTheAnswer_AndOnlyTheDictationIsSent()

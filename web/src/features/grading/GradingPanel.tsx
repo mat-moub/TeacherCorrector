@@ -4,6 +4,8 @@ import { Field } from '../../components/fields'
 import { Button, ErrorNote } from '../../components/ui'
 import { count, formatScore } from '../../format'
 import { CheckField } from './CheckField'
+import { findSpot } from './findSpot'
+import type { PageSpot } from './findSpot'
 import { GradedText } from './GradedText'
 import { MistakeEditor } from './MistakeEditor'
 import { useGrading } from './useGrading'
@@ -12,11 +14,13 @@ interface Props {
   assignmentId: number
   studentId: number
   proposed: Grading
+  /** Tells where the chosen mistake is on the photos. */
+  onLook: (target?: PageSpot) => void
   onApproved: () => Promise<void>
 }
 
 /** The proposed grading of a dictation, which the teacher adjusts, then approves. */
-export function GradingPanel({ assignmentId, studentId, proposed, onApproved }: Props) {
+export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved }: Props) {
   const { grading, classifying, hasUnknown, error, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
   const [selected, setSelected] = useState<number>()
   const [busy, setBusy] = useState(false)
@@ -25,6 +29,11 @@ export function GradingPanel({ assignmentId, studentId, proposed, onApproved }: 
     setBusy(true)
     if (await approve()) await onApproved()
     setBusy(false)
+  }
+  const select = (position: number) => {
+    const next = position === selected ? undefined : position
+    setSelected(next)
+    onLook(next === undefined ? undefined : findSpot(grading.words, next))
   }
   const word = selected === undefined ? undefined : grading.words[selected]
   const forgotten = grading.words.filter(w => w.isWithinLength && w.mistake?.category === 'Missing').length
@@ -44,7 +53,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onApproved }: 
           <Button onClick={retryCategories}>Réessayer</Button>
         </div>
       )}
-      <GradedText words={grading.words} selected={selected} onSelect={p => setSelected(s => s === p ? undefined : p)} />
+      <GradedText words={grading.words} selected={selected} onSelect={select} />
       {word?.mistake && selected !== undefined && <MistakeEditor word={word} mistake={word.mistake} locked={locked} onChange={m => changeMistake(selected, m)} />}
       {grading.outside.length > 0 && <p className="mt-4 text-sm text-pencil">Hors de la dictée, non corrigé : {grading.outside.join(' ')}</p>}
       <div className="mt-6 grid gap-3 border-t border-rule pt-4">

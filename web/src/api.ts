@@ -32,8 +32,8 @@ export interface AssignmentDetail { assignment: Assignment; referenceText: strin
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
 export interface Mistake { category: MistakeCategory | null; isCounted: boolean }
-/** `written` is null for a forgotten word, `expected` for an added one. */
-export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean }
+/** `written` is null for a forgotten word, `expected` for an added one. `spot` tells where the word is on the photos: its place is null when only the page is known. */
+export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean; spot: { pageId: number; place: Place | null } | null }
 export interface Grading {
   words: GradedWord[]; outside: string[]; textWords: number; length: number; hasCareBonus: boolean
   countedMistakes: number; score: number; maxScore: number; percent: number; isApproved: boolean

@@ -14,5 +14,9 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
         return new(left, top, Math.Round(right - left, Decimals), Math.Round(bottom - top, Decimals));
     }
 
+    /// <summary>The frame around both places.</summary>
+    public WordPlace Union(WordPlace other) =>
+        Around([(Left, Top), (Left + Width, Top + Height), (other.Left, other.Top), (other.Left + other.Width, other.Top + other.Height)]);
+
     private static double Inside(double value) => Math.Round(Math.Clamp(value, 0, 1), Decimals);
 }

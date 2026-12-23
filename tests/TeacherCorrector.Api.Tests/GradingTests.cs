@@ -31,6 +31,25 @@ public sealed class GradingTests
     }
 
     [Fact]
+    public async Task GradedWords_TellWhereTheyAreOnThePhoto_EvenAfterAChange()
+    {
+        using var app = new SchoolApp();
+        using var anne = await app.TeacherAsync("anne@ecole.test");
+        var copy = await CheckedCopyAsync(app, anne, "Le cha");
+        var words = new object[] { new { text = "Le" }, new { text = "cha", place = new { left = 0.1, top = 0.2, width = 0.3, height = 0.05 } } };
+        (await anne.PutAsJsonAsync($"/api/pages/{copy.Page}/reading", new { isChecked = true, lines = new[] { words } })).EnsureSuccessStatusCode();
+        await ProposeAsync(anne, copy);
+
+        var graded = (await GradingAsync(await SaveAsync(anne, copy, 3, true))).GetProperty("words");
+
+        Assert.Equal(copy.Page, graded[1].GetProperty("spot").GetProperty("pageId").GetInt32());
+        Assert.Equal(0.3, graded[1].GetProperty("spot").GetProperty("place").GetProperty("width").GetDouble());
+        Assert.Equal(copy.Page, graded[0].GetProperty("spot").GetProperty("pageId").GetInt32());
+        Assert.Equal(JsonValueKind.Null, graded[0].GetProperty("spot").GetProperty("place").ValueKind);
+        Assert.Equal(JsonValueKind.Null, graded[2].GetProperty("spot").ValueKind);
+    }
+
+    [Fact]
     public async Task LengthAndCare_ChangeTheScore()
     {
         using var app = new SchoolApp();
