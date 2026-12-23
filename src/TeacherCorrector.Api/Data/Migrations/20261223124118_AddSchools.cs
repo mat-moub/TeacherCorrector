@@ -65,9 +65,9 @@ namespace TeacherCorrector.Api.Data.Migrations
             // Until now the administrator saw every class: a first school, which they head, brings the existing accounts together so that nobody
             // loses anything. Its code is drawn by the database: written here, it would open the school to whoever reads the source.
             migrationBuilder.Sql("""
-                DECLARE @characters char(27) = 'BCDFGHJKMNPQRSTVWXZ23456789', @code nvarchar(9) = N'';
+                DECLARE @characters char(23) = 'CDFHJKMNPQRTVWX23456789', @code nvarchar(9) = N'';
                 WHILE LEN(@code) < 9
-                    SET @code += CASE LEN(@code) WHEN 4 THEN '-' ELSE SUBSTRING(@characters, CAST(CRYPT_GEN_RANDOM(3) AS int) % 27 + 1, 1) END;
+                    SET @code += CASE LEN(@code) WHEN 4 THEN '-' ELSE SUBSTRING(@characters, CAST(CRYPT_GEN_RANDOM(3) AS int) % 23 + 1, 1) END;
 
                 INSERT INTO Schools (Name, JoinCode, HeadId)
                 SELECT TOP 1 N'École principale', @code, u.Id

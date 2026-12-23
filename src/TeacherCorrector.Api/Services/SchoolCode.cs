@@ -9,8 +9,8 @@ public static class SchoolCode
     public const int Length = (2 * GroupLength) + 1;
     private const int GroupLength = 4;
 
-    /// <summary>Neither characters that look alike (0 and O, 1, I and L), nor vowels, which could spell a word.</summary>
-    private const string Characters = "BCDFGHJKMNPQRSTVWXZ23456789";
+    /// <summary>Without what is taken for another character once handwritten (O and 0, I, L and 1, Z and 2, S and 5, G and 6, B and 8), nor vowels, which could spell a word.</summary>
+    private const string Characters = "CDFHJKMNPQRTVWX23456789";
 
     public static string Create() => Group(RandomNumberGenerator.GetString(Characters, 2 * GroupLength));
 

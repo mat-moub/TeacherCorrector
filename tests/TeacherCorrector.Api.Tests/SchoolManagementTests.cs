@@ -127,7 +127,7 @@ public sealed class SchoolManagementTests : IDisposable
     public void Code_IsShortAndHasNoLookAlikes()
     {
         var codes = Enumerable.Range(0, 200).Select(_ => SchoolCode.Create()).ToList();
-        Assert.All(codes, code => Assert.Matches("^[BCDFGHJKMNPQRSTVWXZ2-9]{4}-[BCDFGHJKMNPQRSTVWXZ2-9]{4}$", code));
+        Assert.All(codes, code => Assert.Matches("^[CDFHJKMNPQRTVWX2-9]{4}-[CDFHJKMNPQRTVWX2-9]{4}$", code));
         Assert.Equal(codes.Count, codes.Distinct().Count());
     }
 
