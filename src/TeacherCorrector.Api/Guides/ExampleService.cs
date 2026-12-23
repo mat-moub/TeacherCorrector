@@ -1,4 +1,3 @@
-using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Services;
