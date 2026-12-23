@@ -6,9 +6,17 @@ import { Button, ErrorNote, ProgressBar, Working } from '../../components/ui'
 import { count } from '../../format'
 import { CopyPile } from './CopyPile'
 import type { PendingPhoto } from './distribute'
+import { FilingChoice } from './FilingChoice'
 import { PhotoPicker } from './PhotoPicker'
 import { PhotoThumb } from './PhotoThumb'
 import { usePhotoPile } from './usePhotoPile'
+import type { Filing } from './usePhotoPile'
+
+/** What the teacher has to do for each way of filing. */
+const filingAdvice: Record<Filing, string> = {
+  name: 'L’élève est retrouvé grâce au nom écrit sur sa copie, et ajouté à la classe s’il n’y est pas encore. En cas de doute, c’est vous qui choisissez.',
+  order: 'Gardez la pile dans l’ordre alphabétique de la classe : chaque photo est rangée à la suite, chez l’élève suivant.',
+}
 
 /** The pile of photos before it is sent: by copy, or already sorted pupil by pupil. */
 export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDetail; onSent: () => Promise<void>; onPending: (pending: boolean) => void }) {
@@ -20,7 +28,9 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
 
   return (
     <>
-      <PhotoPicker disabled={sending} filing={pile.filing} onFiling={pile.setFiling} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} onAdd={pile.add} />
+      <PhotoPicker about={filingAdvice[pile.filing]} disabled={sending} onAdd={pile.add}>
+        <FilingChoice disabled={sending} filing={pile.filing} onFiling={pile.setFiling} pagesPerCopy={pile.pagesPerCopy} onPagesPerCopy={pile.setPagesPerCopy} />
+      </PhotoPicker>
 
       {sentCount > 0 && !sending && (
         <output className="mb-6 block rounded-md bg-done-soft px-4 py-3 font-semibold text-done">
