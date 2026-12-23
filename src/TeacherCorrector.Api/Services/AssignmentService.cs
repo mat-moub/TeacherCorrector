@@ -97,13 +97,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
 
     private static List<int> PageIds(Submission submission) => [.. submission.Pages.OrderBy(p => p.Number).Select(p => p.Id)];
 
-    /// <summary>The page that is the furthest behind decides for the copy.</summary>
-    private ReadingStatus? ReadingOf(List<SubmissionPage> pages)
-    {
-        if (pages.Exists(p => p.ReadingStatus == ReadingStatus.Pending)) return foundry.Value.IsConfigured ? ReadingStatus.Pending : null;
-        if (pages.Exists(p => p.ReadingStatus == ReadingStatus.Failed)) return ReadingStatus.Failed;
-        return pages.Exists(p => p.ReadingStatus == ReadingStatus.Done) ? ReadingStatus.Done : ReadingStatus.Checked;
-    }
+    private ReadingStatus? ReadingOf(List<SubmissionPage> pages) => CopyReading.Of([.. pages.Select(p => p.ReadingStatus)], foundry.Value.IsConfigured);
 
     private static IQueryable<AssignmentDto> Summarize(IQueryable<Assignment> assignments) =>
         assignments.Select(a => new AssignmentDto(a.Id, a.Title, a.Kind, a.GivenOn, a.MaxScore, a.ClassroomId, a.Classroom!.Name,

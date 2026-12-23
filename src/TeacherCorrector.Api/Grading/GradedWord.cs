@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 namespace TeacherCorrector.Api.Grading;
 
 /// <summary>The kinds of mistakes teachers mark on a dictation, by a letter: H, O, A, C, M, P, I and N.</summary>
@@ -29,4 +31,10 @@ public sealed record Mistake(MistakeCategory? Category, bool IsCounted);
 public sealed record GradedWord(string? Written, string? Expected, Mistake? Mistake, WordSpot? Spot = null);
 
 /// <param name="Outside">What stands before and after the dictation on the copy: name, date, title.</param>
-public sealed record ComparedDictation(IReadOnlyList<GradedWord> Words, IReadOnlyList<string> Outside);
+public sealed record ComparedDictation(IReadOnlyList<GradedWord> Words, IReadOnlyList<string> Outside)
+{
+    /// <summary>Reads what <see cref="Format"/> wrote in the database.</summary>
+    public static ComparedDictation Parse(string dictation) => JsonSerializer.Deserialize<ComparedDictation>(dictation)!;
+
+    public string Format() => JsonSerializer.Serialize(this);
+}

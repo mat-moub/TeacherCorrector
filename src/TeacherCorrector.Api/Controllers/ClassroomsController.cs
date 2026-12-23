@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Grading;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Controllers;
@@ -8,10 +9,14 @@ namespace TeacherCorrector.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api/classrooms")]
-public sealed class ClassroomsController(ClassroomService classrooms) : ControllerBase
+public sealed class ClassroomsController(ClassroomService classrooms, ClassResultService results) : ControllerBase
 {
     [HttpGet]
     public Task<List<ClassroomDto>> ListAsync(CancellationToken ct) => classrooms.ListAsync(ct);
+
+    /// <summary>The class, its pupils and what their approved scores say.</summary>
+    [HttpGet("{id:int}/dashboard")]
+    public Task<ClassDashboardDto> DashboardAsync(int id, CancellationToken ct) => results.DashboardAsync(id, ct);
 
     [HttpPost]
     public async Task<IActionResult> CreateAsync(ClassroomRequest request, CancellationToken ct) =>

@@ -1,13 +1,15 @@
+import { Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { api, levels } from '../api'
 import type { Classroom, Level } from '../api'
 import { FormDialog } from '../components/dialogs'
 import { Field, Select } from '../components/fields'
+import { Button } from '../components/ui'
 import { useLoad } from '../useLoad'
 
 /** The head of a school also chooses which of its teachers has the class. */
-export function ClassroomForm({ classroom, isHead, onSaved, onClose }:
-  { classroom?: Classroom; isHead: boolean; onSaved: () => Promise<void>; onClose: () => void }) {
+export function ClassroomForm({ classroom, isHead, onSaved, onDelete, onClose }:
+  { classroom?: Classroom; isHead: boolean; onSaved: () => Promise<void>; onDelete?: () => void; onClose: () => void }) {
   const [name, setName] = useState(classroom?.name ?? '')
   const [level, setLevel] = useState<Level>(classroom?.level ?? 'CP')
   const [teacherId, setTeacherId] = useState(classroom?.teacherId ?? '')
@@ -23,6 +25,7 @@ export function ClassroomForm({ classroom, isHead, onSaved, onClose }:
           {teachers?.map(t => <option key={t.id} value={t.id}>{t.firstName} {t.lastName}</option>)}
         </Select>
       )}
+      {onDelete && <Button tone="danger" className="justify-self-start" onClick={onDelete}><Trash size={20} aria-hidden />Supprimer la classe</Button>}
     </FormDialog>
   )
 }

@@ -28,7 +28,8 @@ export function Layout({ session }: { session: Session }) {
           </nav>
         </div>
       </aside>
-      <main id="contenu" className="mx-auto w-full max-w-5xl px-4 pt-4 sm:pt-8 pb-28 sm:px-8 lg:px-12 lg:pt-12"><Outlet /></main>
+      {/* A screen can draw across the whole width, behind its content. */}
+      <div className="relative min-w-0"><main id="contenu" className="mx-auto w-full max-w-5xl px-4 pt-4 sm:pt-8 pb-28 sm:px-8 lg:px-12 lg:pt-12"><Outlet /></main></div>
     </div>
   )
 }

@@ -1,6 +1,6 @@
 import type { GradedWord } from '../../api'
 import { inSightClass, useInSight } from '../../components/useInSight'
-import { categories } from './categories'
+import { categories } from '../../components/categories'
 
 interface Props {
   words: GradedWord[]

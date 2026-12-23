@@ -84,7 +84,7 @@ it('leaves a school after a confirmation', async () => {
 })
 
 it('keeps the teachers screen from a teacher', async () => {
-  open('/enseignants', { 'GET session': () => anne })
+  open('/enseignants', { 'GET session': () => anne, 'GET home': () => ({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }) })
   expect(await screen.findByRole('heading', { name: 'Bonjour Anne' })).toBeInTheDocument()
   expect(screen.queryByRole('link', { name: 'Enseignants' })).not.toBeInTheDocument()
 })

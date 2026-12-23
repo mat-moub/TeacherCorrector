@@ -5,7 +5,8 @@ Helps primary school teachers grade their pupils' copies.
 **Current state: proof of concept of the user workflow.** You can sign in, join a school, manage teachers, classes,
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
 whose name they carry, then you check the text next to the photo, one doubtful word after the other. Dictations are then
-graded: you adjust the mistakes found, the score follows, and you approve it. Grading maths is not built yet.
+graded: you adjust the mistakes found, the score follows, and you approve it. The page of a class shows what the approved
+scores say about it. Grading maths is not built yet.
 
 ## Layout
 
@@ -159,6 +160,10 @@ teacher reads the text over before saving it, because every score rests on it.
 - Changing the dictated text, a page or its checked text removes the grading, which is prepared again from the new text.
 - Approving a score makes it final. Its text, pages, dictated text and scale are then refused any change until the teacher
   reopens it. Deleting the assignment or the pupil stays possible.
+
+The page of a class shows the average of its last five dictations, the kinds of mistakes found in them and the results of
+each pupil. Everything there is out of 20, whatever the scale of the dictation, and rests on approved scores only: a proposed
+score, and a mistake that does not count, say nothing yet.
 
 Chat models were tried and rejected for reading the copies: they silently correct the mistakes. The result is deleted from
 Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone

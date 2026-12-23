@@ -9,6 +9,7 @@ public static class GradingSetup
         services.AddScoped<ReferenceTextService>();
         services.AddScoped<GradingLock>();
         services.AddScoped<GradingService>();
+        services.AddScoped<ClassResultService>();
         return services;
     }
 }

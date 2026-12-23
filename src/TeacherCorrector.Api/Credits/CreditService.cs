@@ -14,9 +14,6 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
 {
     private const decimal MicroEurosPerEuro = 1_000_000;
 
-    /// <summary>The week turns at midnight where the schools are.</summary>
-    private static readonly TimeZoneInfo SchoolTime = TimeZoneInfo.FindSystemTimeZoneById("Europe/Paris");
-
     public async Task<CreditsDto> BalanceAsync(string teacherId, CancellationToken ct) => (await BalancesAsync([teacherId], ct))[teacherId];
 
     public async Task<Dictionary<string, CreditsDto>> BalancesAsync(IReadOnlyCollection<string> teacherIds, CancellationToken ct)
@@ -84,7 +81,7 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
     /// <summary>The Monday of this week.</summary>
     private DateOnly CurrentWeek()
     {
-        var today = DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(clock.GetUtcNow(), SchoolTime).DateTime);
+        var today = SchoolCalendar.Today(clock);
         return today.AddDays(-(((int)today.DayOfWeek + 6) % 7));
     }
 }

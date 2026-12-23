@@ -1,3 +1,4 @@
+using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Contracts;
@@ -7,11 +8,10 @@ namespace TeacherCorrector.Api.Services;
 
 public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurrentUser current)
 {
-    public Task<List<ClassroomDto>> ListAsync(CancellationToken ct) =>
-        access.Classrooms.OrderBy(c => c.Level).ThenBy(c => c.Name)
-            .Select(c => new ClassroomDto(c.Id, c.Name, c.Level, c.TeacherId, c.Teacher!.FirstName + " " + c.Teacher.LastName,
-                c.Students.Count, c.Assignments.Count))
-            .ToListAsync(ct);
+    public static readonly Expression<Func<Classroom, ClassroomDto>> ToDto = c =>
+        new(c.Id, c.Name, c.Level, c.TeacherId, c.Teacher!.FirstName + " " + c.Teacher.LastName, c.Students.Count, c.Assignments.Count);
+
+    public Task<List<ClassroomDto>> ListAsync(CancellationToken ct) => access.Classrooms.OrderBy(c => c.Level).ThenBy(c => c.Name).Select(ToDto).ToListAsync(ct);
 
     public async Task<int> CreateAsync(ClassroomRequest request, CancellationToken ct)
     {

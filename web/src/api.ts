@@ -58,6 +58,22 @@ export interface Grading {
 }
 export interface GradingInput { length: number; hasCareBonus: boolean; mistakes: (Mistake & { position: number })[] }
 
+/** What copies can be waiting for, in the order of the work. */
+export type HomeTaskKind = 'Assign' | 'Check' | 'Grade' | 'Retry' | 'Send'
+/** The copies waiting for the same thing, and where to start. `studentId` is null when the work starts on the page of the assignment. */
+export interface HomeTask { kind: HomeTaskKind; copies: number; assignmentId: number; assignmentTitle: string; classroomName: string; studentId: number | null; otherAssignments: number }
+/** Out of 20, whatever the scale of the dictation. */
+export interface DictationAverage { assignmentId: number; title: string; givenOn: string; average: number; copies: number }
+/** `isMine` is false for a class of another teacher of the school one heads. `averages`: the last dictations, the oldest first. */
+export interface ClassroomSummary { id: number; name: string; level: Level; teacherName: string; isMine: boolean; students: number; averages: DictationAverage[] }
+export interface Home { tasks: HomeTask[]; copiesBeingRead: number; hasCopies: boolean; classrooms: ClassroomSummary[] }
+
+export interface MistakeCount { category: MistakeCategory; count: number }
+/** A pupil in the last dictations graded. `latest` is null without an approved score in the last one. */
+export interface StudentResult { id: number; firstName: string; lastName: string; latest: number | null; average: number | null; frequentMistake: MistakeCategory | null }
+/** What the approved scores say about a class. The mistakes and the pupils' results come from `dictations`, the last ones graded. */
+export interface ClassDashboard { classroom: Classroom; gradedDictations: number; dictations: DictationAverage[]; mistakes: MistakeCount[]; students: StudentResult[] }
+
 export const signedOutEvent = 'teachercorrector:signed-out'
 
 async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
@@ -112,6 +128,9 @@ export const api = {
   schools: () => request<School[]>('GET', 'schools'),
   saveSchool: (input: SchoolInput, id?: number) => request<void>(id ? 'PUT' : 'POST', id ? `schools/${id}` : 'schools', input),
   deleteSchool: (id: number) => request<void>('DELETE', `schools/${id}`),
+
+  home: () => request<Home>('GET', 'home'),
+  classDashboard: (classroomId: number) => request<ClassDashboard>('GET', `classrooms/${classroomId}/dashboard`),
 
   classrooms: () => request<Classroom[]>('GET', 'classrooms'),
   saveClassroom: (input: ClassroomInput, id?: number) => request<void>(id ? 'PUT' : 'POST', id ? `classrooms/${id}` : 'classrooms', input),

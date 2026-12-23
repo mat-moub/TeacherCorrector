@@ -7,11 +7,11 @@ import { Button, ErrorNote, Loading } from './components/ui'
 import { Account } from './features/Account'
 import { AssignmentPage } from './features/AssignmentPage'
 import { Assignments } from './features/Assignments'
-import { ClassroomPage } from './features/ClassroomPage'
+import { ClassroomPage } from './features/classroom/ClassroomPage'
 import { CheckCopy } from './features/checking/CheckCopy'
 import { GradeCopy } from './features/grading/GradeCopy'
 import { Classrooms } from './features/Classrooms'
-import { Dashboard } from './features/Dashboard'
+import { Home } from './features/home/Home'
 import { Login } from './features/Login'
 import { SendCopies } from './features/sending/SendCopies'
 import { Teachers } from './features/teachers/Teachers'
@@ -34,7 +34,7 @@ export default function App() {
   return (
     <Routes>
       <Route element={<Layout session={session} />}>
-        <Route index element={<Dashboard session={session} />} />
+        <Route index element={<Home session={session} />} />
         <Route path="devoirs" element={<Assignments />} />
         <Route path="devoirs/:id" element={<AssignmentPage />} />
         <Route path="devoirs/:id/copies/:studentId" element={<CheckCopy />} />

@@ -42,6 +42,7 @@ public sealed class AccountTests : IDisposable
 
     [Theory]
     [InlineData("/api/classrooms")]
+    [InlineData("/api/home")]
     [InlineData("/api/students")]
     [InlineData("/api/assignments")]
     [InlineData("/api/teachers")]

@@ -20,8 +20,11 @@ public static class DictationScore
         return within;
     }
 
-    public static int CountedMistakes(IReadOnlyList<GradedWord> words, int length) =>
-        words.Zip(WithinLength(words, length)).Count(w => w.Second && w.First.Mistake is { IsCounted: true });
+    public static int CountedMistakes(IReadOnlyList<GradedWord> words, int length) => Counted(words, length).Count();
+
+    /// <summary>The mistakes that lower the score.</summary>
+    public static IEnumerable<Mistake> Counted(IReadOnlyList<GradedWord> words, int length) =>
+        words.Zip(WithinLength(words, length)).Where(w => w.Second).Select(w => w.First.Mistake).OfType<Mistake>().Where(m => m.IsCounted);
 
     /// <summary>The words earned, out of the length asked.</summary>
     public static int Points(int length, int mistakes, bool hasCareBonus) =>

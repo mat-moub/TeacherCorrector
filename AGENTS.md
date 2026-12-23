@@ -18,7 +18,7 @@ src/TeacherCorrector.Api/
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
   Reading/         OCR of the pages: the two readers, their comparison, the words set aside, the pupil's name, the queue
-  Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes
+  Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes, results of a class
   Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
   Credits/         Weekly AI quota of each teacher: cost of the calls, balance, credits added
   Data/            Entities, AppDbContext, EF Core migrations
@@ -27,7 +27,7 @@ web/src/
   api.ts           The only place that calls the API
   useLoad.ts       Loads the data of a screen
   components/      Shared elements: ui, fields, dialogs, Layout
-  features/        One screen per file; a folder when it needs several (sending/, checking/, grading/, teachers/)
+  features/        One screen per file; a folder when it needs several (home/, classroom/, sending/, checking/, grading/, teachers/)
   test/            Vitest tests
 .github/workflows/ Deployment of main to production
 ```

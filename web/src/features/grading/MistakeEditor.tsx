@@ -2,7 +2,7 @@ import { ArrowRight } from '@phosphor-icons/react'
 import { mistakeCategories } from '../../api'
 import type { GradedWord, Mistake } from '../../api'
 import { Dock, Extra } from '../../components/ui'
-import { categories } from './categories'
+import { categories } from '../../components/categories'
 import { CheckField } from './CheckField'
 
 /** What the teacher decides about one mistake: its kind, and whether it counts. It stays in sight of a word chosen far above. */

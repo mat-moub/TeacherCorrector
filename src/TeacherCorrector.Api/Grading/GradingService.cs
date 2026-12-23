@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Contracts;
@@ -140,11 +139,11 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
 
     private static void Write(CopyGrading grading, ComparedDictation dictation)
     {
-        grading.Dictation = JsonSerializer.Serialize(dictation);
+        grading.Dictation = dictation.Format();
         grading.Points = DictationScore.Points(grading.Length, DictationScore.CountedMistakes(dictation.Words, grading.Length), grading.HasCareBonus);
     }
 
-    private static ComparedDictation Read(CopyGrading grading) => JsonSerializer.Deserialize<ComparedDictation>(grading.Dictation)!;
+    private static ComparedDictation Read(CopyGrading grading) => ComparedDictation.Parse(grading.Dictation);
 
     private static int TextWords(ComparedDictation dictation) => dictation.Words.Sum(w => w.Expected is null ? 0 : DictationText.CountWords(w.Expected));
 

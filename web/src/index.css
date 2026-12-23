@@ -1,5 +1,6 @@
 @import '@fontsource/andika/400.css';
 @import '@fontsource/andika/700.css';
+@import '@fontsource/playwrite-fr-moderne/latin-400.css';
 @import '@fontsource-variable/atkinson-hyperlegible-next';
 @import 'tailwindcss';
 
@@ -15,12 +16,17 @@
   --font-sans: 'Atkinson Hyperlegible Next Variable', system-ui, sans-serif;
   /* Andika is drawn for people learning to read; it carries titles and pupils' names. */
   --font-school: 'Andika', var(--font-sans);
+  /* The handwriting taught in French schools: for the date only. */
+  --font-cursive: 'Playwrite FR Moderne', var(--font-school);
   --color-paper: #ffffff;
   --color-blotter: #eef2fa;
   --color-ink: #1d2a5e;
   --color-pencil: #5a6387;
   --color-rule: #cbd6ec;
   --color-violet: #a594d3;
+  /* The same violet for charts: dark enough for the bar that matters, lighter for the others. */
+  --color-plot: #7a64b8;
+  --color-plot-soft: #c3b7e2;
   --color-margin: #d92b56;
   /* A highlighter pen, over the photos. */
   --color-marker: #ffe14d;

@@ -24,10 +24,16 @@ function open(path: string, answers: Record<string, () => unknown>, isAdministra
 }
 
 it('shows the teacher their credits, never as money', async () => {
-  open('/', { '/api/credits': () => credits(420) })
+  open('/compte', { '/api/credits': () => credits(420) })
   expect(await screen.findByText('420 crédits restants sur 1000')).toBeInTheDocument()
   expect(screen.getByText('Nouveaux crédits le 28 décembre 2026.')).toBeInTheDocument()
   expect(document.body).not.toHaveTextContent(/€|euro/i)
+})
+
+it('sums the credits up below the work of the day', async () => {
+  open('/', { '/api/credits': () => credits(420), '/api/home': () => ({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }) })
+  expect(await screen.findByText('420 crédits IA')).toBeInTheDocument()
+  expect(screen.getByText('Nouveaux crédits lundi 28 décembre')).toBeInTheDocument()
 })
 
 it('tells what stops without credit', async () => {
