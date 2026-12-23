@@ -44,8 +44,10 @@ function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/cor
 }
 
 it('shows the score before the kinds of mistakes, then saves what the teacher changes', async () => {
+  // Ready before the screen asks: it shows that it is searching a moment before the request leaves.
   let answer: (response: Response) => void = () => {}
-  const saved = open(() => new Promise(resolve => { answer = resolve }))
+  const answered = new Promise<Response>(resolve => { answer = resolve })
+  const saved = open(() => answered)
   expect(await screen.findByText('13,3 / 20')).toBeInTheDocument()
   expect(screen.getByText('1 mot oublié')).toBeInTheDocument()
   expect(screen.getByText(/Recherche du type/)).toBeInTheDocument()
