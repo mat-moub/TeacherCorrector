@@ -52,6 +52,10 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | `OpenAI:ReadingTimeoutSeconds` | Longest reading of a page, 60 seconds by default. |
 | `OpenAI:ChatModel` | Name of the chat deployment that sorts the words of a page, proposes the kind of each mistake and finds a dictated text. It must accept images. |
 | `OpenAI:ChatTimeoutSeconds` | Longest wait for each of its answers, 60 seconds by default. |
+| `Credits:WeeklyBudgetInEuros` | What each teacher may spend on AI every week, 5 by default. |
+| `Credits:EurosPerCredit` | Value of one credit, 0.005 by default: a teacher has 1000 credits a week. |
+| `Credits:DocumentIntelligenceEurosPerThousandPages`, `Credits:MistralEurosPerThousandPages` | Price of the two readers, 1.5 and 4 by default. |
+| `Credits:ChatEurosPerMillionInputTokens`, `Credits:ChatEurosPerMillionOutputTokens` | Price of the chat model, 0.10 and 0.50 by default. |
 
 The local administrator's credentials are in `src/TeacherCorrector.Api/appsettings.Development.json`. They are for
 development only and are never delivered to the server. Do not reuse this password anywhere else.
@@ -160,6 +164,22 @@ teacher reads the text over before saving it, because every score rests on it.
 Chat models were tried and rejected for reading the copies: they silently correct the mistakes. The result is deleted from
 Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone
 Standard**, so that pupils' copies are processed in the European Union.
+
+## AI credits
+
+Every teacher has the same AI allowance each week, shown in credits and never in money. It comes back on Monday at
+midnight, French time; what is left is lost. An administrator can add credits to the current week of an account, from the
+list of teachers.
+
+Each call to a reader or to the chat model is charged what it costs at the configured prices, to the teacher of the class
+it concerns, even when an administrator asked for it. A dictated text read on a photo has no class: the person asking
+pays. A call that was billed counts, even if its result could not be used. With the default prices, reading a page costs
+about one credit.
+
+Without credit, the pages sent wait to be read, the dictated text can no longer be proposed and the kinds of mistakes are
+not looked for. Checking, grading and scores go on. A call started with a little credit left is completed.
+
+The prices are estimates from public price lists: compare them with the Azure invoice.
 
 ## Access rights
 

@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Services;
@@ -10,7 +11,7 @@ namespace TeacherCorrector.Api.Grading;
 
 /// <summary>Proposes the grading of a dictation, then keeps what the teacher changes in it.</summary>
 public sealed partial class GradingService(AppDbContext db, SchoolAccess access, IMistakeClassifier classifier, IOptions<FoundryOptions> options,
-    ILogger<GradingService> logger)
+    CreditService credits, ILogger<GradingService> logger)
 {
     /// <summary>The grading of a copy, prepared the first time.</summary>
     public async Task<GradingDto> ProposeAsync(int assignmentId, int studentId, CancellationToken ct)
@@ -25,7 +26,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
         var grading = await FindGradingAsync(copy, ct);
-        var classified = await AskCategoriesAsync(Read(grading).Words, ct);
+        var classified = await AskCategoriesAsync(copy.Assignment!.Classroom!.TeacherId, Read(grading).Words, ct);
 
         db.Entry(grading).State = EntityState.Detached;
         grading = await FindGradingAsync(copy, ct);
@@ -71,7 +72,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     /// <summary>A dictation whose every page was approved: a score must not rest on a text nobody checked.</summary>
     private async Task<Submission> FindCopyAsync(int assignmentId, int studentId, CancellationToken ct)
     {
-        var copy = await access.Submissions.Include(s => s.Assignment).Include(s => s.Pages)
+        var copy = await access.Submissions.Include(s => s.Assignment!.Classroom).Include(s => s.Pages)
             .SingleOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId, ct) ?? throw SchoolException.NotFound();
         if (copy.Assignment!.Kind != AssignmentKind.Dictation) throw SchoolException.Conflict("Seules les dictées peuvent être corrigées pour l'instant.");
         if (copy.Pages.Exists(p => p.ReadingStatus != ReadingStatus.Checked)) throw SchoolException.Conflict("Vérifiez d'abord la lecture de toutes les pages de cette copie.");
@@ -115,14 +116,14 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     }
 
     /// <summary>Without an answer the categories stay empty: the teacher can choose them, and the score is the same.</summary>
-    private async Task<IReadOnlyList<GradedWord>> AskCategoriesAsync(IReadOnlyList<GradedWord> words, CancellationToken ct)
+    private async Task<IReadOnlyList<GradedWord>> AskCategoriesAsync(string teacherId, IReadOnlyList<GradedWord> words, CancellationToken ct)
     {
         if (!options.Value.IsConfigured || !words.Any(w => w.Mistake is { Category: null })) return words;
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
         limit.CancelAfter(TimeSpan.FromSeconds(options.Value.ChatTimeoutSeconds));
         try
         {
-            return await classifier.ClassifyAsync(words, limit.Token);
+            return await credits.SpendAsync(teacherId, () => classifier.ClassifyAsync(words, limit.Token), ct);
         }
         catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
         {

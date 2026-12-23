@@ -1,5 +1,6 @@
 using System.Net;
 using Microsoft.Extensions.Options;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
 
@@ -45,6 +46,6 @@ public sealed class ClassifierTests
     private static async Task<IReadOnlyList<GradedWord>> ClassifyAsync(FakeAzure azure)
     {
         using var http = azure.Client();
-        return await new ChatMistakeClassifier(new(http, Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" }))).ClassifyAsync(Words, CancellationToken.None);
+        return await new ChatMistakeClassifier(new(http, Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" }), new(Options.Create(new CreditOptions())))).ClassifyAsync(Words, CancellationToken.None);
     }
 }

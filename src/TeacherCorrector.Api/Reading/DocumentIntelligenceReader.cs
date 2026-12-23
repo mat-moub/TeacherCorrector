@@ -1,11 +1,13 @@
 using System.Net.Http.Headers;
 using Microsoft.Extensions.Options;
+using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Foundry;
 
 namespace TeacherCorrector.Api.Reading;
 
 /// <summary>The main reader, Azure Document Intelligence: the one that keeps most of the pupils' mistakes.</summary>
-public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<FoundryOptions> options, ILogger<DocumentIntelligenceReader> logger) : IPageReader
+public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<FoundryOptions> options, AiMeter meter,
+    ILogger<DocumentIntelligenceReader> logger) : IPageReader
 {
     private const string AnalyzePath = "/documentintelligence/documentModels/prebuilt-read:analyze?api-version=2024-11-30&locale=fr";
     private static readonly TimeSpan PollingInterval = TimeSpan.FromSeconds(1);
@@ -13,6 +15,8 @@ public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<Foundry
     public async Task<IReadOnlyList<IReadOnlyList<SeenWord>>> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
         var result = await StartAsync(photo, ct);
+        // Billed as soon as the analysis is accepted.
+        meter.AddDocumentIntelligencePage();
         try
         {
             var analysis = await WaitAsync(result, ct);

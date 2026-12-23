@@ -14,6 +14,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
     public DbSet<SubmissionPage> SubmissionPages => Set<SubmissionPage>();
     public DbSet<PageReading> PageReadings => Set<PageReading>();
     public DbSet<CopyGrading> CopyGradings => Set<CopyGrading>();
+    public DbSet<AiCharge> AiCharges => Set<AiCharge>();
+    public DbSet<CreditGrant> CreditGrants => Set<CreditGrant>();
 
     /// <summary>The keys that protect the session cookies.</summary>
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -65,5 +67,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         });
         builder.Entity<PageReading>().HasKey(r => r.PageId);
         builder.Entity<CopyGrading>().HasKey(g => g.SubmissionId);
+        builder.Entity<AiCharge>(charge =>
+        {
+            charge.HasOne<ApplicationUser>().WithMany().HasForeignKey(c => c.TeacherId).OnDelete(DeleteBehavior.Cascade);
+            charge.HasIndex(c => new { c.WeekStart, c.TeacherId });
+        });
+        builder.Entity<CreditGrant>(grant =>
+        {
+            grant.HasOne<ApplicationUser>().WithMany().HasForeignKey(g => g.TeacherId).OnDelete(DeleteBehavior.Cascade);
+            grant.HasIndex(g => new { g.WeekStart, g.TeacherId });
+        });
     }
 }

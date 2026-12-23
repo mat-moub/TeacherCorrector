@@ -174,6 +174,36 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.ToTable("AspNetUserTokens", (string)null);
                 });
 
+            modelBuilder.Entity("TeacherCorrector.Api.Data.AiCharge", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<long>("MicroEuros")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("TeacherId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.HasIndex("WeekStart", "TeacherId");
+
+                    b.ToTable("AiCharges");
+                });
+
             modelBuilder.Entity("TeacherCorrector.Api.Data.ApplicationUser", b =>
                 {
                     b.Property<string>("Id")
@@ -341,6 +371,36 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.HasKey("SubmissionId");
 
                     b.ToTable("CopyGradings");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.CreditGrant", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("Credits")
+                        .HasColumnType("int");
+
+                    b.Property<string>("TeacherId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateOnly>("WeekStart")
+                        .HasColumnType("date");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TeacherId");
+
+                    b.HasIndex("WeekStart", "TeacherId");
+
+                    b.ToTable("CreditGrants");
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.PageReading", b =>
@@ -522,6 +582,15 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TeacherCorrector.Api.Data.AiCharge", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
             modelBuilder.Entity("TeacherCorrector.Api.Data.Assignment", b =>
                 {
                     b.HasOne("TeacherCorrector.Api.Data.Classroom", "Classroom")
@@ -553,6 +622,15 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .IsRequired();
 
                     b.Navigation("Submission");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.CreditGrant", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.ApplicationUser", null)
+                        .WithMany()
+                        .HasForeignKey("TeacherId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.PageReading", b =>

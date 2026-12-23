@@ -21,7 +21,7 @@ function open(unassigned: UnassignedCopy[], deduce: () => Response = () => json(
     if (init.method === 'PUT') return new Response(null, { status: 204 })
     const detail: AssignmentDetail = {
       assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 0 },
-      referenceText: '', unassigned: left,
+      referenceText: '', unassigned: left, isReadingPaused: false,
       copies: [[1, 'Zoé', 'Bernard'], [2, 'Adam', 'Petit']].map(([studentId, firstName, lastName]) =>
         ({ copyId: null, studentId: Number(studentId), firstName: String(firstName), lastName: String(lastName), status: null, reading: null, score: null, pageIds: [] })),
     }

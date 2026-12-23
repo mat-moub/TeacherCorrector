@@ -22,7 +22,7 @@ export function AssignmentPage() {
   const [viewing, setViewing] = useState<Viewing>()
   useRefresh(data && [...data.copies, ...data.unassigned].some(c => c.reading === 'Pending') || false, reload)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
-  const { assignment, copies, unassigned, referenceText } = data
+  const { assignment, copies, unassigned, referenceText, isReadingPaused } = data
   const photographed = assignment.received + unassigned.length
   const approved = copies.filter(c => c.score?.isApproved).length
   return (
@@ -33,6 +33,11 @@ export function AssignmentPage() {
         <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
+      {isReadingPaused && (
+        <p role="status" className="mb-6 rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">
+          La lecture des copies est en attente : il n’y a plus de crédit IA cette semaine. Elle reprendra lundi, ou dès que la direction en attribue.
+        </p>
+      )}
       <details className="mb-8 rounded-lg bg-blotter px-5 py-3">
         <summary className="py-1 font-semibold">{assignment.kind === 'Dictation' ? 'Texte dicté' : 'Énoncé et réponses attendues'}</summary>
         <p className="max-w-prose py-2 whitespace-pre-wrap">{referenceText || 'Pas encore renseigné. Choisissez « Modifier » pour l’ajouter.'}</p>
@@ -43,7 +48,7 @@ export function AssignmentPage() {
           <Button onClick={() => setOpen('edit')}><Plus size={20} aria-hidden />Ajouter le texte dicté</Button>
         </div>
       )}
-      <UnassignedCopies unassigned={unassigned} copies={copies} onAssigned={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
+      <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onAssigned={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
         {approved > 0 && <p className="flex items-center gap-1.5 font-semibold text-done"><SealCheck size={20} aria-hidden />{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
@@ -60,7 +65,7 @@ export function AssignmentPage() {
                 <>
                   <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ name: fullName(c), pageIds: c.pageIds, page })} />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden max-sm:w-full">
-                    <CopyReading assignmentId={id} copy={c} onRetried={reload} />
+                    <CopyReading assignmentId={id} copy={c} paused={isReadingPaused} onRetried={reload} />
                     {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
                   </div>
                 </>

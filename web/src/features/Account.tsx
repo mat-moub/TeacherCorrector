@@ -4,6 +4,7 @@ import { api } from '../api'
 import type { Session } from '../api'
 import { Field } from '../components/fields'
 import { Button, ErrorNote, PageHead } from '../components/ui'
+import { CreditMeter } from './CreditMeter'
 
 export function Account({ session, onLogout }: { session: Session; onLogout: () => void }) {
   const [current, setCurrent] = useState('')
@@ -20,6 +21,7 @@ export function Account({ session, onLogout }: { session: Session; onLogout: () 
       <PageHead title={`${session.firstName} ${session.lastName}`} note={session.email}>
         <Button onClick={() => run(async () => { await api.logout(); onLogout() })}><SignOut size={20} aria-hidden />Se déconnecter</Button>
       </PageHead>
+      <CreditMeter />
       <h2 className="mb-4 text-xl">Changer de mot de passe</h2>
       <form className="grid max-w-md gap-5" onSubmit={e => {
         e.preventDefault()

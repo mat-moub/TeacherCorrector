@@ -21,7 +21,9 @@ public sealed record CopyDto(int? CopyId, int StudentId, string FirstName, strin
 /// <param name="SuggestedStudentId">The pupil without a copy whose name is the closest.</param>
 public sealed record UnassignedCopyDto(int CopyId, string? FirstName, string? LastName, int? SuggestedStudentId, ReadingStatus? Reading, IReadOnlyList<int> PageIds);
 
-public sealed record AssignmentDetailDto(AssignmentDto Assignment, string ReferenceText, IReadOnlyList<CopyDto> Copies, IReadOnlyList<UnassignedCopyDto> Unassigned);
+/// <param name="IsReadingPaused">Pages wait to be read until the teacher of the class has credits again.</param>
+public sealed record AssignmentDetailDto(AssignmentDto Assignment, string ReferenceText, IReadOnlyList<CopyDto> Copies, IReadOnlyList<UnassignedCopyDto> Unassigned,
+    bool IsReadingPaused);
 
 /// <summary>The pupil a copy belongs to.</summary>
 /// <param name="StudentId">A pupil of the class. Null to add one, whose first name is then required.</param>
