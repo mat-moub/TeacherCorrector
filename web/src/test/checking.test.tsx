@@ -49,6 +49,24 @@ describe('the words of a page', () => {
     const corrected = keepAll(replaceWord(placed, 1, 'gros cha'))
     expect(corrected[0].map(w => w.place?.left)).toEqual([0.1, 0.25, 0.25, undefined, 0.5])
   })
+  it('at an end of their line are looked for beside the nearest word, not on it', () => {
+    // Letters 1/64 wide: each word takes its own and three more for the space.
+    const placed = numberWords(read('Pour? tout? jouer ici? encore?'))
+    placed[0][2].place = { left: 0.5, top: 0.25, width: 5 / 64, height: 0.125 }
+    const beside = (left: number, width: number) => ({ place: { left, top: 0.25, width, height: 0.125 }, isExact: false })
+    expect(findSpot(placed, 1)).toEqual(beside(0.5 - 7 / 64, 7 / 64))
+    expect(findSpot(placed, 0)).toEqual(beside(0.5 - 14 / 64, 14 / 64))
+    expect(findSpot(placed, 3)).toEqual(beside(0.5 + 5 / 64, 6 / 64))
+    expect(findSpot(placed, 4)).toEqual(beside(0.5 + 5 / 64, 15 / 64))
+  })
+  it('are looked for on the nearest word when the photo ends beside it', () => {
+    const placed = numberWords(read('Pour? jouer', 'jouer dehors?'))
+    const [first, last] = [{ left: 0, top: 0.25, width: 0.25, height: 0.125 }, { left: 0.75, top: 0.5, width: 0.25, height: 0.125 }]
+    placed[0][1].place = first
+    placed[1][0].place = last
+    expect(findSpot(placed, 0)).toEqual({ place: first, isExact: false })
+    expect(findSpot(placed, 3)).toEqual({ place: last, isExact: false })
+  })
   it('at the end of a line are not looked for across the two lines', () => {
     const before = { left: 0.75, top: 0.25, width: 0.125, height: 0.125 }
     expect(between(before, { left: 0.125, top: 0.5, width: 0.125, height: 0.125 })).toEqual({ place: before, isExact: false })

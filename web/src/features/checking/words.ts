@@ -1,5 +1,5 @@
 import type { Place, ReadWord } from '../../api'
-import { between } from '../../components/spot'
+import { beside, between } from '../../components/spot'
 import type { Spot } from '../../components/spot'
 
 /** A word on the screen. Its id follows it while words are added or removed around it. */
@@ -50,12 +50,22 @@ export function nextDoubt(before: Lines, after: Lines, id?: number): number | un
   return [...order.slice(start), ...order.slice(0, start)].find(w => doubts.has(w))
 }
 
-/** Where to look on the photo for a word: at its place or, when it is unknown, from the word before it to the one after. */
+/** Where to look on the photo for a word: at its place or, when it is unknown, between the words around it. */
 export function findSpot(lines: Lines, id?: number): Spot | undefined {
   const line = lines.find(l => l.some(w => w.id === id))
   if (!line) return undefined
   const index = line.findIndex(w => w.id === id)
   const { place } = line[index]
   if (place) return { place, isExact: true }
-  return between(line.slice(0, index).findLast(w => w.place)?.place, line.slice(index + 1).find(w => w.place)?.place)
+  const before = line.findLastIndex((w, i) => i < index && w.place)
+  const after = line.findIndex((w, i) => i > index && w.place)
+  if (before < 0 && after >= 0) return beside(line[after].place!, 'left', widthOf(line.slice(index, after), line[after]))
+  if (after < 0 && before >= 0) return beside(line[before].place!, 'right', widthOf(line.slice(before + 1, index + 1), line[before]))
+  return between(line[before]?.place, line[after]?.place)
 }
+
+/** Pupils leave wide spaces and draw wide capitals: better a frame too large than a word cut. */
+const spaceInLetters = 3
+
+/** The width of some words with their spaces, when they are written as large as the given one. */
+const widthOf = (words: Word[], model: Word) => words.reduce((letters, w) => letters + w.text.length + spaceInLetters, 0) * model.place!.width / model.text.length

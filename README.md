@@ -151,6 +151,8 @@ is lost. Two readers hosted by Foundry are compared:
 
 - **Azure Document Intelligence** is the main reader: it keeps most of the pupils' mistakes.
 - **Mistral OCR** is the second one. Wherever it disagrees, the word is marked as doubtful, for the teacher to check.
+  It does not tell where a word is: a word that it alone saw goes to the line where it found it, or where a line starts
+  with a hole, and the photo shows an estimated place, in a dashed frame.
 
 The chat model (`OpenAI:ChatModel`) then receives the photo and the numbered words. It says which lines and words are not
 the pupil's text (name, date, title, teacher's marks) and what name is written on the copy. It answers with numbers, so it
