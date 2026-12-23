@@ -47,7 +47,7 @@ export function Dock({ label, children }: { label: string; children: ReactNode }
 }
 
 export const ErrorNote = ({ children }: { children?: ReactNode }) =>
-  children ? <p role="alert" className="rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">{children}</p> : null
+  children ? <p role="alert" className="rounded-md bg-margin-soft px-4 py-3 text-alert">{children}</p> : null
 
 /** Turns while something is running. Says nothing: the words beside it do. */
 export const Spinner = ({ size = 20 }: { size?: number }) => <CircleNotch data-spinner size={size} weight="bold" aria-hidden className="shrink-0 animate-spin" />

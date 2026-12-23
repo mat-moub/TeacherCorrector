@@ -36,7 +36,7 @@ export function AssignmentPage() {
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
       {isReadingPaused && (
-        <p role="status" className="mb-6 rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">
+        <p role="status" className="mb-6 rounded-md bg-margin-soft px-4 py-3 text-alert">
           La lecture des copies est en attente : il n’y a plus de crédit IA cette semaine. Elle reprendra lundi, ou dès que l’administrateur en attribue.
         </p>
       )}

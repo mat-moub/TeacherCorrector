@@ -34,7 +34,7 @@ function MistakeButton({ word, selected, onSelect }: { word: GradedWord; selecte
     <button ref={ref} type="button" aria-label={label} aria-pressed={selected} onClick={onSelect}
       className={`grid min-h-11 min-w-8 justify-items-center rounded px-1 py-1 ${inSightClass} ${counted ? 'bg-margin-soft' : 'bg-blotter text-pencil'} ${selected ? 'ring-2 ring-ink' : ''}`}>
       <span className={written ? `underline underline-offset-4 ${counted ? 'decoration-margin decoration-2' : 'decoration-dotted'}` : ''}>{written ?? `[${expected}]`}</span>
-      <span aria-hidden className={`font-sans text-sm font-bold ${counted ? 'text-[#9c1638]' : ''}`}>{category?.letter ?? '?'}</span>
+      <span aria-hidden className={`font-sans text-sm font-bold ${counted ? 'text-alert' : ''}`}>{category?.letter ?? '?'}</span>
     </button>
   )
 }

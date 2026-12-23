@@ -23,7 +23,7 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
     public async Task<ClassDashboardDto> DashboardAsync(int classroomId, CancellationToken ct)
     {
         var classroom = await access.Classrooms.Where(c => c.Id == classroomId).Select(ClassroomService.ToDto).SingleOrDefaultAsync(ct) ?? throw SchoolException.NotFound();
-        var students = await db.Students.Where(s => s.ClassroomId == classroomId).OrderBy(s => s.LastName).ThenBy(s => s.FirstName).ThenBy(s => s.Id).ToListAsync(ct);
+        var students = await db.Students.Where(s => s.ClassroomId == classroomId).InClassOrder().ToListAsync(ct);
         var approved = await ApprovedAsync([classroomId], ct);
         var recent = Recent(approved);
         var latestId = recent.LastOrDefault()?.Key;

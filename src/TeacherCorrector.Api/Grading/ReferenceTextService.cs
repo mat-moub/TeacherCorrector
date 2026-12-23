@@ -26,7 +26,7 @@ public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck
         await photo.CopyToAsync(content, ct);
         // No assignment here: the person asking pays.
         var lines = await credits.SpendAsync(user.Id,
-            () => LimitAsync(limit => reader.ReadAsync(new(content.ToArray(), contentType), limit), options.Value.ReadingTimeoutSeconds, ct), ct);
+            () => AskAsync(limit => reader.ReadAsync(new(content.ToArray(), contentType), limit), options.Value.ReadingTimeoutSeconds, ct), ct);
         return lines.Count > 0
             ? string.Join('\n', lines.Select(line => string.Join(' ', line.Select(w => w.Text))))
             : throw SchoolException.Invalid("Aucun texte n'a été lu sur cette photo. Reprenez-la de plus près, bien à plat.");
@@ -42,7 +42,7 @@ public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck
         if (copies.Count == 0) throw SchoolException.Conflict("Aucune copie de ce devoir n'est encore lue. Réessayez quand la lecture sera terminée.");
         var teacherId = await access.Assignments.Where(a => a.Id == assignmentId).Select(a => a.Classroom!.TeacherId).SingleAsync(ct);
         return await credits.SpendAsync(teacherId,
-            () => LimitAsync(limit => deducer.DeduceAsync(copies, limit), options.Value.ChatTimeoutSeconds, ct), ct);
+            () => AskAsync(limit => deducer.DeduceAsync(copies, limit), options.Value.ChatTimeoutSeconds, ct), ct);
     }
 
     /// <summary>The longest copies: they are the least likely to miss the end of the text.</summary>
@@ -59,15 +59,13 @@ public sealed partial class ReferenceTextService(SchoolAccess access, PhotoCheck
         if (!options.Value.IsConfigured) throw SchoolException.Conflict("La lecture automatique n'est pas configurée sur ce serveur.");
     }
 
-    private async Task<T> LimitAsync<T>(Func<CancellationToken, Task<T>> ask, int seconds, CancellationToken ct)
+    private async Task<T> AskAsync<T>(Func<CancellationToken, Task<T>> ask, int seconds, CancellationToken ct)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(seconds));
         try
         {
-            return await ask(limit.Token);
+            return await FoundryCall.LimitAsync(ask, seconds, ct);
         }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        catch (Exception e) when (FoundryCall.IsUnanswered(e, ct))
         {
             LogNotProposed(e.GetType().Name, (e as HttpRequestException)?.StatusCode);
             throw SchoolException.Unavailable("Le texte n'a pas pu être proposé. Réessayez dans un instant, ou écrivez-le.");

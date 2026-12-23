@@ -46,7 +46,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
           <p className={`flex items-center gap-1.5 font-semibold ${locked ? 'text-done' : 'text-pencil'}`}>{locked ? <><SealCheck size={22} aria-hidden />Note validée</> : <><HourglassMedium size={20} aria-hidden />À valider</>}</p>
         </div>
         <p className="mt-1">{count(grading.length, 'mot')}, {count(grading.countedMistakes, 'erreur comptée', 'erreurs comptées')}{grading.hasCareBonus ? ', +1 pour le soin' : ''}</p>
-        {forgotten > 0 && <p className="mt-1 font-semibold text-[#9c1638]">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
+        {forgotten > 0 && <p className="mt-1 font-semibold text-alert">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
       </div>
       <ErrorNote>{error}</ErrorNote>
       {classifying && <output className="mb-3 block text-pencil"><Working>Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</Working></output>}

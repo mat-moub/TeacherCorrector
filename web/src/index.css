@@ -33,6 +33,8 @@
   --color-done: #17714f;
   --color-done-soft: #e2f3ec;
   --color-margin-soft: #fdecf0;
+  /* The red of the margin, dark enough to be read as text. */
+  --color-alert: #9c1638;
 }
 
 @layer base {

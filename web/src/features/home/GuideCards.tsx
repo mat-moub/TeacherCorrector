@@ -63,7 +63,7 @@ const previews: Record<GuideName, ReactNode> = {
     <div className="flex items-center justify-between gap-4 px-5 pt-7 pb-3 sm:px-6">
       <p className="flex flex-wrap items-start gap-x-1.5 gap-y-1 font-school text-lg">
         {written.map(([word, letter]) => letter
-          ? <span key={word} className="grid justify-items-center rounded bg-margin-soft px-1"><span className="underline decoration-margin decoration-2 underline-offset-4">{word}</span><span className="font-sans text-sm font-bold text-[#9c1638]">{letter}</span></span>
+          ? <span key={word} className="grid justify-items-center rounded bg-margin-soft px-1"><span className="underline decoration-margin decoration-2 underline-offset-4">{word}</span><span className="font-sans text-sm font-bold text-alert">{letter}</span></span>
           : <span key={word}>{word}</span>)}
       </p>
       <p className="shrink-0 font-school text-2xl font-bold">15 / 20</p>

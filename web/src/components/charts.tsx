@@ -61,7 +61,7 @@ export function MistakeKinds({ mistakes }: { mistakes: MistakeCount[] }) {
     <ul className="grid gap-2.5">
       {mistakes.map(m => (
         <li key={m.category} className="grid grid-cols-[1.25rem_7rem_1fr] items-center gap-2">
-          <b aria-hidden className="text-center text-sm text-[#9c1638]">{categories[m.category].letter}</b>
+          <b aria-hidden className="text-center text-sm text-alert">{categories[m.category].letter}</b>
           <span title={categories[m.category].label}>{shortLabel(m.category)}</span>
           <span className="flex items-center gap-2">
             <span aria-hidden className="h-3.5 rounded-r-[4px] bg-plot" style={{ width: `${m.count / most * 82}%` }} />

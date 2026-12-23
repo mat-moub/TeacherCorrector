@@ -16,9 +16,8 @@ public sealed partial class PageReader(
 {
     public async Task<PageContent> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(options.Value.ReadingTimeoutSeconds));
-        var readings = await Task.WhenAll(mainReader.ReadAsync(photo, limit.Token), secondReader.ReadAsync(photo, limit.Token));
+        var readings = await FoundryCall.LimitAsync(
+            limit => Task.WhenAll(mainReader.ReadAsync(photo, limit), secondReader.ReadAsync(photo, limit)), options.Value.ReadingTimeoutSeconds, ct);
         var lines = ReadingComparison.Compare(readings[0], readings[1]);
         return await SortAsync(photo, lines, ct);
     }
@@ -26,15 +25,13 @@ public sealed partial class PageReader(
     /// <summary>Without an answer the whole page is kept: the teacher can still erase what is too much.</summary>
     private async Task<PageContent> SortAsync(PagePhoto photo, IReadOnlyList<IReadOnlyList<ReadWord>> lines, CancellationToken ct)
     {
-        using var limit = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        limit.CancelAfter(TimeSpan.FromSeconds(options.Value.ChatTimeoutSeconds));
         try
         {
-            var parts = await sorter.SortAsync(photo, lines, limit.Token);
+            var parts = await FoundryCall.LimitAsync(limit => sorter.SortAsync(photo, lines, limit), options.Value.ChatTimeoutSeconds, ct);
             var position = 0;
             return new([.. lines.Select(line => line.Select(w => w with { IsSetAside = parts.Outside.Contains(position++) }).ToList())], parts.Name);
         }
-        catch (Exception e) when (!ct.IsCancellationRequested && e is HttpRequestException or OperationCanceledException)
+        catch (Exception e) when (FoundryCall.IsUnanswered(e, ct))
         {
             LogNotSorted(e.GetType().Name, (e as HttpRequestException)?.StatusCode);
             return new(lines, null);
