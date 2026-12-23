@@ -13,11 +13,7 @@ public sealed class ReferenceTextsController(ReferenceTextService texts) : Contr
 {
     [HttpPost("reference-text/photo")]
     [RequestSizeLimit(30 * 1024 * 1024)]
-    public async Task<ReferenceTextDto> ReadAsync(IFormFile file, CancellationToken ct)
-    {
-        await using var photo = file.OpenReadStream();
-        return new(await texts.ReadAsync(photo, ct));
-    }
+    public async Task<ReferenceTextDto> ReadAsync(IFormFile file, CancellationToken ct) => new(await texts.ReadAsync(file.OpenReadStream, ct));
 
     /// <summary>A POST because every call asks the chat model again.</summary>
     [HttpPost("assignments/{assignmentId:int}/reference-text")]

@@ -17,6 +17,7 @@ using Microsoft.Extensions.Hosting;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
 using TeacherCorrector.Api.Mail;
 using TeacherCorrector.Api.Reading;
@@ -187,6 +188,9 @@ public sealed class FakeReader : IPageReader
     public Exception? Failure { get; set; }
     public int Calls { get; private set; }
 
+    /// <summary>The last photo received.</summary>
+    public byte[] Photo { get; private set; } = [];
+
     /// <summary>What happens while the page is being read.</summary>
     public Func<Task>? Meanwhile { get; set; }
 
@@ -203,6 +207,12 @@ public sealed class FakeReader : IPageReader
     {
         ct.ThrowIfCancellationRequested();
         Calls++;
+        await using (var content = photo.Open())
+        {
+            Photo = new byte[content.Length];
+            await content.ReadExactlyAsync(Photo, ct);
+        }
+
         if (Meanwhile is not null) await Meanwhile();
         if (Failure is not null) throw Failure;
         bill?.Invoke();

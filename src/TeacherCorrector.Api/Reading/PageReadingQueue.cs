@@ -71,10 +71,8 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
 
     private async Task<PageContent> ReadAsync(SubmissionPage page, CancellationToken ct)
     {
-        using var photo = new MemoryStream();
-        await using (var file = store.OpenRead(page.StorageKey)) await file.CopyToAsync(photo, ct);
         var teacherId = await db.Submissions.Where(s => s.Id == page.SubmissionId).Select(s => s.Assignment!.Classroom!.TeacherId).SingleAsync(ct);
-        return await credits.SpendAsync(teacherId, () => reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct), ct);
+        return await credits.SpendAsync(teacherId, () => reader.ReadAsync(new(() => store.OpenRead(page.StorageKey), page.ContentType), ct), ct);
     }
 
     private Task SaveAsync(SubmissionPage page, PageContent content, CancellationToken ct) => db.InTransactionAsync(

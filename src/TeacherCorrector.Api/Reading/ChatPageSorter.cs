@@ -68,7 +68,7 @@ public sealed class ChatPageSorter(ChatModel chat) : IPageSorter
 
     public async Task<PageParts> SortAsync(PagePhoto photo, IReadOnlyList<IReadOnlyList<ReadWord>> lines, CancellationToken ct)
     {
-        var answer = await chat.AskAsync<Answer>(new("page", Instructions, Number(lines), AnswerSchema, photo.DataUrl), ct);
+        var answer = await chat.AskAsync<Answer>(new("page", Instructions, Number(lines), AnswerSchema, photo), ct);
         return new(PupilName.From(answer.FirstName, answer.LastName), FindOutside(answer.Lines, lines));
     }
 

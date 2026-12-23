@@ -17,6 +17,7 @@ public sealed class PageReadingTests
         Assert.Equal("Pending", await StatusAsync(anne, copy));
 
         Assert.True(await app.ReadNextAsync());
+        Assert.Equal([SchoolRequests.Jpeg, SchoolRequests.Jpeg], new[] { app.MainReader.Photo, app.SecondReader.Photo });
 
         Assert.Equal("Done", await StatusAsync(anne, copy));
         var reading = await anne.JsonAsync($"/api/pages/{copy.Page}/reading");

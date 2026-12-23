@@ -20,7 +20,8 @@ public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<Foundry
         try
         {
             var analysis = await WaitAsync(result, ct);
-            var stored = StoredPhoto.Read(photo.Content);
+            await using var content = photo.Open();
+            var stored = await StoredPhoto.ReadAsync(content, ct);
             return [.. analysis.Pages.SelectMany(p => LineAssembler.Assemble([.. p.Words.Select(w => TurnUpright(w, p, stored))]))];
         }
         finally
@@ -31,7 +32,7 @@ public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<Foundry
 
     private async Task<Uri> StartAsync(PagePhoto photo, CancellationToken ct)
     {
-        using var content = new ByteArrayContent(photo.Content);
+        using var content = new StreamContent(photo.Open());
         content.Headers.ContentType = new MediaTypeHeaderValue(photo.ContentType);
         using var response = await SendAsync(HttpMethod.Post, new Uri(AnalyzePath, UriKind.Relative), content, ct);
         response.EnsureSuccessStatusCode();

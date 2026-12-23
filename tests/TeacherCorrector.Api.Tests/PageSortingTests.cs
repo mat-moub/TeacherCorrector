@@ -78,7 +78,7 @@ public sealed class PageSortingTests
         var meter = new AiMeter(Options.Create(new CreditOptions()));
         var chat = new ChatModel(http, Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" }), meter);
 
-        await Record.ExceptionAsync(() => new ChatPageSorter(chat).SortAsync(new(SchoolRequests.Jpeg, "image/jpeg"), [], CancellationToken.None));
+        await Record.ExceptionAsync(() => new ChatPageSorter(chat).SortAsync(new(() => new MemoryStream(SchoolRequests.Jpeg), "image/jpeg"), [], CancellationToken.None));
 
         // 3000 tokens at 0.10 euro a million, 500 at 0.50.
         Assert.Equal(550, meter.Take());
@@ -89,7 +89,7 @@ public sealed class PageSortingTests
         using var http = azure.Client();
         var chat = new ChatModel(http, Options.Create(new FoundryOptions { Endpoint = "https://reading.test", ApiKey = "test-key" }), new(Options.Create(new CreditOptions())));
         IReadOnlyList<IReadOnlyList<ReadWord>> lines = [Line("Zoé", "CE2"), Line("Le", "A"), Line("cha")];
-        return await new ChatPageSorter(chat).SortAsync(new(SchoolRequests.Jpeg, "image/jpeg"), lines, CancellationToken.None);
+        return await new ChatPageSorter(chat).SortAsync(new(() => new MemoryStream(SchoolRequests.Jpeg), "image/jpeg"), lines, CancellationToken.None);
     }
 
     private static IReadOnlyList<ReadWord> Line(params string[] words) => [.. words.Select(w => new ReadWord(w, null, false))];

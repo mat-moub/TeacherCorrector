@@ -15,6 +15,7 @@ public sealed class ReferenceTextTests
         app.SecondReader.Lines = ["Le chat dort.", "Il rêve."];
         using var anne = await app.TeacherAsync("anne@ecole.test");
         Assert.Equal("Le chat dort.\nIl rêve.", await TextAsync(await anne.SendPhotoAsync(PhotoPath)));
+        Assert.Equal(SchoolRequests.Jpeg, app.SecondReader.Photo);
 
         // The folder itself is only created with the first copy.
         Assert.Empty(Directory.GetFiles(app.StoragePath));

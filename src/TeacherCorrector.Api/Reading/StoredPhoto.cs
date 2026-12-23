@@ -14,25 +14,41 @@ public sealed record StoredPhoto(int QuarterTurns, bool IsWide)
     private const int OrientationTag = 0x0112;
     private const int TagLength = 12;
 
-    /// <summary>Without a readable note, the photo is shown as it is stored.</summary>
-    public static StoredPhoto Read(ReadOnlySpan<byte> photo)
+    /// <summary>Reads the start of a photo, without its pixels. Without a readable note, the photo is shown as it is stored.</summary>
+    public static async Task<StoredPhoto> ReadAsync(Stream photo, CancellationToken ct)
     {
         var turns = 0;
-        if (!photo.StartsWith<byte>([0xFF, 0xD8])) return new(turns, false);
-        var position = 2;
-        while (position + 4 <= photo.Length && photo[position] == 0xFF)
+        if (await ReadBytesAsync(photo, 2, ct) is not [0xFF, 0xD8]) return new(turns, false);
+        while (await ReadBytesAsync(photo, 4, ct) is [0xFF, var marker, var high, var low])
         {
-            var marker = photo[position + 1];
-            var end = position + 2 + BinaryPrimitives.ReadUInt16BigEndian(photo[(position + 2)..]);
-            if (end < position + 4 || end > photo.Length) break;
-            var segment = photo[(position + 4)..end];
-            if (marker == ExifMarker && segment.StartsWith("Exif\0\0"u8)) turns = ReadTurns(segment[6..]);
-            else if (IsSize(marker) && segment.Length >= 5) return new(turns, BinaryPrimitives.ReadUInt16BigEndian(segment[3..]) > BinaryPrimitives.ReadUInt16BigEndian(segment[1..]));
-            position = end;
+            // The length written in a segment counts its own two bytes.
+            var length = ((high << 8) | low) - 2;
+            if (length < 0) break;
+            if (marker != ExifMarker && !IsSize(marker))
+            {
+                photo.Seek(length, SeekOrigin.Current);
+                continue;
+            }
+
+            var segment = await ReadBytesAsync(photo, length, ct);
+            if (segment.Length < length) break;
+            if (marker != ExifMarker) return new(turns, IsWiderThanHigh(segment));
+            if (segment.AsSpan().StartsWith("Exif\0\0"u8)) turns = ReadTurns(segment.AsSpan(6));
         }
 
         return new(turns, false);
     }
+
+    /// <returns>Fewer bytes than asked when the photo ends before.</returns>
+    private static async Task<byte[]> ReadBytesAsync(Stream photo, int count, CancellationToken ct)
+    {
+        var bytes = new byte[count];
+        var read = await photo.ReadAtLeastAsync(bytes, count, throwOnEndOfStream: false, ct);
+        return read == count ? bytes : bytes[..read];
+    }
+
+    private static bool IsWiderThanHigh(ReadOnlySpan<byte> size) =>
+        size.Length >= 5 && BinaryPrimitives.ReadUInt16BigEndian(size[3..]) > BinaryPrimitives.ReadUInt16BigEndian(size[1..]);
 
     /// <summary>The "start of frame" segments. Three other segments have their number in the same range.</summary>
     private static bool IsSize(byte marker) => marker is >= 0xC0 and <= 0xCF and not (0xC4 or 0xC8 or 0xCC);
