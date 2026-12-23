@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
-import type { Copy, ReadWord } from '../api'
+import type { Copy, Grading, ReadWord } from '../api'
 import { addAfter, countDoubts, findSpot, keepAll, nextDoubt, numberWords, putBack, removeLine, replaceWord } from '../features/checking/words'
 import { between } from '../components/spot'
 import { isToCheck, nextCopy } from '../features/nextCopy'
@@ -112,6 +112,8 @@ describe('the checking screen', () => {
   const json = (body: unknown) => new Response(JSON.stringify(body))
   const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
 
+  const grading: Grading = { words: [], outside: [], textWords: 2, length: 2, hasCareBonus: false, countedMistakes: 0, score: 20, maxScore: 20, percent: 100, isApproved: false }
+
   function open(save: () => Response, page = read('Le cha?chat dort?'), path = '/devoirs/7/copies/1') {
     const saved: { url: string; words: string; isChecked: boolean }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
@@ -122,6 +124,7 @@ describe('the checking screen', () => {
         if (response.ok) saved.push({ url, words: body.lines.flat().map(w => w.text).join(' '), isChecked: body.isChecked })
         return response
       }
+      if (url.endsWith('/grading')) return json(grading)
       if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: page })
       if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour') })
       return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [] })
@@ -175,7 +178,8 @@ describe('the checking screen', () => {
     open(() => new Response(null, { status: 204 }), read('Le chat'), '/devoirs/7/copies/1?retour=correction')
     expect(await screen.findByRole('link', { name: 'Retour à la correction' })).toHaveAttribute('href', '/devoirs/7/copies/1/correction')
     await userEvent.click(await screen.findByRole('button', { name: 'Valider la lecture' }))
-    expect(await screen.findByText('Dictée 1, correction')).toBeInTheDocument()
+    expect(await screen.findByRole('button', { name: 'Valider la note' })).toBeInTheDocument()
+    expect(screen.getByText('Dictée 1, correction')).toBeInTheDocument()
   })
 
   it('cannot be approved while a doubt is left, even when no word is selected', async () => {
