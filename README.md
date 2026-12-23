@@ -2,11 +2,10 @@
 
 Helps primary school teachers grade their pupils' copies.
 
-**Current state: proof of concept of the user workflow.** You can sign in, manage teachers, classes, students and
-assignments, then send the photographed copies. They are read in the background and filed under the pupil whose name
-they carry, then you check the text next to
-the photo, one doubtful word after the other. Dictations are then graded: you adjust the mistakes found, the score
-follows, and you approve it. Grading maths is not built yet.
+**Current state: proof of concept of the user workflow.** You can sign in, join a school, manage teachers, classes,
+students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
+whose name they carry, then you check the text next to the photo, one doubtful word after the other. Dictations are then
+graded: you adjust the mistakes found, the score follows, and you approve it. Grading maths is not built yet.
 
 ## Layout
 
@@ -44,7 +43,7 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | Key | Purpose |
 |---|---|
 | `ConnectionStrings:DefaultConnection` | SQL Server database. Locally: Windows authentication on `localhost`. |
-| `Admin:Email`, `Admin:Password` | First administrator, created at startup only while there is none. |
+| `Admin:Email`, `Admin:Password` | First administrator, created at startup only while there is none, at the head of a first school. |
 | `Storage:Path` | Folder of the photos, relative to the application: `../private/copies` by default, `App_Data/copies` in Development (both ignored by Git). |
 | `Storage:MaxPageMegabytes` | Largest accepted photo, 15 MB by default. |
 | `OpenAI:Endpoint`, `OpenAI:ApiKey` | Microsoft Foundry resource that hosts the models and both readers. Without a key, reading is refused and the rest works. |
@@ -172,7 +171,7 @@ midnight, French time; what is left is lost. An administrator can add credits to
 list of teachers.
 
 Each call to a reader or to the chat model is charged what it costs at the configured prices, to the teacher of the class
-it concerns, even when an administrator asked for it. A dictated text read on a photo has no class: the person asking
+it concerns, even when the head of the school asked for it. A dictated text read on a photo has no class: the person asking
 pays. A call that was billed counts, even if its result could not be used. With the default prices, reading a page costs
 about one credit.
 
@@ -181,11 +180,23 @@ not looked for. Checking, grading and scores go on. A call started with a little
 
 The prices are estimates from public price lists: compare them with the Azure invoice.
 
-## Access rights
+## Schools and access rights
 
-A teacher only sees their own classes, with the students, assignments and copies in them. An administrator sees
-everything and manages the accounts. This rule is written in a single place, `Services/SchoolAccess.cs`: every new query
-must go through it.
+Teachers work alone or in a school. Alone, nobody else sees their classes, nor the students, assignments and copies in
+them. To join a school, they type the code given by its head, under **Compte**: the head then sees and changes their
+classes, until they leave or are removed. The classes always go with their teacher.
+
+| | Sees and changes | Manages |
+|---|---|---|
+| Teacher | Their classes | Whether they are in a school |
+| Head of a school | Their classes and those of its teachers | The code of the school, its teachers, and which of them has a class |
+| Administrator | Their classes only, unless they also head a school | The accounts, the credits, the schools and who heads them |
+
+A school has one head, named by the administrator, and a person heads one school. The first administrator heads a first
+school, to rename or to hand over. A new account starts in the school chosen by the administrator; afterwards, only the
+teacher joins one.
+
+This rule is written in a single place, `Services/SchoolAccess.cs`: every new query must go through it.
 
 ## Checks
 

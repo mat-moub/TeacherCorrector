@@ -18,7 +18,7 @@ export function CreditMeter() {
       <p className="mt-1.5 text-sm text-pencil">Nouveaux crédits le {formatDay(renewsOn)}.</p>
       {remaining === 0 && (
         <p className="mt-2 rounded-md bg-margin-soft px-4 py-3 text-[#9c1638]">
-          Plus de crédit cette semaine : les copies envoyées attendent et les aides automatiques sont arrêtées. La direction peut en attribuer d’autres.
+          Plus de crédit cette semaine : les copies envoyées attendent et les aides automatiques sont arrêtées. L’administrateur peut en attribuer d’autres.
         </p>
       )}
     </section>

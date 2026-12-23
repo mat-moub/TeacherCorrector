@@ -259,6 +259,9 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Property<bool>("PhoneNumberConfirmed")
                         .HasColumnType("bit");
 
+                    b.Property<int?>("SchoolId")
+                        .HasColumnType("int");
+
                     b.Property<string>("SecurityStamp")
                         .HasColumnType("nvarchar(max)");
 
@@ -278,6 +281,8 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .IsUnique()
                         .HasDatabaseName("UserNameIndex")
                         .HasFilter("[NormalizedUserName] IS NOT NULL");
+
+                    b.HasIndex("SchoolId");
 
                     b.ToTable("AspNetUsers", (string)null);
                 });
@@ -415,6 +420,39 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.HasKey("PageId");
 
                     b.ToTable("PageReadings");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.School", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("HeadId")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<string>("JoinCode")
+                        .IsRequired()
+                        .HasMaxLength(9)
+                        .HasColumnType("nvarchar(9)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("HeadId")
+                        .IsUnique();
+
+                    b.HasIndex("JoinCode")
+                        .IsUnique();
+
+                    b.ToTable("Schools");
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.Student", b =>
@@ -591,6 +629,16 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("TeacherCorrector.Api.Data.ApplicationUser", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.School", "School")
+                        .WithMany("Teachers")
+                        .HasForeignKey("SchoolId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("School");
+                });
+
             modelBuilder.Entity("TeacherCorrector.Api.Data.Assignment", b =>
                 {
                     b.HasOne("TeacherCorrector.Api.Data.Classroom", "Classroom")
@@ -640,6 +688,17 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .HasForeignKey("TeacherCorrector.Api.Data.PageReading", "PageId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.School", b =>
+                {
+                    b.HasOne("TeacherCorrector.Api.Data.ApplicationUser", "Head")
+                        .WithOne()
+                        .HasForeignKey("TeacherCorrector.Api.Data.School", "HeadId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Head");
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.Student", b =>
@@ -692,6 +751,11 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Navigation("Assignments");
 
                     b.Navigation("Students");
+                });
+
+            modelBuilder.Entity("TeacherCorrector.Api.Data.School", b =>
+                {
+                    b.Navigation("Teachers");
                 });
 
             modelBuilder.Entity("TeacherCorrector.Api.Data.Student", b =>

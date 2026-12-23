@@ -14,16 +14,18 @@ public sealed class TeacherService(AppDbContext db, UserManager<ApplicationUser>
     {
         var administrators = (await users.GetUsersInRoleAsync(Roles.Administrator)).Select(u => u.Id).ToHashSet();
         var rows = await db.Users.OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
-            .Select(u => new { User = u, Classrooms = db.Classrooms.Count(c => c.TeacherId == u.Id) }).ToListAsync(ct);
+            .Select(u => new { User = u, IsHead = db.Schools.Any(s => s.HeadId == u.Id), Classrooms = db.Classrooms.Count(c => c.TeacherId == u.Id) })
+            .ToListAsync(ct);
         var balances = await credits.BalancesAsync([.. rows.Select(r => r.User.Id)], ct);
         return [.. rows.Select(r => new TeacherDto(r.User.Id, r.User.FirstName, r.User.LastName, r.User.Email!, r.User.IsActive,
-            administrators.Contains(r.User.Id), r.Classrooms, balances[r.User.Id]))];
+            administrators.Contains(r.User.Id), r.User.SchoolId, r.IsHead, r.Classrooms, balances[r.User.Id]))];
     }
 
     public async Task<string> CreateAsync(TeacherRequest request, CancellationToken ct)
     {
         if (string.IsNullOrEmpty(request.Password)) throw SchoolException.Invalid("Choisissez un mot de passe provisoire.");
-        var user = new ApplicationUser { EmailConfirmed = true };
+        if (request.SchoolId is { } schoolId && !await db.Schools.AnyAsync(s => s.Id == schoolId, ct)) throw SchoolException.Invalid("Cette école n'existe plus.");
+        var user = new ApplicationUser { EmailConfirmed = true, SchoolId = request.SchoolId };
         Apply(user, request);
 
         await using var transaction = await db.Database.BeginTransactionAsync(ct);
@@ -53,6 +55,8 @@ public sealed class TeacherService(AppDbContext db, UserManager<ApplicationUser>
     {
         var user = await FindAsync(id);
         if (id == current.Id) throw SchoolException.Invalid("Vous ne pouvez pas supprimer votre propre compte.");
+        if (await db.Schools.AnyAsync(s => s.HeadId == id, ct))
+            throw SchoolException.Conflict("Cette personne dirige une école. Nommez d'abord un autre chef d'établissement.");
         if (await db.Classrooms.AnyAsync(c => c.TeacherId == id, ct))
             throw SchoolException.Conflict("Ce compte a encore des classes. Confiez-les à quelqu'un d'autre, ou désactivez le compte.");
         Check(await users.DeleteAsync(user));

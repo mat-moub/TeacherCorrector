@@ -9,15 +9,15 @@ namespace TeacherCorrector.Api.Controllers;
 
 [ApiController]
 [Route("api/session")]
-public sealed class SessionController(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn) : ControllerBase
+public sealed class SessionController(UserManager<ApplicationUser> users, SignInManager<ApplicationUser> signIn, MembershipService memberships) : ControllerBase
 {
     /// <summary>The signed-in person, or no content: asking who is signed in is not an error.</summary>
     [HttpGet]
-    public async Task<ActionResult<SessionDto?>> GetAsync() =>
-        await users.GetUserAsync(User) is { } user ? await SessionAsync(user) : NoContent();
+    public async Task<ActionResult<SessionDto?>> GetAsync(CancellationToken ct) =>
+        await users.GetUserAsync(User) is { } user ? await SessionAsync(user, ct) : NoContent();
 
     [HttpPost]
-    public async Task<SessionDto> LoginAsync(LoginRequest request)
+    public async Task<SessionDto> LoginAsync(LoginRequest request, CancellationToken ct)
     {
         // The same answer whatever is wrong: it must not tell which addresses have an account.
         var refusal = new SchoolException(StatusCodes.Status401Unauthorized, "Adresse e-mail ou mot de passe incorrect.");
@@ -25,7 +25,7 @@ public sealed class SessionController(UserManager<ApplicationUser> users, SignIn
         var result = await signIn.PasswordSignInAsync(user, request.Password, request.Remember, lockoutOnFailure: true);
         if (result.IsLockedOut)
             throw new SchoolException(StatusCodes.Status429TooManyRequests, "Trop d'essais. Réessayez dans 10 minutes.");
-        return result.Succeeded ? await SessionAsync(user) : throw refusal;
+        return result.Succeeded ? await SessionAsync(user, ct) : throw refusal;
     }
 
     [HttpDelete]
@@ -46,6 +46,6 @@ public sealed class SessionController(UserManager<ApplicationUser> users, SignIn
         return NoContent();
     }
 
-    private async Task<SessionDto> SessionAsync(ApplicationUser user) =>
-        new(user.Id, user.FirstName, user.LastName, user.Email!, await users.IsInRoleAsync(user, Roles.Administrator));
+    private async Task<SessionDto> SessionAsync(ApplicationUser user, CancellationToken ct) =>
+        new(user.Id, user.FirstName, user.LastName, user.Email!, await users.IsInRoleAsync(user, Roles.Administrator), await memberships.IsHeadAsync(user.Id, ct));
 }

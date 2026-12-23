@@ -2,11 +2,13 @@ using Microsoft.AspNetCore.DataProtection.EntityFrameworkCore;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Reading;
+using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Data;
 
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : IdentityDbContext<ApplicationUser>(options), IDataProtectionKeyContext
 {
+    public DbSet<School> Schools => Set<School>();
     public DbSet<Classroom> Classrooms => Set<Classroom>();
     public DbSet<Student> Students => Set<Student>();
     public DbSet<Assignment> Assignments => Set<Assignment>();
@@ -27,6 +29,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options) : Ident
         {
             user.Property(u => u.FirstName).HasMaxLength(100);
             user.Property(u => u.LastName).HasMaxLength(100);
+            user.HasOne(u => u.School).WithMany(s => s.Teachers).HasForeignKey(u => u.SchoolId).OnDelete(DeleteBehavior.Restrict);
+        });
+        builder.Entity<School>(school =>
+        {
+            school.Property(s => s.Name).HasMaxLength(100);
+            school.Property(s => s.JoinCode).HasMaxLength(SchoolCode.Length);
+            school.HasIndex(s => s.JoinCode).IsUnique();
+            // One to one, hence a unique index: a person heads a single school.
+            school.HasOne(s => s.Head).WithOne().HasForeignKey<School>(s => s.HeadId).OnDelete(DeleteBehavior.Restrict);
         });
         builder.Entity<Classroom>(classroom =>
         {

@@ -40,12 +40,12 @@ public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurr
         await db.SaveChangesAsync(ct);
     }
 
-    /// <summary>The requested teacher when an administrator names one, else <paramref name="fallbackId"/>.</summary>
+    /// <summary>The requested teacher when the head of a school names one of its teachers, else <paramref name="fallbackId"/>.</summary>
     private async Task<string> ChooseTeacherAsync(string? requestedId, string fallbackId, CancellationToken ct)
     {
-        if (!current.IsAdministrator || string.IsNullOrEmpty(requestedId)) return fallbackId;
-        return await db.Users.AnyAsync(u => u.Id == requestedId, ct)
+        if (string.IsNullOrEmpty(requestedId) || requestedId == fallbackId || !await access.HeadedSchools.AnyAsync(ct)) return fallbackId;
+        return await access.Teachers.AnyAsync(u => u.Id == requestedId, ct)
             ? requestedId
-            : throw SchoolException.Invalid("Cet enseignant n'existe plus.");
+            : throw SchoolException.Invalid("Cette personne n'est pas un enseignant de votre école.");
     }
 }

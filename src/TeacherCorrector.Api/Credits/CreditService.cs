@@ -45,7 +45,7 @@ public sealed class CreditService(AppDbContext db, AiMeter meter, IOptions<Credi
     public async Task<T> SpendAsync<T>(string teacherId, Func<Task<T>> work, CancellationToken ct)
     {
         if ((await BalanceAsync(teacherId, ct)).Remaining == 0)
-            throw SchoolException.Conflict("Les crédits IA de la semaine sont épuisés. Ils reviennent lundi, et la direction peut en attribuer d'autres.");
+            throw SchoolException.Conflict("Les crédits IA de la semaine sont épuisés. Ils reviennent lundi, et l'administrateur peut en attribuer d'autres.");
         try
         {
             return await work();

@@ -13,6 +13,8 @@ public static class SchoolServicesSetup
         services.AddSingleton<IPageStore, DiskPageStore>();
         services.AddSingleton(TimeProvider.System);
         services.AddScoped<SchoolAccess>();
+        services.AddScoped<SchoolService>();
+        services.AddScoped<MembershipService>();
         services.AddScoped<TeacherService>();
         services.AddScoped<ClassroomService>();
         services.AddScoped<StudentService>();

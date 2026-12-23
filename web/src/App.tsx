@@ -14,7 +14,7 @@ import { Classrooms } from './features/Classrooms'
 import { Dashboard } from './features/Dashboard'
 import { Login } from './features/Login'
 import { SendCopies } from './features/sending/SendCopies'
-import { Teachers } from './features/Teachers'
+import { Teachers } from './features/teachers/Teachers'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>()
@@ -25,6 +25,8 @@ export default function App() {
     window.addEventListener(signedOutEvent, signedOut)
     return () => window.removeEventListener(signedOutEvent, signedOut)
   }, [])
+
+  const refreshSession = async () => setSession(await api.session() ?? null)
 
   if (error) return <main className="mx-auto grid max-w-md gap-4 p-8"><ErrorNote>{error}</ErrorNote><Button onClick={() => window.location.reload()}>Réessayer</Button></main>
   if (session === undefined) return <main className="p-8"><Loading /></main>
@@ -40,7 +42,7 @@ export default function App() {
         <Route path="envoi" element={<SendCopies />} />
         <Route path="classes" element={<Classrooms session={session} />} />
         <Route path="classes/:id" element={<ClassroomPage />} />
-        {session.isAdministrator && <Route path="enseignants" element={<Teachers session={session} />} />}
+        {(session.isAdministrator || session.isHead) && <Route path="enseignants" element={<Teachers session={session} onSchoolsChange={refreshSession} />} />}
         <Route path="compte" element={<Account session={session} onLogout={() => setSession(null)} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

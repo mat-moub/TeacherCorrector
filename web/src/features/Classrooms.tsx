@@ -25,14 +25,14 @@ export function Classrooms({ session }: { session: Session }) {
               <Link to={`/classes/${c.id}`} className="flex flex-wrap items-center gap-x-6 gap-y-1 px-2 py-4 hover:bg-blotter">
                 <span className="min-w-40 flex-1 font-school text-lg font-bold">{c.name}</span>
                 <span className="w-12">{c.level}</span>
-                {session.isAdministrator && <span className="text-pencil">{c.teacherName}</span>}
+                {session.isHead && <span className="text-pencil">{c.teacherName}</span>}
                 <span className="text-pencil">{count(c.students, 'élève')}, {count(c.assignments, 'devoir')}</span>
               </Link>
             </li>
           ))}
         </ul>
       )}
-      {adding && <ClassroomForm isAdministrator={session.isAdministrator} onSaved={reload} onClose={() => setAdding(false)} />}
+      {adding && <ClassroomForm isHead={session.isHead} onSaved={reload} onClose={() => setAdding(false)} />}
     </>
   )
 }

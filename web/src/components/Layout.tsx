@@ -9,7 +9,7 @@ export function Layout({ session }: { session: Session }) {
     { to: '/devoirs', label: 'Devoirs', icon: NotePencil },
     { to: '/envoi', label: 'Envoyer', icon: Camera },
     { to: '/classes', label: 'Classes', icon: Student },
-    ...(session.isAdministrator ? [{ to: '/enseignants', label: 'Enseignants', icon: ChalkboardTeacher }] : []),
+    ...(session.isAdministrator || session.isHead ? [{ to: '/enseignants', label: 'Enseignants', icon: ChalkboardTeacher }] : []),
     { to: '/compte', label: 'Compte', icon: UserCircle },
   ]
   return (

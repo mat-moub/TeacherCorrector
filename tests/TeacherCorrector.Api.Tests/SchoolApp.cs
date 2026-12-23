@@ -51,12 +51,25 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         return client;
     }
 
-    /// <summary>Creates a teacher account and returns a client signed in with it.</summary>
-    public async Task<HttpClient> TeacherAsync(string email)
+    /// <summary>Creates a teacher account, in the school the administrator heads or in none, and returns a client signed in with it.</summary>
+    public async Task<HttpClient> TeacherAsync(string email, bool inSchool = true)
     {
         using var admin = await ClientAsync(AdminEmail);
-        (await admin.PostAsJsonAsync("/api/teachers", new { firstName = "Anne", lastName = "Martin", email, password = Password })).EnsureSuccessStatusCode();
+        var headId = await admin.IdAsync();
+        int? schoolId = inSchool
+            ? (await admin.JsonAsync("/api/schools")).EnumerateArray().Single(s => s.GetProperty("headId").GetString() == headId).GetProperty("id").GetInt32()
+            : null;
+        (await admin.PostAsJsonAsync("/api/teachers", new { firstName = "Anne", lastName = "Martin", email, password = Password, schoolId })).EnsureSuccessStatusCode();
         return await ClientAsync(email);
+    }
+
+    /// <summary>Opens another school, headed by a new account, and returns a client signed in with it.</summary>
+    public async Task<HttpClient> HeadAsync(string email)
+    {
+        var head = await TeacherAsync(email, inSchool: false);
+        using var admin = await ClientAsync(AdminEmail);
+        await admin.CreateAsync("/api/schools", new { name = "École des Tilleuls", headId = await head.IdAsync() });
+        return head;
     }
 
     /// <summary>Reads the next waiting page, as the background worker does. It is not started: tests choose the moment.</summary>
@@ -220,6 +233,14 @@ internal static class SchoolRequests
     public static readonly byte[] Jpeg = [0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 3];
 
     public static async Task<JsonElement> JsonAsync(this HttpClient client, string path) => await client.GetFromJsonAsync<JsonElement>(path);
+
+    /// <summary>The account signed in.</summary>
+    public static async Task<string> IdAsync(this HttpClient client) => (await client.JsonAsync("/api/session")).GetProperty("id").GetString()!;
+
+    /// <summary>What teachers type to join the school of this head.</summary>
+    public static async Task<string> SchoolCodeAsync(this HttpClient head) => (await head.JsonAsync("/api/school")).GetProperty("code").GetString()!;
+
+    public static Task<HttpResponseMessage> JoinAsync(this HttpClient teacher, string code) => teacher.PutAsJsonAsync("/api/school", new { code });
 
     public static async Task<int> CreateAsync(this HttpClient client, string path, object body)
     {
