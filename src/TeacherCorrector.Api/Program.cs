@@ -6,21 +6,26 @@ using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
+using TeacherCorrector.Api.Guides;
 using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddDbContext<AppDbContext>((services, options) =>
-    options.UseSqlServer(services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection") is { Length: > 0 } connection
-        ? connection
-        : throw new InvalidOperationException("Connection string 'DefaultConnection' not found.")));
+    options.UseSqlServer(
+        services.GetRequiredService<IConfiguration>().GetConnectionString("DefaultConnection") is { Length: > 0 } connection
+            ? connection
+            : throw new InvalidOperationException("Connection string 'DefaultConnection' not found."),
+        // Two people writing at the same moment can block each other: one of them then starts again.
+        server => server.EnableRetryOnFailure()));
 builder.Services.AddSchoolIdentity();
 builder.Services.AddSchoolServices(builder.Configuration);
 builder.Services.AddFoundry(builder.Configuration);
 builder.Services.AddAiCredits(builder.Configuration);
 builder.Services.AddPageReading();
 builder.Services.AddGrading();
+builder.Services.AddGuides();
 
 builder.Services.AddExceptionHandler<SchoolExceptionHandler>();
 builder.Services.AddProblemDetails();

@@ -3,12 +3,13 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import App from '../App'
-import type { ClassDashboard, ClassroomSummary, DictationAverage, Home, HomeTask } from '../api'
+import type { ClassDashboard, ClassroomSummary, DictationAverage, Guides, Home, HomeTask } from '../api'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const average = (assignmentId: number, value: number): DictationAverage => ({ assignmentId, title: `Dictée ${assignmentId}`, givenOn: `2026-12-0${assignmentId}`, average: value, copies: 20 })
 const task = (change: Partial<HomeTask>): HomeTask => ({ kind: 'Assign', copies: 2, assignmentId: 7, assignmentTitle: 'Dictée 1', classroomName: 'CE2 A', studentId: null, otherAssignments: 0, ...change })
 const ce2: ClassroomSummary = { id: 1, name: 'CE2 A', level: 'CE2', teacherName: 'Anne Martin', isMine: true, students: 24, averages: [average(1, 12.4), average(2, 14.2)] }
+const guides = (dictation: number, classroom: number, isHidden = false): Guides => ({ dictation: { stepsDone: dictation, isHidden, followed: null }, classroom: { stepsDone: classroom, isHidden, followed: null } })
 const empty: Home = { tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }
 
 /** Opens a page of the application. Anything not in `answers` answers an empty list. */
@@ -16,6 +17,8 @@ function open(path: string, answers: Record<string, unknown>, isHead = false) {
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false, isHead })
     if (url === '/api/credits') return json({ remaining: 862, total: 1000, renewsOn: '2026-12-28' })
+    if (url === '/api/school' && !answers[url]) return new Response(null, { status: 204 })
+    if (url === '/api/guides') return json(answers[url] ?? guides(4, 3))
     return init.method === 'GET' ? json(answers[url] ?? []) : new Response(null, { status: 204 })
   }))
   render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
@@ -36,7 +39,7 @@ it('shows what is waiting, and leads to the first copy of each kind', async () =
 })
 
 it('asks for the dictated text on the page of the assignment', async () => {
-  open('/', { '/api/home': { ...empty, tasks: [task({ kind: 'Grade' })] } })
+  open('/', { '/api/home': { ...empty, hasCopies: true, tasks: [task({ kind: 'Grade' })] } })
   expect(await screen.findByRole('link', { name: 'Corriger, Dictée 1, CE2 A' })).toHaveAttribute('href', '/devoirs/7')
 })
 
@@ -44,6 +47,29 @@ it('says what comes next when nothing is waiting', async () => {
   open('/', { '/api/home': { ...empty, hasCopies: true, classrooms: [ce2] } })
   expect(await screen.findByText('Aucune copie ne vous attend.')).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Préparer un devoir' })).toHaveAttribute('href', '/devoirs')
+})
+
+it('presents each feature the first day, then goes back to them where the teacher left', async () => {
+  open('/', { '/api/home': empty, '/api/guides': guides(0, 2) })
+  expect(await screen.findByRole('heading', { name: 'Bienvenue Anne' })).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Commencer : Corriger une dictée' })).toHaveAttribute('href', '/parcours/dictee')
+  expect(screen.getByRole('link', { name: 'Continuer : Suivre ma classe' })).toHaveAttribute('href', '/parcours/classe')
+  expect(screen.getByText('Étape 3 sur 3')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Saisir le code de l’école' })).toHaveAttribute('href', '/compte')
+  expect(screen.queryByRole('heading', { name: 'À faire' })).not.toBeInTheDocument()
+})
+
+it('keeps an unfinished guide below the work of the day, until it is hidden', async () => {
+  open('/', { '/api/home': { ...empty, hasCopies: true }, '/api/guides': guides(4, 1) })
+  expect(await screen.findByRole('link', { name: 'Continuer : Suivre ma classe' })).toBeInTheDocument()
+  expect(screen.queryByText('Corriger une dictée')).not.toBeInTheDocument()
+  expect(screen.queryByText(/Saisir le code/)).not.toBeInTheDocument()
+})
+
+it('shows the usual home the first day when the guides are hidden', async () => {
+  open('/', { '/api/home': empty, '/api/guides': guides(0, 0, true) })
+  expect(await screen.findByText('Vous n’avez pas encore de classe.')).toBeInTheDocument()
+  expect(screen.queryByText('Suivre ma classe')).not.toBeInTheDocument()
 })
 
 it('shows the head the classes of the school, and the code while nobody has joined', async () => {
@@ -55,7 +81,7 @@ it('shows the head the classes of the school, and the code while nobody has join
 })
 
 const dashboard: ClassDashboard = {
-  classroom: { id: 1, name: 'CE2 A', level: 'CE2', teacherId: 'u', teacherName: 'Anne Martin', students: 3, assignments: 6 },
+  classroom: { id: 1, name: 'CE2 A', level: 'CE2', teacherId: 'u', teacherName: 'Anne Martin', students: 3, assignments: 6, isExample: false },
   gradedDictations: 6, dictations: [average(1, 12.4), average(2, 14.2)],
   mistakes: [{ category: 'Agreement', count: 86 }, { category: 'Participle', count: 12 }],
   students: [

@@ -1,4 +1,4 @@
-import { PencilSimple, Plus, UserPlus } from '@phosphor-icons/react'
+import { PencilSimple, Plus, Trash, UserPlus } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../../api'
@@ -20,7 +20,7 @@ export function ClassroomPage() {
     const [dashboard, session] = await Promise.all([api.classDashboard(id), api.session()])
     return { ...dashboard, session }
   }, String(id))
-  const [open, setOpen] = useState<'add' | 'edit' | 'delete' | 'assignment'>()
+  const [open, setOpen] = useState<'add' | 'edit' | 'delete' | 'assignment' | 'example'>()
   const close = () => setOpen(undefined)
   if (!data) return error ? <><ErrorNote>{error}</ErrorNote><p className="mt-4"><Link className="font-semibold underline underline-offset-4" to="/classes">Voir les classes</Link></p></> : <Loading />
 
@@ -34,9 +34,10 @@ export function ClassroomPage() {
   return (
     <>
       <PageHead title={classroom.name} note={summary.join(', ')}>
-        <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>
-        {!isEmpty && add}
-        {!isEmpty && <Button tone="primary" onClick={() => setOpen('assignment')}><Plus size={20} aria-hidden />Préparer un devoir</Button>}
+        {classroom.isExample && <Button tone="danger" onClick={() => setOpen('example')}><Trash size={20} aria-hidden />Supprimer l’exemple</Button>}
+        {!classroom.isExample && <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>}
+        {!classroom.isExample && !isEmpty && add}
+        {!classroom.isExample && !isEmpty && <Button tone="primary" onClick={() => setOpen('assignment')}><Plus size={20} aria-hidden />Préparer un devoir</Button>}
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
       {dictations.length > 0 && (
@@ -55,6 +56,12 @@ export function ClassroomPage() {
       {open === 'add' && <AddStudents classroomId={id} onSaved={reload} onClose={close} />}
       {open === 'assignment' && <AssignmentForm classrooms={[classroom]} onSaved={assignmentId => navigate(`/devoirs/${assignmentId}`)} onClose={close} />}
       {open === 'edit' && <ClassroomForm classroom={classroom} isHead={session?.isHead ?? false} onSaved={reload} onDelete={() => setOpen('delete')} onClose={close} />}
+      {open === 'example' && (
+        <ConfirmDialog title="Supprimer l’exemple ?" confirm="Supprimer l’exemple" onClose={close}
+          onConfirm={async () => { await api.deleteExample(); await navigate('/classes') }}>
+          La classe, ses trois élèves inventés et leurs copies disparaissent. Vous pourrez retrouver l’exemple depuis le parcours.
+        </ConfirmDialog>
+      )}
       {open === 'delete' && (
         <ConfirmDialog title={`Supprimer ${classroom.name} ?`} confirm="Supprimer la classe" onClose={close}
           onConfirm={async () => { await api.deleteClassroom(id); await navigate('/classes') }}>

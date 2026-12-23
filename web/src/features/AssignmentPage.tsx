@@ -30,7 +30,7 @@ export function AssignmentPage() {
       <PageHead title={assignment.title} note={`${kindLabels[assignment.kind]}, ${assignment.classroomName}, ${formatDay(assignment.givenOn)}, noté sur ${assignment.maxScore}`}>
         <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>
         <Button tone="danger" onClick={() => setOpen('delete')}><Trash size={20} aria-hidden /><Extra>Supprimer</Extra></Button>
-        <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>
+        {!assignment.isExample && <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>}
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
       {isReadingPaused && (

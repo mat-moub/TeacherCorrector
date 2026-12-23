@@ -4,8 +4,9 @@ using TeacherCorrector.Api.Data;
 namespace TeacherCorrector.Api.Contracts;
 
 /// <param name="Received">Students whose copy has arrived.</param>
+/// <param name="IsExample">Given to practice: it receives no other copy.</param>
 public sealed record AssignmentDto(int Id, string Title, AssignmentKind Kind, DateOnly GivenOn, int MaxScore, int ClassroomId, string ClassroomName,
-    int Students, int Received);
+    int Students, int Received, bool IsExample);
 
 /// <param name="IsApproved">False while the score is only proposed.</param>
 public sealed record CopyScore(decimal Value, bool IsApproved);

@@ -9,7 +9,7 @@ namespace TeacherCorrector.Api.Services;
 public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurrentUser current)
 {
     public static readonly Expression<Func<Classroom, ClassroomDto>> ToDto = c =>
-        new(c.Id, c.Name, c.Level, c.TeacherId, c.Teacher!.FirstName + " " + c.Teacher.LastName, c.Students.Count, c.Assignments.Count);
+        new(c.Id, c.Name, c.Level, c.TeacherId, c.Teacher!.FirstName + " " + c.Teacher.LastName, c.Students.Count, c.Assignments.Count, c.IsExample);
 
     public Task<List<ClassroomDto>> ListAsync(CancellationToken ct) => access.Classrooms.OrderBy(c => c.Level).ThenBy(c => c.Name).Select(ToDto).ToListAsync(ct);
 
@@ -24,7 +24,7 @@ public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurr
 
     public async Task UpdateAsync(int id, ClassroomRequest request, CancellationToken ct)
     {
-        var classroom = await access.ClassroomAsync(id, ct);
+        var classroom = await access.OwnClassroomAsync(id, ct);
         classroom.TeacherId = await ChooseTeacherAsync(request.TeacherId, classroom.TeacherId, ct);
         classroom.Name = request.Name.Trim();
         classroom.Level = request.Level;
@@ -33,7 +33,7 @@ public sealed class ClassroomService(AppDbContext db, SchoolAccess access, ICurr
 
     public async Task DeleteAsync(int id, CancellationToken ct)
     {
-        var classroom = await access.ClassroomAsync(id, ct);
+        var classroom = await access.OwnClassroomAsync(id, ct);
         if (await db.Students.AnyAsync(s => s.ClassroomId == id, ct) || await db.Assignments.AnyAsync(a => a.ClassroomId == id, ct))
             throw SchoolException.Conflict("Cette classe contient encore des élèves ou des devoirs. Supprimez-les d'abord.");
         db.Classrooms.Remove(classroom);

@@ -1,10 +1,12 @@
 import { Check, SignOut } from '@phosphor-icons/react'
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { api } from '../api'
 import type { Session } from '../api'
 import { Field } from '../components/fields'
 import { Button, ErrorNote, PageHead } from '../components/ui'
 import { CreditMeter } from './CreditMeter'
+import { guides } from './guides/guides'
 import { SchoolMembership } from './SchoolMembership'
 
 export function Account({ session, onLogout }: { session: Session; onLogout: () => void }) {
@@ -24,6 +26,12 @@ export function Account({ session, onLogout }: { session: Session; onLogout: () 
       </PageHead>
       <SchoolMembership />
       <CreditMeter />
+      <section className="mb-10">
+        <h2 className="text-xl">Parcours guidés</h2>
+        <ul className="mt-1">
+          {Object.values(guides).map(g => <li key={g.path}><Link to={g.path} className="inline-flex min-h-11 items-center font-semibold underline underline-offset-4">{g.title}</Link></li>)}
+        </ul>
+      </section>
       <h2 className="mb-4 text-xl">Changer de mot de passe</h2>
       <form className="grid max-w-md gap-5" onSubmit={e => {
         e.preventDefault()

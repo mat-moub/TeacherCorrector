@@ -23,13 +23,14 @@ export interface SchoolTeacher { id: string; firstName: string; lastName: string
 /** A school, as the administrator sees it. */
 export interface School { id: number; name: string; headId: string }
 export interface SchoolInput { name: string; headId: string }
-export interface Classroom { id: number; name: string; level: Level; teacherId: string; teacherName: string; students: number; assignments: number }
+/** `isExample`: the class of invented pupils given to practice. It cannot be changed, only deleted. */
+export interface Classroom { id: number; name: string; level: Level; teacherId: string; teacherName: string; students: number; assignments: number; isExample: boolean }
 export interface ClassroomInput { name: string; level: Level; teacherId?: string }
 export interface Student { id: number; firstName: string; lastName: string; classroomId: number; classroomName: string }
 export interface StudentInput { firstName: string; lastName: string }
 export interface Assignment {
   id: number; title: string; kind: AssignmentKind; givenOn: string; maxScore: number
-  classroomId: number; classroomName: string; students: number; received: number
+  classroomId: number; classroomName: string; students: number; received: number; isExample: boolean
 }
 export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
@@ -67,6 +68,16 @@ export interface DictationAverage { assignmentId: number; title: string; givenOn
 /** `isMine` is false for a class of another teacher of the school one heads. `averages`: the last dictations, the oldest first. */
 export interface ClassroomSummary { id: number; name: string; level: Level; teacherName: string; isMine: boolean; students: number; averages: DictationAverage[] }
 export interface Home { tasks: HomeTask[]; copiesBeingRead: number; hasCopies: boolean; classrooms: ClassroomSummary[] }
+
+/** The discovery of a feature. Its steps come from what the teacher has already done. */
+export type GuideName = 'dictation' | 'classroom'
+/** `textWords` is 0 while the dictated text is missing. `studentId`: whose copy waits for the next step, null when it is to be found on the page of the assignment. */
+export interface FollowedDictation { assignmentId: number; title: string; classroomName: string; textWords: number; isExample: boolean; studentId: number | null; isReading: boolean }
+/** `followed` is what the guide is about, null before the first dictation or class. */
+export interface Guides {
+  dictation: { stepsDone: number; isHidden: boolean; followed: FollowedDictation | null }
+  classroom: { stepsDone: number; isHidden: boolean; followed: { id: number; name: string; students: number } | null }
+}
 
 export interface MistakeCount { category: MistakeCategory; count: number }
 /** A pupil in the last dictations graded. `latest` is null without an approved score in the last one. */
@@ -130,6 +141,10 @@ export const api = {
   deleteSchool: (id: number) => request<void>('DELETE', `schools/${id}`),
 
   home: () => request<Home>('GET', 'home'),
+  guides: () => request<Guides>('GET', 'guides'),
+  hideGuide: (guide: GuideName) => request<void>('DELETE', `guides/${guide}`),
+  createExample: () => request<void>('POST', 'guides/example'),
+  deleteExample: () => request<void>('DELETE', 'guides/example'),
   classDashboard: (classroomId: number) => request<ClassDashboard>('GET', `classrooms/${classroomId}/dashboard`),
 
   classrooms: () => request<Classroom[]>('GET', 'classrooms'),

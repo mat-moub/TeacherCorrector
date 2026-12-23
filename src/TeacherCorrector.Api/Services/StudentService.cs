@@ -16,7 +16,7 @@ public sealed class StudentService(AppDbContext db, SchoolAccess access, Submiss
     /// <summary>Adds one student or a whole class list.</summary>
     public async Task AddAsync(int classroomId, IReadOnlyCollection<StudentRequest> requests, CancellationToken ct)
     {
-        var classroom = await access.ClassroomAsync(classroomId, ct);
+        var classroom = await access.OwnClassroomAsync(classroomId, ct);
         if (requests.Count is 0 or > MaxStudentsAtOnce) throw SchoolException.Invalid($"Ajoutez entre 1 et {MaxStudentsAtOnce} élèves à la fois.");
         db.Students.AddRange(requests.Select(s => new Student { FirstName = s.FirstName.Trim(), LastName = s.LastName.Trim(), ClassroomId = classroom.Id }));
         await db.SaveChangesAsync(ct);

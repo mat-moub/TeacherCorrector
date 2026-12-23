@@ -44,7 +44,7 @@ public sealed class MembershipService(AppDbContext db, SchoolAccess access, ICur
     /// <summary>For the head of the school. The others get an empty list.</summary>
     public Task<List<SchoolTeacherDto>> ListTeachersAsync(CancellationToken ct) =>
         access.Teachers.OrderBy(u => u.LastName).ThenBy(u => u.FirstName).ThenBy(u => u.Id)
-            .Select(u => new SchoolTeacherDto(u.Id, u.FirstName, u.LastName, u.IsActive, db.Classrooms.Count(c => c.TeacherId == u.Id)))
+            .Select(u => new SchoolTeacherDto(u.Id, u.FirstName, u.LastName, u.IsActive, db.Classrooms.Count(c => c.TeacherId == u.Id && !c.IsExample)))
             .ToListAsync(ct);
 
     public async Task RemoveTeacherAsync(string id, CancellationToken ct)

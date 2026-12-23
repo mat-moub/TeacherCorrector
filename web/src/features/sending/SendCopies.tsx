@@ -9,7 +9,7 @@ import { PhotoPile } from './PhotoPile'
 
 export function SendCopies() {
   const [params, setParams] = useSearchParams()
-  const { data: assignments, error } = useLoad(api.assignments)
+  const { data: assignments, error } = useLoad(() => api.assignments().then(all => all.filter(a => !a.isExample)))
   const selected = Number(params.get('devoir')) || 0
   const detail = useLoad(() => selected ? api.assignment(selected) : Promise.resolve(undefined), String(selected))
   const [locked, setLocked] = useState(false)

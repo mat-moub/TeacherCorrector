@@ -19,6 +19,7 @@ src/TeacherCorrector.Api/
   Services/        Business rules, access rights, photo storage
   Reading/         OCR of the pages: the two readers, their comparison, the words set aside, the pupil's name, the queue
   Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes, results of a class
+  Guides/          Guided discovery of the features, example to practice on
   Foundry/         Settings and clients of the Azure resource shared by the readers and the chat model
   Credits/         Weekly AI quota of each teacher: cost of the calls, balance, credits added
   Data/            Entities, AppDbContext, EF Core migrations
@@ -27,7 +28,7 @@ web/src/
   api.ts           The only place that calls the API
   useLoad.ts       Loads the data of a screen
   components/      Shared elements: ui, fields, dialogs, Layout
-  features/        One screen per file; a folder when it needs several (home/, classroom/, sending/, checking/, grading/, teachers/)
+  features/        One screen per file; a folder when it needs several (home/, guides/, classroom/, sending/, checking/, grading/, teachers/)
   test/            Vitest tests
 .github/workflows/ Deployment of main to production
 ```
@@ -91,6 +92,7 @@ or a context to isolate. No "one interface per service", and no repository layer
 ## Clean Code
 
 - Names from the domain: classroom, student, assignment, submission, page. No `Manager`, `Helper` or `Data`.
+- Several changes that go together are saved with `db.InTransactionAsync`: the database may ask to start again.
 - Short methods, at a single level of abstraction. Return early rather than nest.
 - No magic value: a named constant, or an option validated at startup.
 - Comments say why, not what. Delete dead code instead of commenting it out.

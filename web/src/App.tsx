@@ -10,6 +10,10 @@ import { Assignments } from './features/Assignments'
 import { ClassroomPage } from './features/classroom/ClassroomPage'
 import { CheckCopy } from './features/checking/CheckCopy'
 import { GradeCopy } from './features/grading/GradeCopy'
+import { ClassroomGuide } from './features/guides/ClassroomGuide'
+import { DictationGuide } from './features/guides/DictationGuide'
+import { followGuide } from './features/guides/activeGuide'
+import { guides } from './features/guides/guides'
 import { Classrooms } from './features/Classrooms'
 import { Home } from './features/home/Home'
 import { Login } from './features/Login'
@@ -21,7 +25,7 @@ export default function App() {
   const [error, setError] = useState('')
   useEffect(() => {
     api.session().then(s => setSession(s ?? null)).catch((e: Error) => setError(e.message))
-    const signedOut = () => setSession(null)
+    const signedOut = () => { followGuide(null); setSession(null) }
     window.addEventListener(signedOutEvent, signedOut)
     return () => window.removeEventListener(signedOutEvent, signedOut)
   }, [])
@@ -35,6 +39,8 @@ export default function App() {
     <Routes>
       <Route element={<Layout session={session} />}>
         <Route index element={<Home session={session} />} />
+        <Route path={guides.dictation.path} element={<DictationGuide />} />
+        <Route path={guides.classroom.path} element={<ClassroomGuide />} />
         <Route path="devoirs" element={<Assignments />} />
         <Route path="devoirs/:id" element={<AssignmentPage />} />
         <Route path="devoirs/:id/copies/:studentId" element={<CheckCopy />} />
@@ -43,7 +49,7 @@ export default function App() {
         <Route path="classes" element={<Classrooms session={session} />} />
         <Route path="classes/:id" element={<ClassroomPage />} />
         {(session.isAdministrator || session.isHead) && <Route path="enseignants" element={<Teachers session={session} onSchoolsChange={refreshSession} />} />}
-        <Route path="compte" element={<Account session={session} onLogout={() => setSession(null)} />} />
+        <Route path="compte" element={<Account session={session} onLogout={() => { followGuide(null); setSession(null) }} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

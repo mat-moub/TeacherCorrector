@@ -31,7 +31,8 @@ it('shows the teacher their credits, never as money', async () => {
 })
 
 it('sums the credits up below the work of the day', async () => {
-  open('/', { '/api/credits': () => credits(420), '/api/home': () => ({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }) })
+  const guide = { stepsDone: 0, isHidden: false, followed: null }
+  open('/', { '/api/credits': () => credits(420), '/api/guides': () => ({ dictation: guide, classroom: guide }), '/api/home': () => ({ tasks: [], copiesBeingRead: 0, hasCopies: false, classrooms: [] }) })
   expect(await screen.findByText('420 crédits IA')).toBeInTheDocument()
   expect(screen.getByText('Nouveaux crédits lundi 28 décembre')).toBeInTheDocument()
 })
@@ -56,7 +57,7 @@ it('lets the administrator add credits to a teacher', async () => {
 
 it('says why copies are not being read', async () => {
   const detail: AssignmentDetail = {
-    assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 1, received: 1 },
+    assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 1, received: 1, isExample: false },
     referenceText: 'Le chat dort.', unassigned: [], isReadingPaused: true,
     copies: [{ copyId: 1, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: 'Received', reading: 'Pending', score: null, pageIds: [3] }],
   }

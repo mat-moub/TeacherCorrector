@@ -24,7 +24,7 @@ public sealed class SubmissionService(AppDbContext db, SchoolAccess access, Grad
     /// <param name="photo">A seekable stream, as above.</param>
     public async Task<(int PageId, int CopyId)> AddUnassignedPageAsync(int assignmentId, int? copyId, Stream photo, CancellationToken ct)
     {
-        await access.AssignmentAsync(assignmentId, ct);
+        await FindAssignmentAsync(assignmentId, ct);
         var submission = copyId is null
             ? Start(assignmentId, null)
             : await access.Submissions.Include(s => s.Pages).SingleOrDefaultAsync(s => s.Id == copyId && s.AssignmentId == assignmentId, ct) ?? throw SchoolException.NotFound();
@@ -69,9 +69,17 @@ public sealed class SubmissionService(AppDbContext db, SchoolAccess access, Grad
         foreach (var key in keys) store.Delete(key);
     }
 
+    /// <summary>An assignment that can receive copies: the example has its own.</summary>
+    private async Task<Assignment> FindAssignmentAsync(int id, CancellationToken ct)
+    {
+        var assignment = await access.AssignmentAsync(id, ct);
+        await access.OwnClassroomAsync(assignment.ClassroomId, ct);
+        return assignment;
+    }
+
     private async Task CheckStudentAsync(int assignmentId, int studentId, CancellationToken ct)
     {
-        var assignment = await access.AssignmentAsync(assignmentId, ct);
+        var assignment = await FindAssignmentAsync(assignmentId, ct);
         if (!await db.Students.AnyAsync(s => s.Id == studentId && s.ClassroomId == assignment.ClassroomId, ct))
             throw SchoolException.Invalid("Cet élève n'est pas dans la classe de ce devoir.");
     }

@@ -6,8 +6,8 @@ namespace TeacherCorrector.Api.Services;
 
 /// <summary>
 /// The single place that decides who sees what: a teacher reaches the classes they teach, the head of a school those of
-/// its teachers too, with everything in them. Nobody else does, the administrator included. Every query on school data
-/// starts here.
+/// its teachers too, with everything in them. Nobody else does, the administrator included. The example a teacher practices
+/// on stays with them. Every query on school data starts here.
 /// </summary>
 public sealed class SchoolAccess(AppDbContext db, ICurrentUser user)
 {
@@ -17,7 +17,7 @@ public sealed class SchoolAccess(AppDbContext db, ICurrentUser user)
         get
         {
             var userId = user.Id;
-            return db.Classrooms.Where(c => c.TeacherId == userId || c.Teacher!.School!.HeadId == userId);
+            return db.Classrooms.Where(c => c.TeacherId == userId || (!c.IsExample && c.Teacher!.School!.HeadId == userId));
         }
     }
 
@@ -44,6 +44,13 @@ public sealed class SchoolAccess(AppDbContext db, ICurrentUser user)
 
     public async Task<Classroom> ClassroomAsync(int id, CancellationToken ct) =>
         await Classrooms.SingleOrDefaultAsync(c => c.Id == id, ct) ?? throw SchoolException.NotFound();
+
+    /// <summary>A class to change. The example stays as it is: what would be added to it would disappear with it.</summary>
+    public async Task<Classroom> OwnClassroomAsync(int id, CancellationToken ct)
+    {
+        var classroom = await ClassroomAsync(id, ct);
+        return classroom.IsExample ? throw SchoolException.Conflict("La classe d'exemple ne se modifie pas. Créez votre classe pour y ajouter vos élèves et vos devoirs.") : classroom;
+    }
 
     public async Task<Student> StudentAsync(int id, CancellationToken ct) =>
         await Students.SingleOrDefaultAsync(s => s.Id == id, ct) ?? throw SchoolException.NotFound();

@@ -169,6 +169,16 @@ Chat models were tried and rejected for reading the copies: they silently correc
 Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone
 Standard**, so that pupils' copies are processed in the European Union.
 
+## Guides and example
+
+The first days, the home page presents each feature with a guide: a few steps on the teacher's own work, on the real
+screens. How far they are comes from what they have done; only the guides they hide are remembered. A new feature gets its
+guide in `web/src/features/guides/guides.ts` and `Guides/GuideService.cs`.
+
+The dictation guide can be followed on an example: a class of three invented pupils whose copies were drawn and are already
+read, in `Guides/Example`. It spends no credit, appears in no result, stays hidden from the head of the school and receives
+no real copy. Deleting it removes everything in it.
+
 ## AI credits
 
 Every teacher has the same AI allowance each week, shown in credits and never in money. It comes back on Monday at

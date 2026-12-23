@@ -9,7 +9,7 @@ using TeacherCorrector.Api.Reading;
 
 namespace TeacherCorrector.Api.Services;
 
-/// <summary>What the first screen shows: the copies waiting for the teacher, then the classes.</summary>
+/// <summary>What the first screen shows: the copies waiting for the teacher, then the classes. The example is not part of it.</summary>
 public sealed class HomeService(SchoolAccess access, ICurrentUser current, ClassResultService results, IOptions<FoundryOptions> foundry, TimeProvider clock)
 {
     public async Task<HomeDto> GetAsync(CancellationToken ct)
@@ -22,7 +22,7 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     private Task<List<GivenAssignment>> ListAssignmentsAsync(CancellationToken ct)
     {
         var userId = current.Id;
-        return access.Assignments.Where(a => a.Classroom!.TeacherId == userId).OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)
+        return access.Assignments.Where(a => a.Classroom!.TeacherId == userId && !a.Classroom.IsExample).OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)
             .Select(a => new GivenAssignment(a.Id, a.Title, a.Kind, a.GivenOn, a.ReferenceText != "", a.ClassroomId, a.Classroom!.Name, a.Classroom.Students.Count, a.Submissions.Count))
             .ToListAsync(ct);
     }
@@ -31,7 +31,7 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     private async Task<List<WaitingCopy>> ListWaitingCopiesAsync(CancellationToken ct)
     {
         var userId = current.Id;
-        var rows = await access.Submissions.Where(s => s.Assignment!.Classroom!.TeacherId == userId && (s.Grading == null || !s.Grading.IsApproved))
+        var rows = await access.Submissions.Where(s => s.Assignment!.Classroom!.TeacherId == userId && !s.Assignment.Classroom.IsExample && (s.Grading == null || !s.Grading.IsApproved))
             .OrderBy(s => s.Student!.LastName).ThenBy(s => s.Student!.FirstName).ThenBy(s => s.StudentId)
             .Select(s => new { s.AssignmentId, s.StudentId, Pages = s.Pages.Select(p => p.ReadingStatus).ToList() }).ToListAsync(ct);
         return [.. rows.Select(r => new WaitingCopy(r.AssignmentId, r.StudentId, CopyReading.Of(r.Pages, foundry.Value.IsConfigured)))];
@@ -71,7 +71,7 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     private async Task<List<ClassroomSummaryDto>> ListClassroomsAsync(CancellationToken ct)
     {
         var userId = current.Id;
-        var classrooms = await access.Classrooms.OrderBy(c => c.Level).ThenBy(c => c.Name).Select(ClassroomService.ToDto).ToListAsync(ct);
+        var classrooms = await access.Classrooms.Where(c => !c.IsExample).OrderBy(c => c.Level).ThenBy(c => c.Name).Select(ClassroomService.ToDto).ToListAsync(ct);
         var averages = await results.AveragesAsync([.. classrooms.Select(c => c.Id)], ct);
         return [.. classrooms.Select(c => new ClassroomSummaryDto(c.Id, c.Name, c.Level, c.TeacherName, c.TeacherId == userId, c.Students, [.. averages[c.Id]]))];
     }

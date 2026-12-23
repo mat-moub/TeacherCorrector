@@ -7,7 +7,7 @@ import { Field, Select } from '../components/fields'
 import { Button } from '../components/ui'
 import { useLoad } from '../useLoad'
 
-/** The head of a school also chooses which of its teachers has the class. */
+/** `isHead`: the head of a school also chooses which of its teachers has the class. */
 export function ClassroomForm({ classroom, isHead, onSaved, onDelete, onClose }:
   { classroom?: Classroom; isHead: boolean; onSaved: () => Promise<void>; onDelete?: () => void; onClose: () => void }) {
   const [name, setName] = useState(classroom?.name ?? '')

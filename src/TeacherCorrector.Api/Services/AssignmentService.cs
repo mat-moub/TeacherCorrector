@@ -34,7 +34,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)
     {
-        var classroom = await access.ClassroomAsync(request.ClassroomId, ct);
+        var classroom = await access.OwnClassroomAsync(request.ClassroomId, ct);
         var assignment = new Assignment { Title = request.Title, ClassroomId = classroom.Id };
         Apply(assignment, request);
         db.Assignments.Add(assignment);
@@ -101,5 +101,5 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
 
     private static IQueryable<AssignmentDto> Summarize(IQueryable<Assignment> assignments) =>
         assignments.Select(a => new AssignmentDto(a.Id, a.Title, a.Kind, a.GivenOn, a.MaxScore, a.ClassroomId, a.Classroom!.Name,
-            a.Classroom.Students.Count, a.Submissions.Count(s => s.StudentId != null)));
+            a.Classroom.Students.Count, a.Submissions.Count(s => s.StudentId != null), a.Classroom.IsExample));
 }

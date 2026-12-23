@@ -19,6 +19,18 @@ public sealed class ApplicationUser : IdentityUser
     /// <summary>Null for a teacher who works on their own: nobody else sees their classes.</summary>
     public int? SchoolId { get; set; }
     public School? School { get; set; }
+
+    /// <summary>The guides this teacher no longer wants to see.</summary>
+    public Guide HiddenGuides { get; set; }
+}
+
+/// <summary>The guided discovery of a feature. A new one takes the next power of two: they are kept together in one number.</summary>
+[Flags]
+public enum Guide
+{
+    None = 0,
+    Dictation = 1,
+    Classroom = 2
 }
 
 /// <summary>Teachers who share their classes with the person heading their school.</summary>
@@ -95,6 +107,9 @@ public sealed class Classroom
     public SchoolLevel Level { get; set; }
     public required string TeacherId { get; set; }
     public ApplicationUser? Teacher { get; set; }
+
+    /// <summary>The class of invented pupils given to practice. Only its teacher sees it, and it counts in no result.</summary>
+    public bool IsExample { get; set; }
     public List<Student> Students { get; } = [];
     public List<Assignment> Assignments { get; } = [];
 }
