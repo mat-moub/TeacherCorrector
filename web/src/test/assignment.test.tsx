@@ -15,6 +15,7 @@ function open(unassigned: UnassignedCopy[], deduce: () => Response = () => json(
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
     if (init.method !== 'GET') sent.push({ url, body: typeof init.body === 'string' ? JSON.parse(init.body) : undefined })
+    if (init.method === 'DELETE') { left = left.map(c => ({ ...c, reading: 'Failed' })); return new Response(null, { status: 204 }) }
     if (url.endsWith('/student')) { left = []; return json({ studentId: 2 }) }
     if (url.endsWith('/reference-text')) return deduce()
     if (url.endsWith('/photo')) return json({ text: 'Lu sur la photo.' })
@@ -38,6 +39,14 @@ it('gives a copy to the suggested pupil', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Attribuer la copie' }))
   await waitFor(() => expect(screen.queryByText('1 copie à attribuer')).not.toBeInTheDocument())
   expect(sent).toEqual([{ url: '/api/copies/50/student', body: { studentId: 2 } }])
+})
+
+it('cancels the search for a name that takes too long', async () => {
+  const sent = open([{ ...waiting, firstName: null, lastName: null, suggestedStudentId: null, reading: 'Pending' }])
+  await userEvent.click(await screen.findByRole('button', { name: 'Annuler la lecture de la copie à attribuer 1' }))
+  expect(await screen.findByText('Copie non lue')).toBeInTheDocument()
+  expect(screen.queryByRole('button', { name: /Annuler la lecture/ })).not.toBeInTheDocument()
+  expect(sent).toEqual([{ url: '/api/copies/50/reading', body: undefined }])
 })
 
 it('gives a copy to a pupil added for it', async () => {

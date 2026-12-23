@@ -6,7 +6,7 @@ using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Reading;
 
-/// <summary>What a teacher can do with the readings: look at one, correct it, and ask for a failed one again.</summary>
+/// <summary>What a teacher can do with the readings: look at one, correct it, stop one, and ask for a failed one again.</summary>
 public sealed class PageReadingService(AppDbContext db, SchoolAccess access, GradingLock gradings)
 {
     public async Task<PageReadingDto> GetAsync(int pageId, CancellationToken ct)
@@ -31,6 +31,17 @@ public sealed class PageReadingService(AppDbContext db, SchoolAccess access, Gra
         reading.Lines = lines;
         page.ReadingStatus = request.IsChecked ? ReadingStatus.Checked : ReadingStatus.Done;
         await db.SaveChangesAsync(ct);
+    }
+
+    /// <summary>
+    /// Stops waiting for the pages of a copy that are not read yet: they count as not read, and can be asked again. A call
+    /// already sent goes to its end, but <see cref="PageReadingQueue"/> throws its answer away.
+    /// </summary>
+    public async Task CancelAsync(int copyId, CancellationToken ct)
+    {
+        if (!await access.Submissions.AnyAsync(s => s.Id == copyId, ct)) throw SchoolException.NotFound();
+        await access.Pages.Where(p => p.SubmissionId == copyId && p.ReadingStatus == ReadingStatus.Pending)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingStatus, ReadingStatus.Failed), ct);
     }
 
     public async Task RetryAsync(int assignmentId, int studentId, CancellationToken ct)

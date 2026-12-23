@@ -192,6 +192,8 @@ export const api = {
     request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading`, input),
   approveGrading: (assignmentId: number, studentId: number) => request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
   reopenGrading: (assignmentId: number, studentId: number) => request<Grading>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
+  /** Stops waiting for the pages not read yet: the copy then shows as failed, and can be read again. */
+  cancelReading: (copyId: number) => request<void>('DELETE', `copies/${copyId}/reading`),
   retryReading: (assignmentId: number, studentId: number) => request<void>('POST', `assignments/${assignmentId}/students/${studentId}/reading`),
 }
 

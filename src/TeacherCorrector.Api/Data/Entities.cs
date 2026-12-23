@@ -72,7 +72,7 @@ public enum SubmissionStatus
     Received
 }
 
-/// <summary>Where the reading of a page stands. A page waiting or being read is pending, a checked one was approved by the teacher.</summary>
+/// <summary>Where the reading of a page stands. A page waiting or being read is pending, one given up or cancelled by the teacher is failed, a checked one was approved by the teacher.</summary>
 public enum ReadingStatus
 {
     Pending,
