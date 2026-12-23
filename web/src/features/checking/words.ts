@@ -6,7 +6,11 @@ import type { Spot } from '../../components/spot'
 export interface Word extends ReadWord { id: number }
 export type Lines = Word[][]
 
-const sure = (id: number, text: string, place?: Place): Word => ({ id, text, alternative: null, isDoubtful: false, isSetAside: false, place })
+const sure = (id: number, text: string, place?: Place, wasDoubtful?: boolean): Word => ({ id, text, alternative: null, isDoubtful: false, isSetAside: false, place, wasDoubtful })
+/** Remembers the doubt: the teacher may want to come back to the word. */
+const settle = (word: Word): Word => ({ ...word, isDoubtful: false, wasDoubtful: word.isDoubtful || word.wasDoubtful })
+/** Keeps what the text replaces, to be chosen again. */
+const rewrite = (word: Word, text: string): Word => text === word.text ? settle(word) : { ...settle(word), text, alternative: word.text }
 const split = (text: string) => text.split(/\s+/).filter(Boolean)
 
 export function numberWords(lines: ReadWord[][]): Lines {
@@ -24,15 +28,18 @@ export const countSetAside = (lines: Lines) => lines.flat().filter(w => w.isSetA
 /** Puts back in the text a word that was taken for something else. */
 export const putBack = (lines: Lines, id: number): Lines => lines.map(line => line.map(w => w.id === id ? { ...w, isSetAside: false } : w))
 
-export const keepAll = (lines: Lines): Lines => lines.map(line => line.map(w => isToSettle(w) ? sure(w.id, w.text, w.place) : w))
+export const keepAll = (lines: Lines): Lines => lines.map(line => line.map(w => isToSettle(w) ? settle(w) : w))
 
 /** Erases the pupil's words of a line; those set aside stay there. */
 export const removeLine = (lines: Lines, id: number): Lines =>
   lines.map(line => line.some(w => w.id === id) ? line.filter(w => w.isSetAside) : line).filter(line => line.length > 0)
 
 /** What the pupil really wrote: several words when the readers had joined them, nothing to erase the word. */
-export const replaceWord = (lines: Lines, id: number, text: string): Lines => edit(lines, id, (word, fresh) =>
-  split(text).map((part, i) => sure(i === 0 ? id : fresh + i, part, word.place)))
+export const replaceWord = (lines: Lines, id: number, text: string): Lines => edit(lines, id, (word, fresh) => {
+  const parts = split(text)
+  if (parts.length === 1) return [rewrite(word, parts[0])]
+  return parts.map((part, i) => sure(i === 0 ? id : fresh + i, part, word.place, settle(word).wasDoubtful))
+})
 
 export const addAfter = (lines: Lines, id: number, text: string): Lines => edit(lines, id, (word, fresh) =>
   [word, ...split(text).map((part, i) => sure(fresh + i, part))])

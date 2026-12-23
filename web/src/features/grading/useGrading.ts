@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
-import type { Grading, GradingInput, Mistake } from '../../api'
+import type { GradedWord, Grading, GradingInput, Mistake } from '../../api'
 
 const hasUnknown = (grading: Grading) => grading.words.some(w => w.mistake?.category === null)
 
@@ -44,10 +44,14 @@ export function useGrading(assignmentId: number, studentId: number, proposed: Gr
     try {
       const answer = await api.classifyMistakes(assignmentId, studentId)
       await saves.current
-      // Only the categories: the teacher may have changed the rest meanwhile.
+      // Only the categories, and of the same words: the teacher may have changed the rest meanwhile.
+      const categoryOf = (word: GradedWord, position: number) => {
+        const answered = answer.words[position]
+        return answered?.written === word.written && answered.expected === word.expected ? answered.mistake?.category ?? null : null
+      }
       show({
         ...latest.current,
-        words: latest.current.words.map((w, i) => w.mistake?.category === null ? { ...w, mistake: { ...w.mistake, category: answer.words[i]?.mistake?.category ?? null } } : w),
+        words: latest.current.words.map((w, i) => w.mistake?.category === null ? { ...w, mistake: { ...w.mistake, category: categoryOf(w, i) } } : w),
       })
     } catch (e) {
       setError((e as Error).message)
@@ -63,17 +67,25 @@ export function useGrading(assignmentId: number, studentId: number, proposed: Gr
     void askCategories()
   }, [askCategories, proposed])
 
+  const retryCategories = () => {
+    setClassifying(true)
+    void askCategories()
+  }
+
+  /** Returns the words of the new grading, or nothing when the correction is refused. */
+  const rewriteWord = async (position: number, formerText: string, text: string) => {
+    if (!await send(() => api.rewriteWord(assignmentId, studentId, position, formerText, text))) return undefined
+    if (hasUnknown(latest.current)) retryCategories()
+    return latest.current.words
+  }
+
   return {
-    grading, classifying, error,
+    grading, classifying, error, rewriteWord, retryCategories,
     hasUnknown: hasUnknown(grading),
     changeMistake: (position: number, mistake: Mistake) => change({ mistakes: [{ ...mistake, position }] }),
     changeLength: (length: number) => change({ length }),
     changeCare: (hasCareBonus: boolean) => change({ hasCareBonus }),
     approve: () => send(() => api.approveGrading(assignmentId, studentId)),
     reopen: () => send(() => api.reopenGrading(assignmentId, studentId)),
-    retryCategories: () => {
-      setClassifying(true)
-      void askCategories()
-    },
   }
 }

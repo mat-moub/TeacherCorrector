@@ -9,7 +9,7 @@ public sealed record PageReadingDto(ReadingStatus Status, IReadOnlyList<IReadOnl
 
 /// <summary>A word as the teacher leaves it: still doubtful while they have not looked at it.</summary>
 public sealed record WordRequest([Required, StringLength(100), RegularExpression(@"\S+")] string Text, [StringLength(100)] string? Alternative, bool IsDoubtful, bool IsSetAside = false,
-    PlaceRequest? Place = null);
+    PlaceRequest? Place = null, bool WasDoubtful = false);
 
 /// <summary>Where the word is on the photo, sent back as it was received.</summary>
 public sealed record PlaceRequest([Range(0, 1)] double Left, [Range(0, 1)] double Top, [Range(0, 1)] double Width, [Range(0, 1)] double Height)

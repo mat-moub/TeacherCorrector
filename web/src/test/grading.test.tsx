@@ -5,6 +5,7 @@ import { expect, it, vi } from 'vitest'
 import App from '../App'
 import type { Copy, CopyScore, GradedWord, Grading, GradingInput, MistakeCategory } from '../api'
 import { findSpot } from '../features/grading/findSpot'
+import { nextUncertain, uncertainWords } from '../features/grading/uncertainWords'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const copy = (studentId: number, score: CopyScore | null): Copy => ({ copyId: studentId * 100, studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading: 'Checked', score, pageIds: [studentId * 10] })
@@ -12,21 +13,25 @@ const copy = (studentId: number, score: CopyScore | null): Copy => ({ copyId: st
 function proposal(category: MistakeCategory | null, change: Partial<Grading> = {}): Grading {
   return {
     words: [
-      { written: 'Le', expected: 'Le', mistake: null, isWithinLength: true, spot: null },
-      { written: 'cha', expected: 'chat', mistake: { category, isCounted: true }, isWithinLength: true, spot: null },
-      { written: null, expected: 'dort', mistake: { category: 'Missing', isCounted: false }, isWithinLength: true, spot: null },
+      { written: 'Le', expected: 'Le', mistake: null, isWithinLength: true, spot: null, reading: null },
+      { written: 'cha', expected: 'chat', mistake: { category, isCounted: true }, isWithinLength: true, spot: null, reading: null },
+      { written: null, expected: 'dort', mistake: { category: 'Missing', isCounted: false }, isWithinLength: true, spot: null, reading: null },
     ],
     outside: ['Dictée'], textWords: 3, length: 3, hasCareBonus: false, countedMistakes: 1, score: 13.3, maxScore: 20, percent: 67, isApproved: false, ...change,
   }
 }
 
 /** Opens the grading of a copy. `classify` answers for the chat model; what the teacher saves is returned. */
-function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/correction', first?: { proposed: Grading; pageIds: number[] }) {
+function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/correction', first?: { proposed: Grading; pageIds: number[]; rewrite?: (position: number, formerText: string, text: string) => Response }) {
   const saved: GradingInput[] = []
   const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
     if (url.endsWith('/categories')) return classify()
+    if (url.includes('/grading/words/')) {
+      const { text, formerText } = JSON.parse(init.body as string) as { text: string; formerText: string }
+      return first?.rewrite?.(Number(url.split('/').at(-1)), formerText, text) ?? new Response(null, { status: 404 })
+    }
     if (url.endsWith('/approval')) return json(proposal('Spelling', { isApproved: init.method === 'PUT' }))
     if (url.endsWith('/grading') && init.method === 'PUT') {
       const input = JSON.parse(init.body as string) as GradingInput
@@ -100,9 +105,57 @@ it('shows the chosen mistake on the photo of its page', async () => {
   expect(mark()).toBeNull()
 })
 
+const uncertain = (number: number, written: string, alternative: string | null, mistake: GradedWord['mistake'] = null): GradedWord =>
+  ({ written, expected: 'x', mistake, isWithinLength: true, spot: { pageId: 10, place: null }, reading: { numbers: [number], text: written, alternative, isUncertain: true } })
+
+it('goes through the words read with a doubt, and corrects them without leaving the grading', async () => {
+  const proposed = proposal('Spelling')
+  proposed.words = [uncertain(0, 'Le', null), ...proposed.words.slice(1), uncertain(2, 'cha', 'chat', { category: 'Spelling', isCounted: true }), uncertain(3, 'noir', null)]
+  const rewritten: unknown[] = []
+  open(async () => json(proposed), undefined, { proposed, pageIds: [10], rewrite: (...input) => {
+    rewritten.push(input)
+    const words = [...proposed.words]
+    // The correction takes a word away before those that are left to look at.
+    words.splice(2, 2, uncertain(2, 'chat', 'cha'))
+    return json({ ...proposed, words, score: 20 })
+  } })
+  expect(await screen.findByText('3 mots incertains à la lecture')).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Revoir les mots incertains' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Garder « Le »' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Choisir « chat »' }))
+  expect(await screen.findByText('20 / 20')).toBeInTheDocument()
+  expect(rewritten).toEqual([[3, 'cha', 'chat']])
+  await userEvent.click(screen.getByRole('button', { name: 'Garder « noir »' }))
+  expect(screen.queryByRole('region', { name: 'Mot choisi' })).not.toBeInTheDocument()
+})
+
+it('corrects the reading of a mistake, and says so when it is refused', async () => {
+  const proposed = proposal('Spelling')
+  proposed.words[1].reading = { numbers: [1], text: 'cha.', alternative: null, isUncertain: false }
+  open(async () => json(proposed), undefined, { proposed, pageIds: [10], rewrite: () => new Response(JSON.stringify({ detail: 'Panne.' }), { status: 409 }) })
+  await userEvent.click(await screen.findByRole('button', { name: /^« cha »/ }))
+  expect(screen.queryByText(/à la lecture/)).not.toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Corriger la lecture de ce mot' }))
+  const field = screen.getByLabelText('L’élève a écrit')
+  expect(field).toHaveValue('cha.')
+  await userEvent.type(field, 's{Enter}')
+  expect(await screen.findByRole('alert')).toHaveTextContent('Panne.')
+  expect(field).toHaveValue('cha.s')
+  await userEvent.click(screen.getByRole('button', { name: 'Fermer la lecture du mot' }))
+  expect(screen.getByRole('region', { name: 'Erreur choisie' })).toBeInTheDocument()
+})
+
+it('looks once at a word graded in two parts, and never at one already passed', () => {
+  const sure = proposal(null).words[0]
+  const both = [uncertain(4, 's’', null), uncertain(4, 'installe', null), uncertain(5, 'ici', null)]
+  expect(uncertainWords([sure, ...both])).toEqual([1, 3])
+  expect(nextUncertain(both, 0, [uncertain(4, 'sin', null), uncertain(5, 'stalle', null), uncertain(6, 'ici', null)])).toBe(2)
+  expect(nextUncertain(both, 2, both)).toBeUndefined()
+})
+
 it('looks for a forgotten word between its neighbours, on the page of the one before', () => {
   const place = { left: 0.25, top: 0.25, width: 0.125, height: 0.125 }
-  const word = (spot: GradedWord['spot']): GradedWord => ({ written: spot && 'x', expected: 'x', mistake: null, isWithinLength: true, spot })
+  const word = (spot: GradedWord['spot']): GradedWord => ({ written: spot && 'x', expected: 'x', mistake: null, isWithinLength: true, spot, reading: null })
   const next = { ...place, left: 0.5 }
   expect(findSpot([word({ pageId: 1, place }), word(null), word({ pageId: 1, place: next })], 1))
     .toEqual({ pageId: 1, spot: { place: { ...place, width: 0.375 }, isExact: false } })

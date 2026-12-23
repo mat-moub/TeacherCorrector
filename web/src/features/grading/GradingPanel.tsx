@@ -1,14 +1,16 @@
-import { ArrowClockwise, Check, HourglassMedium, LockOpen, SealCheck } from '@phosphor-icons/react'
+import { ArrowClockwise, Check, Eye, HourglassMedium, LockOpen, SealCheck, X } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Grading } from '../../api'
 import { Field } from '../../components/fields'
-import { Button, ErrorNote, Extra, Working } from '../../components/ui'
+import { Button, ErrorNote, Extra, ToolButton, Working } from '../../components/ui'
 import { count, formatScore } from '../../format'
+import { WordEditor } from '../checking/WordEditor'
 import { CheckField } from './CheckField'
-import { findSpot } from './findSpot'
 import type { PageSpot } from './findSpot'
 import { GradedText } from './GradedText'
 import { MistakeEditor } from './MistakeEditor'
+import { uncertainWords } from './uncertainWords'
+import { useChosenWord } from './useChosenWord'
 import { useGrading } from './useGrading'
 
 interface Props {
@@ -22,8 +24,8 @@ interface Props {
 
 /** The proposed grading of a dictation, which the teacher adjusts, then approves. */
 export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved }: Props) {
-  const { grading, classifying, hasUnknown, error, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
-  const [selected, setSelected] = useState<number>()
+  const { grading, classifying, hasUnknown, error, rewriteWord, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
+  const { selected, isRereading, rewriting, select, reread, rereadUncertain, stopRereading, settle } = useChosenWord(grading.words, rewriteWord, onLook)
   const [busy, setBusy] = useState(false)
   const locked = grading.isApproved
   const finish = async () => {
@@ -31,15 +33,12 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
     if (await approve()) await onApproved()
     setBusy(false)
   }
-  const select = (position: number) => {
-    const next = position === selected ? undefined : position
-    setSelected(next)
-    onLook(next === undefined ? undefined : findSpot(grading.words, next))
-  }
+  const uncertain = uncertainWords(grading.words).length
   const word = selected === undefined ? undefined : grading.words[selected]
   const forgotten = grading.words.filter(w => w.isWithinLength && w.mistake?.category === 'Missing').length
   return (
-    <div>
+    // While a word is being corrected, the others may move: nothing else can be changed.
+    <div inert={rewriting}>
       <div className="mb-4 border-b border-violet pb-3">
         <div className="flex flex-wrap items-center justify-between gap-x-4">
           <p aria-live="polite"><b className="font-school text-3xl">{formatScore(grading.score)} / {grading.maxScore}</b> <span className="text-lg text-pencil">({grading.percent} %)</span></p>
@@ -47,6 +46,12 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
         </div>
         <p className="mt-1">{count(grading.length, 'mot')}, {count(grading.countedMistakes, 'erreur comptée', 'erreurs comptées')}{grading.hasCareBonus ? ', +1 pour le soin' : ''}</p>
         {forgotten > 0 && <p className="mt-1 font-semibold text-alert">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
+        {uncertain > 0 && !locked && (
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            <p>{count(uncertain, 'mot incertain', 'mots incertains')} à la lecture</p>
+            <Button aria-label="Revoir les mots incertains" onClick={rereadUncertain}><Eye size={20} aria-hidden />Revoir</Button>
+          </div>
+        )}
       </div>
       <ErrorNote>{error}</ErrorNote>
       {classifying && <output className="mb-3 block text-pencil"><Working>Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</Working></output>}
@@ -56,8 +61,14 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
           <Button onClick={retryCategories}><ArrowClockwise size={20} aria-hidden />Réessayer</Button>
         </div>
       )}
-      <GradedText words={grading.words} selected={selected} onSelect={select} />
-      {word?.mistake && selected !== undefined && <MistakeEditor word={word} mistake={word.mistake} locked={locked} onChange={m => changeMistake(selected, m)} />}
+      <GradedText words={grading.words} selected={selected} canReread={!locked} onSelect={select} />
+      {word?.reading && isRereading && selected !== undefined && (
+        <WordEditor key={`${selected} ${word.reading.text}`} word={word.reading} busy={rewriting} onReplace={text => void settle(selected, word.reading!.text, text)}
+          tools={<ToolButton label="Fermer la lecture du mot" icon={<X size={22} aria-hidden />} onClick={stopRereading}>Fermer</ToolButton>} />
+      )}
+      {word?.mistake && !isRereading && selected !== undefined && (
+        <MistakeEditor word={word} mistake={word.mistake} locked={locked} onChange={m => changeMistake(selected, m)} onReread={() => reread(selected)} />
+      )}
       {grading.outside.length > 0 && <p className="mt-4 text-sm text-pencil">Hors de la dictée, non corrigé : {grading.outside.join(' ')}</p>}
       <div className="mt-6 grid gap-3 border-t border-rule pt-4">
         <LengthField key={grading.length} length={grading.length} max={grading.textWords} disabled={locked} onChange={changeLength} />

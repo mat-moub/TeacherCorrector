@@ -41,8 +41,8 @@ export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn:
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
 /** Where something is on a photo, in fractions of its width and height. */
 export interface Place { left: number; top: number; width: number; height: number }
-/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when only the second reader saw the word, and on pages read before places existed. */
-export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place }
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when only the second reader saw the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean }
 export interface PageReading { status: ReadingStatus; lines: ReadWord[][] }
 /** Only proposed until the teacher approves it. */
 export interface CopyScore { value: number; isApproved: boolean }
@@ -56,8 +56,10 @@ export interface AssignmentDetail { assignment: Assignment; referenceText: strin
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
 export interface Mistake { category: MistakeCategory | null; isCounted: boolean }
-/** `written` is null for a forgotten word, `expected` for an added one. `spot` tells where the word is on the photos: its place is null when only the page is known. */
-export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean; spot: { pageId: number; place: Place | null } | null }
+/** What was read for a graded word, with its punctuation. `numbers`: which words of the page. `alternative`: what else was read there. `isUncertain`: the readers disagreed, before the teacher settled it. */
+export interface WordReading { numbers: number[]; text: string; alternative: string | null; isUncertain: boolean }
+/** `written` is null for a forgotten word, `expected` for an added one. `spot` tells where the word is on the photos: its place is null when only the page is known. `reading` is null for a forgotten word, and in the gradings made before it was kept. */
+export interface GradedWord { written: string | null; expected: string | null; mistake: Mistake | null; isWithinLength: boolean; spot: { pageId: number; place: Place | null } | null; reading: WordReading | null }
 export interface Grading {
   words: GradedWord[]; outside: string[]; textWords: number; length: number; hasCareBonus: boolean
   countedMistakes: number; score: number; maxScore: number; percent: number; isApproved: boolean
@@ -190,6 +192,9 @@ export const api = {
   classifyMistakes: (assignmentId: number, studentId: number) => request<Grading>('POST', `assignments/${assignmentId}/students/${studentId}/grading/categories`),
   saveGrading: (assignmentId: number, studentId: number, input: GradingInput) =>
     request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading`, input),
+  /** Corrects what was read for a word. The words after it can move. `formerText`: what the teacher had in front of them. */
+  rewriteWord: (assignmentId: number, studentId: number, position: number, formerText: string, text: string) =>
+    request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/words/${position}`, { text, formerText }),
   approveGrading: (assignmentId: number, studentId: number) => request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
   reopenGrading: (assignmentId: number, studentId: number) => request<Grading>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
   /** Stops waiting for the pages not read yet: the copy then shows as failed, and can be read again. */

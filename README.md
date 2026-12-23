@@ -180,7 +180,8 @@ before places were kept show the photo alone; to have them, delete the page and 
 grading is shown in the same way, on the photo of its page; a forgotten word is framed between its neighbours.
 
 Every correction is saved at once. A page is approved only when no doubtful word is left; correcting an approved page
-puts it back to be checked.
+puts it back to be checked. The words that were doubtful stay marked once settled, with what else was read there. Pages
+settled before this was kept have none.
 
 ## Grading dictations
 
@@ -197,7 +198,11 @@ teacher reads the text over before saving it, because every score rests on it.
 - Forgotten words, punctuation and anything the teacher unticks are reported without counting.
 - Kinds: H homophone, O spelling, A agreement, C conjugation, M capital, P punctuation, I infinitive or past participle,
   N forgotten word.
-- Changing the dictated text, a page or its checked text removes the grading, which is prepared again from the new text.
+- The words that were doubtful are marked in the grading, right ones included. The teacher goes through them, or corrects
+  the reading of any mistake, without leaving it: the copy is compared again, the page stays approved, and what they chose
+  for the other words is kept. Gradings prepared before this existed do not offer it.
+- Any other change to the dictated text, a page or its checked text removes the grading, which is prepared again from the
+  new text.
 - Approving a score makes it final. Its text, pages, dictated text and scale are then refused any change until the teacher
   reopens it. Deleting the assignment or the pupil stays possible.
 

@@ -18,7 +18,7 @@ export function PersonalData() {
       <Part title="Ce qui est gardé">
         <ul className="grid list-disc gap-1 pl-5">
           <li>Pour vous : votre nom, votre adresse e-mail et votre mot de passe, sous une forme qui ne permet pas de le lire.</li>
-          <li>Pour chaque élève : son nom, les photos de ses copies, le texte lu, ses erreurs et ses notes.</li>
+          <li>Pour chaque élève : son nom, les photos de ses copies, le texte lu et les mots difficiles à lire, ses erreurs et ses notes.</li>
         </ul>
         <p>Ces données servent à corriger les copies et à suivre la classe.</p>
       </Part>

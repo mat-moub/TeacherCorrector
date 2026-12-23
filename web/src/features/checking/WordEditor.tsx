@@ -1,31 +1,34 @@
 import { Check, Eraser, Lightbulb, Plus, Trash, X } from '@phosphor-icons/react'
-import { useEffect, useRef, useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import type { FormEvent, ReactNode } from 'react'
 import { Field } from '../../components/fields'
 import { Button, Dock, ToolButton } from '../../components/ui'
 import type { Word } from './words'
 
 interface Props {
-  word: Word
+  word: Pick<Word, 'text' | 'alternative'>
   onReplace: (text: string) => void
-  onAdd: (text: string) => void
-  onRemoveLine: () => void
-  /** Shown with the tools of the word. */
-  undo: ReactNode
+  /** Without them, only the word itself can be changed. */
+  onAdd?: (text: string) => void
+  onRemoveLine?: () => void
+  /** The tools of the screen, shown with those of the word. */
+  tools: ReactNode
+  /** The change is being saved. */
+  busy?: boolean
 }
 
 /** Settles one word: keep it, take what the second reader saw, or type what the pupil wrote. */
-export function WordEditor({ word, onReplace, onAdd, onRemoveLine, undo }: Props) {
+export function WordEditor({ word, onReplace, onAdd, onRemoveLine, tools, busy }: Props) {
   const [adding, setAdding] = useState(false)
   const [text, setText] = useState(word.text)
   const confirm = useRef<HTMLButtonElement>(null)
-  // Enter keeps the word and moves to the next doubt; a focused field would open the keyboard on a phone.
-  useEffect(() => confirm.current?.focus({ preventScroll: true }), [])
+  // Enter keeps the word and moves to the next doubt; a focused field would open the keyboard on a phone. Focused as soon as it is shown: a key pressed at once is not lost.
+  useLayoutEffect(() => confirm.current?.focus({ preventScroll: true }), [])
   const isKept = !adding && text === word.text
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!text.trim()) return
-    if (adding) onAdd(text)
+    if (adding) onAdd?.(text)
     else onReplace(text)
   }
   return (
@@ -42,10 +45,10 @@ export function WordEditor({ word, onReplace, onAdd, onRemoveLine, undo }: Props
                 </Button>
               )}
               <div className="flex">
-                {undo}
-                <ToolButton label="Ajouter un mot après" icon={<Plus size={22} aria-hidden />} onClick={() => { setAdding(true); setText('') }}>Ajouter</ToolButton>
+                {tools}
+                {onAdd && <ToolButton label="Ajouter un mot après" icon={<Plus size={22} aria-hidden />} onClick={() => { setAdding(true); setText('') }}>Ajouter</ToolButton>}
                 <ToolButton label="Effacer le mot" icon={<Eraser size={22} aria-hidden />} className="text-margin hover:text-margin" onClick={() => onReplace('')}>Effacer</ToolButton>
-                <ToolButton label="Effacer toute la ligne" icon={<Trash size={22} aria-hidden />} className="text-margin hover:text-margin" onClick={onRemoveLine}>Ligne</ToolButton>
+                {onRemoveLine && <ToolButton label="Effacer toute la ligne" icon={<Trash size={22} aria-hidden />} className="text-margin hover:text-margin" onClick={onRemoveLine}>Ligne</ToolButton>}
               </div>
             </>
           )}
@@ -55,7 +58,7 @@ export function WordEditor({ word, onReplace, onAdd, onRemoveLine, undo }: Props
           <Field key={String(adding)} label={adding ? `Mot après «\u00a0${word.text}\u00a0»` : 'L’élève a écrit'} value={text} maxLength={100} autoFocus={adding}
             autoComplete="off" autoCapitalize="off" autoCorrect="off" spellCheck={false} onChange={e => setText(e.target.value)} />
         </div>
-        <Button ref={confirm} type="submit" tone="primary" className="min-w-32" disabled={!text.trim()} aria-label={isKept ? `Garder « ${word.text} »` : undefined}>
+        <Button ref={confirm} type="submit" tone="primary" className="min-w-32" busy={busy} disabled={!text.trim()} aria-label={isKept ? `Garder « ${word.text} »` : undefined}>
           <Check size={20} weight="bold" aria-hidden />{adding ? 'Ajouter' : isKept ? 'Garder' : 'Corriger'}
         </Button>
       </form>

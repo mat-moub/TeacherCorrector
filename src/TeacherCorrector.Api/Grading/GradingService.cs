@@ -5,13 +5,14 @@ using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Guides;
+using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Grading;
 
 /// <summary>Proposes the grading of a dictation, then keeps what the teacher changes in it.</summary>
 public sealed partial class GradingService(AppDbContext db, SchoolAccess access, IMistakeClassifier classifier, IOptions<FoundryOptions> options,
-    CreditService credits, ILogger<GradingService> logger)
+    CreditService credits, GradingLock approved, ILogger<GradingService> logger)
 {
     /// <summary>The grading of a copy, prepared the first time.</summary>
     public async Task<GradingDto> ProposeAsync(int assignmentId, int studentId, CancellationToken ct)
@@ -59,6 +60,27 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
         return ToDto(grading, copy.Assignment!.MaxScore);
     }
 
+    /// <summary>
+    /// Corrects what was read for a word, without leaving the grading: the copy is compared again, and the teacher's choices
+    /// on the other words are kept.
+    /// </summary>
+    public async Task<GradingDto> RewriteWordAsync(int assignmentId, int studentId, int position, WordRewriteRequest request, CancellationToken ct)
+    {
+        var copy = await FindCopyAsync(assignmentId, studentId, ct);
+        await approved.CheckAsync(g => g.SubmissionId == copy.Id, ct);
+        var grading = await FindGradingAsync(copy, ct);
+        var former = Read(grading);
+        // A correction moves the words after it: a position alone could name another word by now.
+        if (former.Words.ElementAtOrDefault(position) is not { Spot: { } spot, Reading: { } reading } || reading.Text != request.FormerText) throw TextChanged();
+
+        var pages = await PagesAsync(copy, ct);
+        var pageReading = pages.Single(p => p.Id == spot.PageId).Reading!;
+        pageReading.Lines = ReadingText.Rewrite(pageReading.Lines, reading.Numbers, request.Text);
+        Write(grading, Compare(pages, copy.Assignment!.ReferenceText).WithChoicesOf(former));
+        await db.SaveChangesAsync(ct);
+        return ToDto(grading, copy.Assignment.MaxScore);
+    }
+
     /// <summary>Makes the score final, or opens it again.</summary>
     public async Task<GradingDto> SetApprovalAsync(int assignmentId, int studentId, bool isApproved, CancellationToken ct)
     {
@@ -81,7 +103,9 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
 
     private async Task<CopyGrading> FindGradingAsync(Submission copy, CancellationToken ct) =>
         await db.CopyGradings.SingleOrDefaultAsync(g => g.SubmissionId == copy.Id, ct)
-            ?? throw SchoolException.Conflict("Le texte a changé depuis cette correction. Rechargez la page.");
+            ?? throw TextChanged();
+
+    private static SchoolException TextChanged() => SchoolException.Conflict("Le texte a changé depuis cette correction. Rechargez la page.");
 
     private async Task<CopyGrading> StartAsync(Submission copy, CancellationToken ct)
     {
@@ -104,15 +128,22 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     {
         var length = DictationText.CountWords(copy.Assignment!.ReferenceText);
         if (length == 0) throw SchoolException.Conflict("Ajoutez d'abord le texte dicté au devoir.");
-        var pages = await db.SubmissionPages.Where(p => p.SubmissionId == copy.Id).OrderBy(p => p.Number).Select(p => new { p.Id, p.Reading!.Lines }).ToListAsync(ct);
-        var dictation = DictationComparison.Compare(WrittenPart.Split(pages.Select(p => (p.Id, p.Lines))), copy.Assignment.ReferenceText);
+        var grading = new CopyGrading { SubmissionId = copy.Id, Dictation = "", Length = length };
+        Write(grading, Compare(await PagesAsync(copy, ct), copy.Assignment.ReferenceText));
+        return grading;
+    }
+
+    private Task<List<SubmissionPage>> PagesAsync(Submission copy, CancellationToken ct) =>
+        db.SubmissionPages.Include(p => p.Reading).Where(p => p.SubmissionId == copy.Id).OrderBy(p => p.Number).ToListAsync(ct);
+
+    private static ComparedDictation Compare(IEnumerable<SubmissionPage> pages, string referenceText)
+    {
+        var dictation = DictationComparison.Compare(WrittenPart.Split(pages.Select(p => (p.Id, p.Reading!.Lines))), referenceText);
 
         // Forgotten words do not count: without this, an empty copy would get the best score.
         if (!dictation.Words.Any(w => w.Written is not null && w.Expected is not null))
             throw SchoolException.Conflict("Aucun mot de cette copie ne correspond au texte dicté. Vérifiez le texte du devoir et la lecture de la copie.");
-        var grading = new CopyGrading { SubmissionId = copy.Id, Dictation = "", Length = length };
-        Write(grading, dictation);
-        return grading;
+        return dictation;
     }
 
     /// <summary>Without an answer the categories stay empty: the teacher can choose them, and the score is the same.</summary>
@@ -134,7 +165,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
 
     /// <summary>Unless the teacher chose one, or the text changed while the model was answering.</summary>
     private static GradedWord WithCategory(GradedWord word, GradedWord? classified) =>
-        word.Mistake is { Category: null } mistake && classified is not null && (word.Written, word.Expected) == (classified.Written, classified.Expected)
+        word.Mistake is { Category: null } mistake && classified is not null && word.HasSameTextAs(classified)
             ? word with { Mistake = mistake with { Category = classified.Mistake?.Category } }
             : word;
 
@@ -151,7 +182,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     private static GradingDto ToDto(CopyGrading grading, int maxScore)
     {
         var dictation = Read(grading);
-        var words = dictation.Words.Zip(DictationScore.WithinLength(dictation.Words, grading.Length), (w, within) => new GradedWordDto(w.Written, w.Expected, w.Mistake, within, w.Spot));
+        var words = dictation.Words.Zip(DictationScore.WithinLength(dictation.Words, grading.Length), (w, within) => new GradedWordDto(w.Written, w.Expected, w.Mistake, within, w.Spot, w.Reading));
         return new([.. words], dictation.Outside, TextWords(dictation), grading.Length, grading.HasCareBonus,
             DictationScore.CountedMistakes(dictation.Words, grading.Length), DictationScore.Score(grading.Points, grading.Length, maxScore),
             maxScore, DictationScore.Percent(grading.Points, grading.Length), grading.IsApproved);

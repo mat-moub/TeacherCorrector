@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReadWord } from '../../api'
 import type { Spot } from '../../components/spot'
 import { Button, Dock, ErrorNote, Extra, ToolButton } from '../../components/ui'
+import { uncertainClass } from '../../components/uncertainClass'
 import { inSightClass, useInSight } from '../../components/useInSight'
 import { count } from '../../format'
 import { useChecking } from './useChecking'
@@ -34,6 +35,11 @@ export function PageText({ pageId, read, onLook, onApproved }: Props) {
     setApproving(false)
   }
   const current = lines.flat().find(w => w.id === selected)
+  const replace = (word: Word, text: string) => {
+    // Looking again at a word changes nothing: saving would undo the approval of the page, and its grading.
+    if (!word.isDoubtful && text === word.text) select(undefined)
+    else change(replaceWord(lines, word.id, text))
+  }
   const undoTool = <ToolButton label="Annuler la dernière correction" icon={<ArrowCounterClockwise size={22} aria-hidden />} disabled={!canUndo} onClick={undo}>Annuler</ToolButton>
   return (
     <div>
@@ -52,6 +58,7 @@ export function PageText({ pageId, read, onLook, onApproved }: Props) {
             : <WordButton key={w.id} word={w} selected={w.id === selected} onSelect={() => select(w.id === selected ? undefined : w.id)} />)}
         </p>
       ))}
+      {doubts === 0 && lines.flat().some(w => w.wasDoubtful) && <p className="mt-4 text-pencil">Les mots soulignés en pointillé étaient incertains. Touchez un mot pour le reprendre.</p>}
       {setAside > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-pencil">
           <p>{count(setAside, 'mot écarté', 'mots écartés')} : nom, date, titre ou annotations.{showAll ? ' Touchez un mot barré pour le remettre dans le texte.' : ''}</p>
@@ -59,8 +66,8 @@ export function PageText({ pageId, read, onLook, onApproved }: Props) {
         </div>
       )}
       {current
-        ? <WordEditor key={current.id} word={current} undo={undoTool}
-            onReplace={text => change(replaceWord(lines, current.id, text))}
+        ? <WordEditor key={current.id} word={current} tools={undoTool}
+            onReplace={text => replace(current, text)}
             onAdd={text => change(addAfter(lines, current.id, text))}
             onRemoveLine={() => change(removeLine(lines, current.id))} />
         : (
@@ -86,9 +93,11 @@ function SetAsideWord({ word, onPutBack }: { word: Word; onPutBack: () => void }
 
 function WordButton({ word, selected, onSelect }: { word: Word; selected: boolean; onSelect: () => void }) {
   const ref = useInSight(selected)
-  const look = word.isDoubtful ? 'bg-margin-soft underline decoration-margin decoration-dashed underline-offset-4' : 'hover:bg-blotter'
+  const { look, note } = word.isDoubtful
+    ? { look: 'bg-margin-soft underline decoration-margin decoration-dashed underline-offset-4', note: ', à vérifier' }
+    : { look: `hover:bg-blotter ${word.wasDoubtful ? uncertainClass : ''}`, note: word.wasDoubtful ? ', déjà vérifié' : '' }
   return (
-    <button ref={ref} type="button" aria-pressed={selected} aria-label={word.isDoubtful ? `${word.text}, à vérifier` : word.text} onClick={onSelect}
+    <button ref={ref} type="button" aria-pressed={selected} aria-label={word.text + note} onClick={onSelect}
       className={`min-h-10 rounded px-1.5 font-school text-lg ${inSightClass} ${look} ${selected ? 'ring-2 ring-ink' : ''}`}>
       {word.text}
     </button>

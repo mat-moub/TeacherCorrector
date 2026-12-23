@@ -17,7 +17,7 @@ import { PageText } from './PageText'
 /** Where the teacher compares a copy with what was read on it, one page at a time. */
 export function CheckCopy() {
   const params = useParams()
-  const [search] = useSearchParams()
+  const [search, setSearch] = useSearchParams()
   const navigate = useNavigate()
   const id = Number(params.id)
   const studentId = Number(params.studentId)
@@ -26,13 +26,17 @@ export function CheckCopy() {
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
 
   const back = `/devoirs/${id}`
+  const grading = `${back}/copies/${studentId}/correction`
+  const isFromGrading = search.get('retour') === 'correction'
   const copy = data.copies.find(c => c.studentId === studentId)
   const page = Math.max(1, Number(search.get('page')) || 1)
   const pageId = copy?.pageIds[page - 1]
   if (!copy || pageId === undefined) return <Empty title="Page introuvable" action={<Link to={back} className={buttonClass()}><ArrowLeft size={20} aria-hidden />Retour au devoir</Link>}>Cette copie n'a pas cette page. Elle a peut-être été supprimée.</Empty>
 
+  const turnTo = (next: number) => setSearch(current => { current.set('page', String(next)); return current })
   const goOn = async () => {
-    if (page < copy.pageIds.length) return navigate(`?page=${page + 1}`)
+    if (page < copy.pageIds.length) return turnTo(page + 1)
+    if (isFromGrading) return navigate(grading)
     // Loaded again: other copies were read, or checked, in the meantime. The assignment page shows what is left.
     const copies = await api.assignment(id).then(d => d.copies, () => [])
     const next = nextCopy(copies, studentId, isToCheck)
@@ -41,16 +45,16 @@ export function CheckCopy() {
   }
   return (
     <>
-      <PageHead title={fullName(copy)} note={data.assignment.title} back={{ to: back, label: 'Retour au devoir' }}>
+      <PageHead title={fullName(copy)} note={data.assignment.title} back={isFromGrading ? { to: grading, label: 'Retour à la correction' } : { to: back, label: 'Retour au devoir' }}>
         {!copy.score?.isApproved && <Button onClick={() => setChoosing(true)}><UserSwitch size={20} aria-hidden /><Extra>Changer d’élève</Extra></Button>}
       </PageHead>
       {choosing && copy.copyId !== null && (
         <ChooseStudent copyId={copy.copyId} copies={data.copies} onClose={() => setChoosing(false)}
           onChosen={async chosen => { await reload(); await navigate(`${back}/copies/${chosen}?page=${page}`, { replace: true }) }} />
       )}
-      {copy.score?.isApproved && <p className="mb-4 rounded-md bg-blotter px-4 py-3">La note de cette copie est validée. Pour changer le texte, <Link className="font-semibold underline" to={`${back}/copies/${studentId}/correction`}>rouvrez d’abord la note</Link>.</p>}
+      {copy.score?.isApproved && <p className="mb-4 rounded-md bg-blotter px-4 py-3">La note de cette copie est validée. Pour changer le texte, <Link className="font-semibold underline" to={grading}>rouvrez d’abord la note</Link>.</p>}
       <CheckPage key={pageId} pageId={pageId} copy={copy} onApproved={async () => { await goOn() }}
-        pages={{ index: page - 1, count: copy.pageIds.length, onTurn: index => void navigate(`?page=${index + 1}`) }} />
+        pages={{ index: page - 1, count: copy.pageIds.length, onTurn: index => turnTo(index + 1) }} />
     </>
   )
 }
