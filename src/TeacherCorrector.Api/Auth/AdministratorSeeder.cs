@@ -13,7 +13,7 @@ public sealed class AdministratorSeeder(UserManager<ApplicationUser> users, Role
 
     public async Task SeedAsync()
     {
-        foreach (var role in new[] { Roles.Administrator, Roles.Teacher })
+        foreach (var role in new[] { Roles.Administrator, Roles.Teacher, Roles.Demo })
             if (!await roles.RoleExistsAsync(role)) Check(await roles.CreateAsync(new IdentityRole(role)));
 
         if ((await users.GetUsersInRoleAsync(Roles.Administrator)).Count > 0) return;

@@ -14,6 +14,12 @@ public sealed class CreditOptions
     /// <summary>What the teachers without a school may spend all together: anyone can sign up.</summary>
     public decimal CommonBudgetWithoutSchoolInEuros { get; set; } = 20;
 
+    /// <summary>What one trial without an account may spend.</summary>
+    public decimal DemoBudgetInEuros { get; set; } = 0.05m;
+
+    /// <summary>What the trials may spend all together, apart from the teachers: anyone can start one.</summary>
+    public decimal CommonDemoBudgetInEuros { get; set; } = 5;
+
     /// <summary>With the prices below, reading one page costs about one credit.</summary>
     public decimal EurosPerCredit { get; set; } = 0.005m;
     public decimal DocumentIntelligenceEurosPerThousandPages { get; set; } = 1.5m;

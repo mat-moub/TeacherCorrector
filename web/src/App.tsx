@@ -10,6 +10,10 @@ import { Login } from './features/accounts/Login'
 import { MessageLink } from './features/accounts/MessageLink'
 import { PersonalData } from './features/accounts/PersonalData'
 import { SignUp } from './features/accounts/SignUp'
+import { DemoLayout } from './features/demo/DemoLayout'
+import { demoOverPath } from './features/demo/demoOver'
+import { DemoPage } from './features/demo/DemoPage'
+import { DemoStart } from './features/demo/DemoStart'
 import { AssignmentPage } from './features/AssignmentPage'
 import { Assignments } from './features/Assignments'
 import { ClassroomPage } from './features/classroom/ClassroomPage'
@@ -30,13 +34,23 @@ export default function App() {
   const navigate = useNavigate()
   useEffect(() => {
     api.session().then(s => setSession(s ?? null)).catch((e: Error) => setError(e.message))
-    const signedOut = () => { followGuide(null); setSession(null) }
+  }, [])
+
+  const isDemo = session?.isDemo ?? false
+  useEffect(() => {
+    const signedOut = () => {
+      followGuide(null)
+      setSession(null)
+      // The time of the trial is over: signing in would not bring it back.
+      if (isDemo) void navigate(demoOverPath, { replace: true })
+    }
     window.addEventListener(signedOutEvent, signedOut)
     return () => window.removeEventListener(signedOutEvent, signedOut)
-  }, [])
+  }, [isDemo, navigate])
 
   const refreshSession = async () => setSession(await api.session() ?? null)
   const leave = () => { followGuide(null); setSession(null) }
+  const leaveDemo = () => { leave(); void navigate(demoOverPath, { replace: true }) }
   const signedInByLink = async () => { await refreshSession(); await navigate('/', { replace: true }) }
 
   if (error) return <main className="mx-auto grid max-w-md gap-4 p-8"><ErrorNote>{error}</ErrorNote><Button onClick={() => window.location.reload()}>Réessayer</Button></main>
@@ -55,7 +69,28 @@ export default function App() {
         {openPages}
         <Route path="inscription" element={<SignUp />} />
         <Route path="mot-de-passe-oublie" element={<ForgottenPassword />} />
+        <Route path="demo" element={<DemoStart onStarted={refreshSession} />} />
         <Route path="*" element={<Login onLogin={setSession} />} />
+      </Routes>
+    )
+  }
+  // A trial works on them too, for its one dictation.
+  const dictation = (
+    <>
+      <Route path="devoirs/:id" element={<AssignmentPage />} />
+      <Route path="devoirs/:id/copies/:studentId" element={<CheckCopy />} />
+      <Route path="devoirs/:id/copies/:studentId/correction" element={<GradeCopy />} />
+    </>
+  )
+  if (isDemo) {
+    return (
+      <Routes>
+        {openPages}
+        <Route element={<DemoLayout onEnded={leaveDemo} />}>
+          <Route path="demo" element={<DemoPage />} />
+          {dictation}
+          <Route path="*" element={<Navigate to="/demo" replace />} />
+        </Route>
       </Routes>
     )
   }
@@ -67,9 +102,7 @@ export default function App() {
         <Route path={guides.dictation.path} element={<DictationGuide />} />
         <Route path={guides.classroom.path} element={<ClassroomGuide />} />
         <Route path="devoirs" element={<Assignments />} />
-        <Route path="devoirs/:id" element={<AssignmentPage />} />
-        <Route path="devoirs/:id/copies/:studentId" element={<CheckCopy />} />
-        <Route path="devoirs/:id/copies/:studentId/correction" element={<GradeCopy />} />
+        {dictation}
         <Route path="envoi" element={<SendCopies />} />
         <Route path="classes" element={<Classrooms session={session} />} />
         <Route path="classes/:id" element={<ClassroomPage />} />

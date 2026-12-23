@@ -17,6 +17,7 @@ using Microsoft.Extensions.Hosting;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
 using TeacherCorrector.Api.Mail;
@@ -58,6 +59,15 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
     /// <summary>What each teacher may spend on AI in a week, in euros. The default is the one of the application.</summary>
     public decimal WeeklyBudget { get; init; } = 5;
 
+    /// <summary>Whether the application can be tried without an account.</summary>
+    public bool IsDemoOpen { get; init; } = true;
+
+    /// <summary>What the trials may spend together in a week, in euros. The default is the one of the application.</summary>
+    public decimal CommonDemoBudget { get; init; } = 5;
+
+    /// <summary>How many trials can exist at once. The default is the one of the application.</summary>
+    public int MaxOpenTrials { get; init; } = 20;
+
     public string StoragePath { get; } = Path.Combine(Path.GetTempPath(), "teachercorrector-tests", Guid.NewGuid().ToString("N"));
 
     /// <summary>A client with its own cookies, signed in when an address is given.</summary>
@@ -98,6 +108,13 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         return await scope.ServiceProvider.GetRequiredService<PageReadingQueue>().ReadNextAsync(ct);
     }
 
+    /// <summary>Erases the trials that are over, as the background worker does.</summary>
+    public async Task CleanDemoAsync()
+    {
+        await using var scope = Services.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<DemoCleaner>().DeleteEndedAsync(CancellationToken.None);
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         connection.Open();
@@ -112,6 +129,9 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         builder.UseSetting("OpenAI:ApiKey", ReadingKey);
         builder.UseSetting("Credits:WeeklyBudgetInEuros", WeeklyBudget.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("Credits:CommonBudgetWithoutSchoolInEuros", CommonBudget.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("Credits:CommonDemoBudgetInEuros", CommonDemoBudget.ToString(CultureInfo.InvariantCulture));
+        builder.UseSetting("Demo:IsOpen", IsDemoOpen.ToString());
+        builder.UseSetting("Demo:MaxOpenTrials", MaxOpenTrials.ToString(CultureInfo.InvariantCulture));
         builder.UseSetting("Mail:ApiKey", MailKey);
         builder.UseSetting("Mail:SenderAddress", "bonjour@site.test");
         builder.UseSetting("Mail:ContactAddress", "contact@site.test");
@@ -122,6 +142,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
             services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection).AddInterceptors(UnsavedReadings));
             services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(PageReadingWorker)));
+            services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(DemoCleaningWorker)));
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IMailSender>(Mailbox);
             // The fakes report their calls to the meter of the request, as the real clients do.

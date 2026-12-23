@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Foundry;
 using TeacherCorrector.Api.Grading;
 using TeacherCorrector.Api.Guides;
@@ -28,6 +29,7 @@ builder.Services.AddAiCredits(builder.Configuration);
 builder.Services.AddPageReading();
 builder.Services.AddGrading();
 builder.Services.AddGuides();
+builder.Services.AddDemo(builder.Configuration);
 
 builder.Services.AddExceptionHandler<SchoolExceptionHandler>();
 builder.Services.AddProblemDetails();

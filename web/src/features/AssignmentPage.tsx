@@ -1,4 +1,4 @@
-import { Camera, PencilSimple, Plus, SealCheck, Trash } from '@phosphor-icons/react'
+import { ArrowLeft, Camera, PencilSimple, Plus, SealCheck, Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, kindLabels, pageUrl } from '../api'
@@ -11,12 +11,14 @@ import { useLoad, useRefresh } from '../useLoad'
 import { AssignmentForm } from './AssignmentForm'
 import { CopyGrade } from './CopyGrade'
 import { CopyReading } from './CopyReading'
+import { useDemo } from './demo/demoContext'
 import { PageThumbs } from './PageThumbs'
 import { UnassignedCopies } from './UnassignedCopies'
 
 export function AssignmentPage() {
   const id = Number(useParams().id)
   const navigate = useNavigate()
+  const demo = useDemo()
   const { data, error, reload } = useLoad(() => api.assignment(id), String(id))
   const [open, setOpen] = useState<'edit' | 'delete'>()
   const [viewing, setViewing] = useState<Viewing>()
@@ -30,14 +32,22 @@ export function AssignmentPage() {
   return (
     <>
       <PageHead title={assignment.title} note={`${kindLabels[assignment.kind]}, ${assignment.classroomName}, ${formatDay(assignment.givenOn)}, noté sur ${assignment.maxScore}`}>
-        <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>
-        <Button tone="danger" onClick={() => setOpen('delete')}><Trash size={20} aria-hidden /><Extra>Supprimer</Extra></Button>
-        {!assignment.isExample && <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>}
+        {demo
+          ? <Link to="/demo" className={buttonClass()}><ArrowLeft size={20} aria-hidden /><span>Étapes <Extra>de l’essai</Extra></span></Link>
+          : (
+            <>
+              <Button onClick={() => setOpen('edit')}><PencilSimple size={20} aria-hidden /><Extra>Modifier</Extra></Button>
+              <Button tone="danger" onClick={() => setOpen('delete')}><Trash size={20} aria-hidden /><Extra>Supprimer</Extra></Button>
+            </>
+          )}
+        {!demo && !assignment.isExample && <Link to={`/envoi?devoir=${id}`} className={buttonClass('primary')}><Camera size={20} aria-hidden /><span>Envoyer <Extra>des copies</Extra></span></Link>}
       </PageHead>
       <ErrorNote>{error}</ErrorNote>
       {isReadingPaused && (
         <p role="status" className="mb-6 rounded-md bg-margin-soft px-4 py-3 text-alert">
-          La lecture des copies est en attente : il n’y a plus de crédit IA cette semaine. Elle reprendra lundi, ou dès que l’administrateur en attribue.
+          {demo
+            ? 'La lecture s’arrête ici : l’aide automatique prévue pour les essais est épuisée. Vous pouvez encore corriger les copies déjà lues.'
+            : 'La lecture des copies est en attente : il n’y a plus de crédit IA cette semaine. Elle reprendra lundi, ou dès que l’administrateur en attribue.'}
         </p>
       )}
       {beingRead > 0 && (
@@ -81,7 +91,7 @@ export function AssignmentPage() {
           </li>
         ))}
       </ul>
-      {viewing && <CopyViewer {...viewing} onDeleted={reload} onClose={() => setViewing(undefined)} />}
+      {viewing && <CopyViewer {...viewing} onDeleted={demo ? undefined : reload} onClose={() => setViewing(undefined)} />}
       {open === 'edit' && <AssignmentForm detail={data} classrooms={[]} onSaved={() => reload()} onClose={() => setOpen(undefined)} />}
       {open === 'delete' && (
         <ConfirmDialog title={`Supprimer « ${assignment.title} » ?`} confirm="Supprimer le devoir" onClose={() => setOpen(undefined)}
@@ -95,10 +105,11 @@ export function AssignmentPage() {
 
 interface Viewing { name: string; pageIds: number[]; page: number }
 
-function CopyViewer({ name, pageIds, page, onDeleted, onClose }: Viewing & { onDeleted: () => Promise<void>; onClose: () => void }) {
+/** Without `onDeleted`, the pages can only be looked at. */
+function CopyViewer({ name, pageIds, page, onDeleted, onClose }: Viewing & { onDeleted?: () => Promise<void>; onClose: () => void }) {
   const [index, setIndex] = useState(page)
   const [confirming, setConfirming] = useState(false)
-  if (confirming) {
+  if (confirming && onDeleted) {
     return (
       <ConfirmDialog title={`${name} : supprimer la page ${index + 1} ?`} confirm="Supprimer la page" onClose={onClose}
         onConfirm={async () => { await api.deletePage(pageIds[index]); await onDeleted() }}>
@@ -110,7 +121,7 @@ function CopyViewer({ name, pageIds, page, onDeleted, onClose }: Viewing & { onD
     <Dialog wide title={`${name}, page ${index + 1} sur ${pageIds.length}`} onClose={onClose}>
       <img src={pageUrl(pageIds[index])} alt={`${name}, page ${index + 1}`} className="mx-auto max-h-[65dvh] max-w-full" />
       <div className="mt-5 flex flex-wrap justify-between gap-2">
-        <Button tone="danger" onClick={() => setConfirming(true)}><Trash size={20} aria-hidden /><span>Supprimer <Extra>cette page</Extra></span></Button>
+        {onDeleted && <Button tone="danger" onClick={() => setConfirming(true)}><Trash size={20} aria-hidden /><span>Supprimer <Extra>cette page</Extra></span></Button>}
         {pageIds.length > 1 && <PageTurner index={index} count={pageIds.length} onTurn={setIndex} />}
       </div>
     </Dialog>

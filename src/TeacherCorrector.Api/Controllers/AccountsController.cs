@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Contracts;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Mail;
 using TeacherCorrector.Api.Services;
 
@@ -15,8 +16,8 @@ namespace TeacherCorrector.Api.Controllers;
 public sealed class AccountsController(RegistrationService registration, PasswordResetService passwords) : ControllerBase
 {
     [HttpGet("options")]
-    public AccountOptionsDto GetOptions([FromServices] IOptions<MailOptions> mail) =>
-        new(registration.IsOpen, passwords.IsAvailable, mail.Value.ContactAddress is { Length: > 0 } contact ? contact : null);
+    public AccountOptionsDto GetOptions([FromServices] IOptions<MailOptions> mail, [FromServices] DemoService demo) =>
+        new(registration.IsOpen, passwords.IsAvailable, mail.Value.ContactAddress is { Length: > 0 } contact ? contact : null, demo.IsOpen);
 
     [HttpPost]
     [EnableRateLimiting(RequestLimits.Messages)]

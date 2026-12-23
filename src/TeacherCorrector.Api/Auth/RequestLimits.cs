@@ -34,7 +34,7 @@ public static class RequestLimits
         RateLimitPartition.GetFixedWindowLimiter(NetworkOf(context.Connection.RemoteIpAddress), _ => new() { PermitLimit = permits, Window = window });
 
     /// <summary>One IPv6 connection owns a whole network, and could change address at every request.</summary>
-    private static string NetworkOf(IPAddress? address) => address switch
+    public static string NetworkOf(IPAddress? address) => address switch
     {
         null => "unknown",
         { IsIPv4MappedToIPv6: true } => address.MapToIPv4().ToString(),

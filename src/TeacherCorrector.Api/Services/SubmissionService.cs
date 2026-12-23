@@ -1,6 +1,8 @@
 using System.Linq.Expressions;
 using Microsoft.EntityFrameworkCore;
+using TeacherCorrector.Api.Auth;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Demo;
 using TeacherCorrector.Api.Grading;
 
 namespace TeacherCorrector.Api.Services;
@@ -8,7 +10,8 @@ namespace TeacherCorrector.Api.Services;
 public sealed record PageImage(Stream Content, string ContentType);
 
 /// <summary>Owns the copies: the rows in the database and the photographed pages in the store.</summary>
-public sealed class SubmissionService(AppDbContext db, SchoolAccess access, GradingLock gradings, IPageStore store, PhotoCheck photos, TimeProvider clock)
+public sealed class SubmissionService(AppDbContext db, SchoolAccess access, GradingLock gradings, IPageStore store, PhotoCheck photos, DemoQuota demo,
+    ICurrentUser current, TimeProvider clock)
 {
     /// <param name="photo">A seekable stream: its type is read from its first bytes before it is stored.</param>
     public async Task<int> AddPageAsync(int assignmentId, int studentId, Stream photo, CancellationToken ct)
@@ -16,6 +19,7 @@ public sealed class SubmissionService(AppDbContext db, SchoolAccess access, Grad
         await CheckStudentAsync(assignmentId, studentId, ct);
         await gradings.CheckAsync(g => g.Submission!.AssignmentId == assignmentId && g.Submission.StudentId == studentId, ct);
         var contentType = await photos.CheckAsync(photo, ct);
+        await demo.TakePhotoAsync(current.Id, ct);
         return (await StorePageAsync(await FindOrStartAsync(assignmentId, studentId, ct), photo, contentType, ct)).Id;
     }
 

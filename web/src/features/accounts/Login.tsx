@@ -31,6 +31,12 @@ export function Login({ onLogin }: { onLogin: (session: Session) => void }) {
           <Link to="/inscription" className={buttonClass()}>Créer un compte</Link>
         </div>
       )}
+      {options?.canTryDemo && (
+        <div className="mt-5 grid gap-3 border-t border-rule pt-6">
+          <p>Envie de voir d’abord ? Corrigez une dictée avec vos copies.</p>
+          <Link to="/demo" className={buttonClass()}>Essayer sans compte</Link>
+        </div>
+      )}
       {(options || error) && !(options?.canSignUp && options.canResetPassword) && (
         <p className="mt-6 text-sm text-pencil">{options?.canResetPassword ? 'Pas encore de compte ?' : 'Pas encore de compte, ou mot de passe oublié ?'} Adressez-vous à l’administrateur de TeacherCorrector.</p>
       )}

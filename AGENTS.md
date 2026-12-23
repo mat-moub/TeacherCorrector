@@ -21,6 +21,7 @@ src/TeacherCorrector.Api/
   Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes, results of a class
   Guides/          Guided discovery of the features, example to practice on
   Foundry/         Settings, clients and time limit of the Azure resource shared by the readers and the chat model
+  Demo/            Trial without an account: temporary account, quotas, erasure, routes open to it
   Credits/         Weekly AI quota of each teacher: cost of the calls, balance, credits added
   Mail/            Sending of the messages, through Brevo
   Data/            Entities, AppDbContext, EF Core migrations
@@ -29,7 +30,7 @@ web/src/
   api.ts           The only place that calls the API
   useLoad.ts       Loads the data of a screen
   components/      Shared elements: ui, fields, dialogs, Layout
-  features/        One screen per file; a folder when it needs several (accounts/, home/, guides/, classroom/, sending/, checking/, grading/, teachers/)
+  features/        One screen per file; a folder when it needs several (accounts/, home/, guides/, classroom/, sending/, checking/, grading/, teachers/, demo/)
   test/            Vitest tests
 .github/workflows/ Checks of the pull requests, deployment of main to production
 ```
@@ -55,8 +56,8 @@ the same way.
 
 1. **Access rights.** `SchoolAccess` alone decides who sees what: a teacher reaches their classes, the head of a school
    those of its teachers, and nobody else does, the administrator included. Every read or change of school data requested
-   by a user starts with it. A forbidden item answers 404, like a missing one. Only `PageReadingQueue`, which works for no
-   user, does without it.
+   by a user starts with it. A forbidden item answers 404, like a missing one. Only `PageReadingQueue` and
+   `DemoCleaner`, which work for no user, do without it. A visitor of the demo is refused every route without `[OpenToDemo]`.
 2. **Pupils' data.** They are minors. Whatever changes in what is stored, sent or shown is written on the page `PersonalData`. No name, photo or copy text in logs, tests, technical error messages or Git. A
    photo is only served, or sent to a reader, after an access check.
 3. **Received files.** The type is read from the content (`ImageFormat`), never from the name or the header. The stored

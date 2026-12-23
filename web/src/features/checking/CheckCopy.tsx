@@ -11,6 +11,7 @@ import { Button, Empty, ErrorNote, Extra, Loading, PageHead, Working } from '../
 import { fullName } from '../../format'
 import { useLoad, useRefresh } from '../../useLoad'
 import { ChooseStudent } from '../ChooseStudent'
+import { useDemo } from '../demo/demoContext'
 import { isToCheck, nextCopy } from '../nextCopy'
 import { PageText } from './PageText'
 
@@ -19,6 +20,7 @@ export function CheckCopy() {
   const params = useParams()
   const [search, setSearch] = useSearchParams()
   const navigate = useNavigate()
+  const demo = useDemo()
   const id = Number(params.id)
   const studentId = Number(params.studentId)
   const { data, error, reload } = useLoad(() => api.assignment(id), String(id))
@@ -46,7 +48,7 @@ export function CheckCopy() {
   return (
     <>
       <PageHead title={fullName(copy)} note={data.assignment.title} back={isFromGrading ? { to: grading, label: 'Retour à la correction' } : { to: back, label: 'Retour au devoir' }}>
-        {!copy.score?.isApproved && <Button onClick={() => setChoosing(true)}><UserSwitch size={20} aria-hidden /><Extra>Changer d’élève</Extra></Button>}
+        {!demo && !copy.score?.isApproved && <Button onClick={() => setChoosing(true)}><UserSwitch size={20} aria-hidden /><Extra>Changer d’élève</Extra></Button>}
       </PageHead>
       {choosing && copy.copyId !== null && (
         <ChooseStudent copyId={copy.copyId} copies={data.copies} onClose={() => setChoosing(false)}

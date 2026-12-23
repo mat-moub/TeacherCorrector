@@ -6,6 +6,9 @@ public static class Roles
 {
     public const string Administrator = "Administrator";
     public const string Teacher = "Teacher";
+
+    /// <summary>The temporary account of someone trying without one. It only reaches the routes open to the demo.</summary>
+    public const string Demo = "Demo";
 }
 
 public sealed class ApplicationUser : IdentityUser
@@ -94,6 +97,9 @@ public sealed class AiCharge
 
     /// <summary>Spent by a teacher without a school, from the budget they share.</summary>
     public bool IsFromCommonBudget { get; set; }
+
+    /// <summary>Spent by a trial without an account, from the budget that the trials share.</summary>
+    public bool IsFromDemoBudget { get; set; }
     public long MicroEuros { get; set; }
     public DateTime CreatedUtc { get; set; }
 }
@@ -106,6 +112,26 @@ public sealed class CreditGrant
     public DateOnly WeekStart { get; set; }
     public int Credits { get; set; }
     public DateTime CreatedUtc { get; set; }
+}
+
+/// <summary>A trial without an account. It outlives its temporary account, to tell when the same visitor can try again.</summary>
+public sealed class DemoTrial
+{
+    public int Id { get; set; }
+
+    /// <summary>The temporary account. Null once the visitor has erased it.</summary>
+    public string? UserId { get; set; }
+
+    /// <summary>The network it was started from, forgotten with the trial.</summary>
+    public required string Address { get; set; }
+
+    /// <summary>The random number kept by the browser it was started from.</summary>
+    public Guid DeviceId { get; set; }
+    public DateTime StartedUtc { get; set; }
+
+    /// <summary>When everything in it is erased.</summary>
+    public DateTime EndsUtc { get; set; }
+    public int PhotosSent { get; set; }
 }
 
 public sealed class Classroom

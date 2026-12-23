@@ -3,10 +3,12 @@ export type Level = (typeof levels)[number]
 export type AssignmentKind = 'Dictation' | 'Maths'
 export const kindLabels: Record<AssignmentKind, string> = { Dictation: 'Dictée', Maths: 'Maths' }
 
-/** `isHead`: they head a school, and see the classes of its teachers. */
-export interface Session { id: string; firstName: string; lastName: string; email: string; isAdministrator: boolean; isHead: boolean }
+/** `isHead`: they head a school, and see the classes of its teachers. `isDemo`: they try the application without an account. */
+export interface Session { id: string; firstName: string; lastName: string; email: string; isAdministrator: boolean; isHead: boolean; isDemo: boolean }
+/** A trial without an account, on a single dictation. Everything in it is erased at `endsAtUtc`. */
+export interface Demo { assignmentId: number; photosLeft: number; endsAtUtc: string }
 /** What the pages shown before signing in can offer. `contact` answers questions about personal data. */
-export interface AccountOptions { canSignUp: boolean; canResetPassword: boolean; contact: string | null }
+export interface AccountOptions { canSignUp: boolean; canResetPassword: boolean; contact: string | null; canTryDemo: boolean }
 export interface SignUpInput { firstName: string; lastName: string; email: string; password: string }
 /** What the link of a message carries, with the password typed on the page it opens. */
 export interface AccountLink { userId: string; token: string; password: string }
@@ -133,6 +135,10 @@ export const api = {
   askPasswordReset: (email: string) => request<void>('POST', 'account/password-reset', { email }),
   resetPassword: (link: AccountLink) => request<void>('PUT', 'account/password', link),
   deleteAccount: (password: string) => request<void>('DELETE', 'account', { password }),
+
+  startDemo: () => request<void>('POST', 'demo'),
+  demo: () => request<Demo>('GET', 'demo'),
+  endDemo: () => request<void>('DELETE', 'demo'),
 
   credits: () => request<Credits>('GET', 'credits'),
   grantCredits: (teacherId: string, credits: number) => request<void>('POST', `teachers/${teacherId}/credits`, { credits }),

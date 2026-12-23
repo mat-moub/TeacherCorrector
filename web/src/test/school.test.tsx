@@ -5,7 +5,7 @@ import { expect, it, vi } from 'vitest'
 import App from '../App'
 import type { MySchool, School, SchoolTeacher, Session, Teacher } from '../api'
 
-const anne: Session = { id: 'anne', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false, isHead: false }
+const anne: Session = { id: 'anne', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false, isHead: false, isDemo: false }
 const tilleuls: MySchool = { name: 'École des Tilleuls', headName: 'Paul Roux', isHead: false, code: null }
 const headed: MySchool = { ...tilleuls, headName: 'Anne Martin', isHead: true, code: '7K2M-9QXD' }
 const colleague = (id: string, firstName: string, lastName: string): SchoolTeacher => ({ id, firstName, lastName, isActive: true, classrooms: 1 })

@@ -14,7 +14,7 @@ public sealed class TeacherService(AppDbContext db, UserManager<ApplicationUser>
     public async Task<List<TeacherDto>> ListAsync(CancellationToken ct)
     {
         var administrators = (await users.GetUsersInRoleAsync(Roles.Administrator)).Select(u => u.Id).ToHashSet();
-        var rows = await db.Users.OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
+        var rows = await db.Users.Where(u => !db.DemoTrials.Any(t => t.UserId == u.Id)).OrderBy(u => u.LastName).ThenBy(u => u.FirstName)
             .Select(u => new { User = u, IsHead = db.Schools.Any(s => s.HeadId == u.Id), Classrooms = db.Classrooms.Count(c => c.TeacherId == u.Id && !c.IsExample) })
             .ToListAsync(ct);
         var balances = await credits.BalancesAsync([.. rows.Select(r => r.User.Id)], ct);

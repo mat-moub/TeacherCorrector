@@ -25,6 +25,9 @@ export const formatWeekday = (day: string) => {
   return text[0].toUpperCase() + text.slice(1)
 }
 
+/** "16:40", on the clock of the reader, for a moment given by the API. */
+export const formatTime = (moment: string) => new Date(moment).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' })
+
 export const today = () => new Date().toLocaleDateString('sv-SE')
 
 /**
