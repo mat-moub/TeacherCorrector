@@ -26,21 +26,29 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
     /// <returns>Whether there was a page to read, even if its reading failed.</returns>
     public async Task<bool> ReadNextAsync(CancellationToken ct)
     {
+        await GiveUpLostPagesAsync(ct);
         if (await TakeNextAsync(ct) is not { } page) return false;
         try
         {
-            if (page.ContentType == UnreadableType) page.ReadingStatus = ReadingStatus.Failed;
-            else await ReadAsync(page, ct);
+            if (page.ContentType == UnreadableType) await FailAsync(page, ct);
+            else await SaveAsync(page, await ReadAsync(page, ct), ct);
         }
         catch (Exception e) when (!ct.IsCancellationRequested)
         {
-            // Whatever the cause, one page must not stop the others.
+            // Whatever the cause, one page must not stop the others. A result that cannot be saved counts as a failure too.
             logger.LogWarning(e, "Page {PageId} could not be read, attempt {Attempt}", page.Id, page.ReadingAttempts);
-            Postpone(page);
+            await PostponeAsync(page, ct);
         }
 
-        await SaveAsync(page, ct);
         return true;
+    }
+
+    /// <summary>The pages whose last attempt was lost with the application that ran it: they would otherwise start again forever.</summary>
+    private Task GiveUpLostPagesAsync(CancellationToken ct)
+    {
+        var now = clock.GetUtcNow().UtcDateTime;
+        return db.SubmissionPages.Where(p => p.ReadingStatus == ReadingStatus.Pending && p.ReadingAttempts > RetryDelays.Length && p.ReadAfterUtc <= now)
+            .ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingStatus, ReadingStatus.Failed), ct);
     }
 
     private async Task<SubmissionPage?> TakeNextAsync(CancellationToken ct)
@@ -61,16 +69,28 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
         return page;
     }
 
-    private async Task ReadAsync(SubmissionPage page, CancellationToken ct)
+    private async Task<PageContent> ReadAsync(SubmissionPage page, CancellationToken ct)
     {
         using var photo = new MemoryStream();
         await using (var file = store.OpenRead(page.StorageKey)) await file.CopyToAsync(photo, ct);
         var teacherId = await db.Submissions.Where(s => s.Id == page.SubmissionId).Select(s => s.Assignment!.Classroom!.TeacherId).SingleAsync(ct);
-        var content = await credits.SpendAsync(teacherId, () => reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct), ct);
-        if (content.Name is not null) await IdentifyAsync(page.SubmissionId, content.Name, ct);
-        page.Reading = new() { PageId = page.Id, Lines = ReadingText.Format(content.Lines) };
-        page.ReadingStatus = ReadingStatus.Done;
+        return await credits.SpendAsync(teacherId, () => reader.ReadAsync(new(photo.ToArray(), page.ContentType), ct), ct);
     }
+
+    private Task SaveAsync(SubmissionPage page, PageContent content, CancellationToken ct) => db.InTransactionAsync(
+        async () =>
+        {
+            if (await InProgress(page).ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingStatus, ReadingStatus.Done), ct) == 0)
+            {
+                logger.LogInformation("Page {PageId} was deleted, or its reading cancelled, while it was being read", page.Id);
+                return;
+            }
+
+            db.PageReadings.Add(new() { PageId = page.Id, Lines = ReadingText.Format(content.Lines) });
+            if (content.Name is not null) await IdentifyAsync(page.SubmissionId, content.Name, ct);
+            await db.SaveChangesAsync(ct);
+        },
+        ct);
 
     /// <summary>
     /// Gives a copy sent without a pupil to the one whose name it carries, added to the class when nobody has a name like
@@ -78,8 +98,11 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
     /// </summary>
     private async Task IdentifyAsync(int submissionId, PupilName name, CancellationToken ct)
     {
-        var submission = await db.Submissions.Include(s => s.Assignment).SingleOrDefaultAsync(s => s.Id == submissionId && s.StudentId == null, ct);
-        if (submission is null) return;
+        // Written first: a teacher who names the pupil at this very moment waits for the end, instead of being overruled.
+        var waiting = await db.Submissions.Where(s => s.Id == submissionId && s.StudentId == null)
+            .ExecuteUpdateAsync(set => set.SetProperty(s => s.ReadFirstName, name.FirstName).SetProperty(s => s.ReadLastName, name.LastName), ct);
+        if (waiting == 0) return;
+        var submission = await db.Submissions.Include(s => s.Assignment).SingleAsync(s => s.Id == submissionId, ct);
         var classroomId = submission.Assignment!.ClassroomId;
         var match = PupilMatch.Find(name, await db.Students.Where(s => s.ClassroomId == classroomId).ToListAsync(ct));
         if (match.Student is null)
@@ -92,28 +115,23 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
         }
         else
         {
-            (submission.ReadFirstName, submission.ReadLastName) = (name.FirstName, name.LastName);
             return;
         }
 
         submission.ReadFirstName = submission.ReadLastName = null;
     }
 
-    private void Postpone(SubmissionPage page)
+    private Task<int> PostponeAsync(SubmissionPage page, CancellationToken ct)
     {
-        if (page.ReadingAttempts > RetryDelays.Length) page.ReadingStatus = ReadingStatus.Failed;
-        else page.ReadAfterUtc = clock.GetUtcNow().UtcDateTime + RetryDelays[page.ReadingAttempts - 1];
+        if (page.ReadingAttempts > RetryDelays.Length) return FailAsync(page, ct);
+        var next = clock.GetUtcNow().UtcDateTime + RetryDelays[page.ReadingAttempts - 1];
+        return InProgress(page).ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadAfterUtc, next), ct);
     }
 
-    private async Task SaveAsync(SubmissionPage page, CancellationToken ct)
-    {
-        try
-        {
-            await db.SaveChangesAsync(ct);
-        }
-        catch (DbUpdateException) when (!db.SubmissionPages.Any(p => p.Id == page.Id))
-        {
-            logger.LogInformation("Page {PageId} was deleted while it was being read", page.Id);
-        }
-    }
+    private Task<int> FailAsync(SubmissionPage page, CancellationToken ct) =>
+        InProgress(page).ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingStatus, ReadingStatus.Failed), ct);
+
+    /// <summary>The page, unless it was deleted, cancelled or asked again since this attempt took it.</summary>
+    private IQueryable<SubmissionPage> InProgress(SubmissionPage page) =>
+        db.SubmissionPages.Where(p => p.Id == page.Id && p.ReadingStatus == ReadingStatus.Pending && p.ReadingAttempts == page.ReadingAttempts);
 }

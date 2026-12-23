@@ -56,7 +56,7 @@ export function AssignmentPage() {
           <Button onClick={() => setOpen('edit')}><Plus size={20} aria-hidden />Ajouter le texte dicté</Button>
         </div>
       )}
-      <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onAssigned={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
+      <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onChanged={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
         {approved > 0 && <p className="flex items-center gap-1.5 font-semibold text-done"><SealCheck size={20} aria-hidden />{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
@@ -73,7 +73,7 @@ export function AssignmentPage() {
                 <>
                   <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ name: fullName(c), pageIds: c.pageIds, page })} />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden max-sm:w-full">
-                    <CopyReading assignmentId={id} copy={c} paused={isReadingPaused} onRetried={reload} />
+                    <CopyReading assignmentId={id} copy={c} paused={isReadingPaused} onChanged={reload} />
                     {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
                   </div>
                 </>

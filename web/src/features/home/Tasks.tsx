@@ -9,7 +9,7 @@ const kinds: Record<HomeTaskKind, { one: string; many: string; action: string; i
   Assign: { one: 'copie à attribuer', many: 'copies à attribuer', action: 'Attribuer', icon: UserCheck },
   Check: { one: 'copie à vérifier', many: 'copies à vérifier', action: 'Vérifier', icon: Eye },
   Grade: { one: 'copie à corriger', many: 'copies à corriger', action: 'Corriger', icon: PencilSimple },
-  Retry: { one: 'copie n’a pas pu être lue', many: 'copies n’ont pas pu être lues', action: 'Réessayer', icon: ArrowClockwise },
+  Retry: { one: 'copie n’a pas été lue', many: 'copies n’ont pas été lues', action: 'Réessayer', icon: ArrowClockwise },
   Send: { one: 'copie attendue', many: 'copies attendues', action: 'Envoyer', icon: Camera },
 }
 

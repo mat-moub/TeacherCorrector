@@ -9,6 +9,7 @@ using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
@@ -36,6 +37,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
     public FakeClassifier Classifier { get; } = new();
     public FakeDeducer Deducer { get; } = new();
     public TestClock Clock { get; } = new();
+    public UnsavedReadings UnsavedReadings { get; } = new();
 
     /// <summary>Empty to run the application without the reading, as before its setup.</summary>
     public string ReadingKey { get; init; } = "test-key";
@@ -117,7 +119,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<AppDbContext>>();
-            services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection));
+            services.AddDbContext<AppDbContext>(o => o.UseSqlite(connection).AddInterceptors(UnsavedReadings));
             services.Remove(services.Single(s => s.ServiceType == typeof(IHostedService) && s.ImplementationType == typeof(PageReadingWorker)));
             services.AddSingleton<TimeProvider>(Clock);
             services.AddSingleton<IMailSender>(Mailbox);
@@ -136,6 +138,18 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
         if (!disposing) return;
         connection.Dispose();
         if (Directory.Exists(StoragePath)) Directory.Delete(StoragePath, recursive: true);
+    }
+}
+
+/// <summary>Makes the database refuse what was read on the pages, as when two changes collide.</summary>
+public sealed class UnsavedReadings : SaveChangesInterceptor
+{
+    public bool IsOn { get; set; }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData eventData, InterceptionResult<int> result, CancellationToken cancellationToken = default)
+    {
+        if (IsOn && eventData.Context!.ChangeTracker.Entries<PageReading>().Any(r => r.State == EntityState.Added)) throw new DbUpdateException("refused");
+        return ValueTask.FromResult(result);
     }
 }
 

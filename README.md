@@ -144,7 +144,8 @@ first be replaced, and the administrator's account stays.
 ## Reading the copies
 
 Every page received is read in the background, one at a time, then kept in the database. A failed reading is tried again
-four times within the hour; after that, the teacher can ask for it again. Pages received before the reading was set up
+four times within the hour; after that, the teacher can ask for it again. The teacher can also cancel a reading that takes
+too long: a call already sent is still billed, but its answer is thrown away. Pages received before the reading was set up
 are read too. A host that puts an idle site to sleep stops the reading with it: it goes on at the next visit, and nothing
 is lost. Two readers hosted by Foundry are compared:
 

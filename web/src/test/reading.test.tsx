@@ -10,11 +10,16 @@ const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '202
 beforeEach(() => { vi.useFakeTimers() })
 afterEach(() => { vi.useRealTimers() })
 
-it('follows the reading of a copy and asks again for one that failed', async () => {
+it('follows the reading of a copy, cancels it and asks for it again', async () => {
   let reading: ReadingStatus = 'Pending'
   const asked: string[] = []
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
+    if (init.method === 'DELETE') {
+      asked.push(url)
+      reading = 'Failed'
+      return new Response(null, { status: 204 })
+    }
     if (init.method === 'POST') {
       asked.push(url)
       reading = 'Done'
@@ -26,12 +31,12 @@ it('follows the reading of a copy and asks again for one that failed', async () 
   await act(() => vi.advanceTimersByTimeAsync(100))
   expect(screen.getByText('Lecture en cours…')).toBeInTheDocument()
 
-  reading = 'Failed'
-  await act(() => vi.advanceTimersByTimeAsync(5000))
-  expect(screen.getByText('Lecture impossible')).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Annuler la lecture de la copie de Zoé Bernard' }))
+  await act(() => vi.advanceTimersByTimeAsync(100))
+  expect(screen.getByText('Copie non lue')).toBeInTheDocument()
 
   fireEvent.click(screen.getByRole('button', { name: 'Relancer la lecture de la copie de Zoé Bernard' }))
   await act(() => vi.advanceTimersByTimeAsync(100))
-  expect(asked).toEqual(['/api/assignments/7/students/1/reading'])
+  expect(asked).toEqual(['/api/copies/5/reading', '/api/assignments/7/students/1/reading'])
   expect(screen.getByRole('link', { name: 'Vérifier la lecture de la copie de Zoé Bernard' })).toBeInTheDocument()
 })
