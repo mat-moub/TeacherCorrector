@@ -14,7 +14,7 @@ import { Classrooms } from './features/Classrooms'
 import { Dashboard } from './features/Dashboard'
 import { Login } from './features/Login'
 import { SendCopies } from './features/sending/SendCopies'
-import { Teachers } from './features/Teachers'
+import { Teachers } from './features/teachers/Teachers'
 
 export default function App() {
   const [session, setSession] = useState<Session | null>()
