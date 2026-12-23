@@ -20,3 +20,10 @@ export function between(before?: Place, after?: Place): Spot | undefined {
     isExact: false,
   }
 }
+
+/** Where a word at an end of its line must be: on the given side of the only word that could be found, or on that word when the photo ends there. */
+export function beside(neighbour: Place, side: 'left' | 'right', width: number): Spot {
+  const room = side === 'left' ? neighbour.left : 1 - right(neighbour)
+  if (room < width) return { place: neighbour, isExact: false }
+  return { place: { ...neighbour, left: side === 'left' ? neighbour.left - width : right(neighbour), width }, isExact: false }
+}

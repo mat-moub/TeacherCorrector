@@ -45,6 +45,35 @@ public sealed class ReadingRulesTests
         Assert.Equal(new ReadWord("dort", null, false), Assert.Single(lines[1]));
     }
 
+    [Theory]
+    [InlineData("il part a Lille.|Pour jouer dehors", "il part a Lille.|Pour? jouer dehors")]
+    [InlineData("il part a Lille. demain|jouer dehors", "il part a Lille. demain?|jouer dehors")]
+    [InlineData("il part a Lille. demain|Pour jouer dehors", "il part a Lille. demain?|Pour? jouer dehors")]
+    public void MissedWord_BetweenTwoLines_GoesToTheLineOfTheSecondReader(string second, string expected) =>
+        Assert.Equal(expected, Show(ReadingComparison.Compare([Line("il part a Lille."), Line("jouer dehors")], [.. second.Split('|').Select(Line)])));
+
+    [Theory]
+    [InlineData(0.34, "Il court|il part a|Pour? jouer dehors")]
+    [InlineData(0.21, "Il court|il part a Pour?|jouer dehors")]
+    public void MissedWord_WhenTheSecondReaderJoinsTheLines_GoesToTheHoleAtTheMargin(double nextLineLeft, string expected)
+    {
+        IReadOnlyList<IReadOnlyList<SeenWord>> main =
+        [
+            [Placed("Il", 0.2, 0.1), Placed("court", 0.4, 0.1)],
+            [Placed("il", 0.21, 0.2), Placed("part", 0.4, 0.2), Placed("a", 0.8, 0.2)],
+            [Placed("jouer", nextLineLeft, 0.3), Placed("dehors", 0.6, 0.3)],
+        ];
+        Assert.Equal(expected, Show(ReadingComparison.Compare(main, [Line("Il court il part a Pour jouer dehors")])));
+    }
+
+    [Fact]
+    public void MissedWord_OnAPageTakenSideways_StaysAfterTheWordBefore()
+    {
+        // The text runs down the photo: a place far from the left side says nothing about the start of the line.
+        IReadOnlyList<IReadOnlyList<SeenWord>> main = [[Placed("il", 0.2, 0.1), Placed("part", 0.2, 0.8)], [Placed("jouer", 0.5, 0.1)]];
+        Assert.Equal("il part Pour?|jouer", Show(ReadingComparison.Compare(main, [Line("il part Pour jouer")])));
+    }
+
     [Fact]
     public void Words_KeepThePlaceGivenByTheMainReader()
     {
@@ -57,6 +86,12 @@ public sealed class ReadingRulesTests
     [Fact]
     public void Words_WithoutAPlace_AreKeptAsBeforePlacesExisted() =>
         Assert.Equal("""[[{"Text":"Le","Alternative":null,"IsDoubtful":false,"IsSetAside":false}]]""", ReadingText.Format([[new ReadWord("Le", null, false)]]));
+
+    private static string Show(IReadOnlyList<IReadOnlyList<ReadWord>> lines) =>
+        string.Join('|', lines.Select(l => string.Join(' ', l.Select(w => w.IsDoubtful ? w.Text + "?" : w.Text))));
+
+    /// <summary>A word whose letters are all 0.02 wide.</summary>
+    private static SeenWord Placed(string text, double left, double top) => new(text, new(left, top, text.Length * 0.02, 0.05));
 
     private static ReadWord Only(string main, string second) => Assert.Single(Assert.Single(ReadingComparison.Compare([Line(main)], [Line(second)])));
 
