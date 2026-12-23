@@ -17,35 +17,42 @@ public static class ReadingComparison
 {
     private const double SkippedWordCost = 1;
 
+    /// <summary>
+    /// Above it, two words share less than a third of their letters: the readers did not look at the same one. A mark "O"
+    /// of the teacher must not take the place of a "Pour" that the main reader missed.
+    /// </summary>
+    private const double MaxPairCost = 1.6;
+
     /// <summary>The main reading with its doubtful words, completed with the words that only the second reader saw.</summary>
     public static IReadOnlyList<IReadOnlyList<ReadWord>> Compare(IReadOnlyList<IReadOnlyList<SeenWord>> main, IReadOnlyList<IReadOnlyList<SeenWord>> second)
     {
         var (mainWords, secondWords) = (Flatten(main), Flatten(second));
         var pairs = Align([.. mainWords.Select(Letters)], [.. secondWords.Select(Letters)])
-            .Select(p => new Pair(p.Main is { } m ? mainWords[m] : null, p.Second is { } s ? secondWords[s] : null)).ToList();
-        var margin = MissedWordLine.Margin(main);
+            .Select(p => new WordPair(p.Main is { } m ? mainWords[m] : null, p.Second is { } s ? secondWords[s] : null)).ToList();
+        var missedWords = new MissedWordLine(main);
         var lines = main.Select(_ => new List<ReadWord>()).ToList();
         if (lines.Count == 0) lines.Add([]);
 
         var currentLine = 0;
         for (var i = 0; i < pairs.Count; i++)
         {
-            currentLine = pairs[i].Main?.Line ?? FindLine(pairs, i, currentLine, margin);
+            currentLine = pairs[i].Main?.Line ?? FindLine(pairs, i, missedWords) ?? currentLine;
             lines[currentLine].Add(Judge(pairs[i].Main?.Seen, pairs[i].Second?.Seen.Text));
         }
 
         return [.. lines.Where(l => l.Count > 0)];
     }
 
-    /// <summary>The line of a word that only the second reader saw: the current one, or the next when the word starts it.</summary>
-    private static int FindLine(List<Pair> pairs, int missed, int currentLine, double? margin)
+    /// <summary>
+    /// The line of a word that only the second reader saw. The words that both saw around it tell, not its neighbours: the
+    /// main reader also sees the teacher's marks between two lines, and makes a line of them.
+    /// </summary>
+    private static int? FindLine(List<WordPair> pairs, int missed, MissedWordLine lines)
     {
-        var (before, after) = (pairs.Take(missed), pairs.Skip(missed + 1));
-        if (after.FirstOrDefault(p => p.Main is not null)?.Main is not { } next || next.Line == currentLine) return currentLine;
-        var lineEnd = before.LastOrDefault(p => p.Main is not null)?.Main?.Seen.Place;
-        return MissedWordLine.IsNext(pairs[missed].Second!, before.LastOrDefault(p => p.IsSeenTwice)?.Second, after.FirstOrDefault(p => p.IsSeenTwice)?.Second, lineEnd, next.Seen, margin)
-            ? next.Line
-            : currentLine;
+        var before = pairs.Take(missed).LastOrDefault(p => p.IsSeenTwice);
+        var after = pairs.Skip(missed + 1).FirstOrDefault(p => p.IsSeenTwice);
+        if (before is null || after is null) return (before ?? after)?.Main!.Line;
+        return lines.Find(pairs[missed].Second!, before, after);
     }
 
     private static List<LineWord> Flatten(IReadOnlyList<IReadOnlyList<SeenWord>> lines) =>
@@ -69,11 +76,17 @@ public static class ReadingComparison
             for (var j = 0; j <= second.Length; j++)
             {
                 if (i == 0 || j == 0) costs[i, j] = (i + j) * SkippedWordCost;
-                else costs[i, j] = Math.Min(costs[i - 1, j - 1] + WordDistance.Cost(main[i - 1], second[j - 1]), Math.Min(costs[i - 1, j], costs[i, j - 1]) + SkippedWordCost);
+                else costs[i, j] = Math.Min(costs[i - 1, j - 1] + PairCost(main[i - 1], second[j - 1]), Math.Min(costs[i - 1, j], costs[i, j - 1]) + SkippedWordCost);
             }
         }
 
         return WalkBack(costs, main, second);
+    }
+
+    private static double PairCost(string main, string second)
+    {
+        var cost = WordDistance.Cost(main, second);
+        return cost > MaxPairCost ? double.PositiveInfinity : cost;
     }
 
     private static List<(int? Main, int? Second)> WalkBack(double[,] costs, string[] main, string[] second)
@@ -91,11 +104,5 @@ public static class ReadingComparison
 
         pairs.Reverse();
         return pairs;
-    }
-
-    /// <summary>A word of the page as each reader saw it, null for the one that missed it.</summary>
-    private sealed record Pair(LineWord? Main, LineWord? Second)
-    {
-        public bool IsSeenTwice => Main is not null && Second is not null;
     }
 }
