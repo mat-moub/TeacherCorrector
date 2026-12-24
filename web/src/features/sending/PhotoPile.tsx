@@ -48,7 +48,7 @@ export function PhotoPile({ detail, onSent, onPending }: { detail: AssignmentDet
       {pending && (
         <div className="sticky bottom-20 mt-6 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-ink p-3 pl-5 text-white lg:bottom-4">
           <p aria-live="polite">{progress ? <Working>Envoi en cours : {progress.done} sur {progress.total}</Working> : count(readyCount, 'photo prête', 'photos prêtes')}</p>
-          <Button busy={sending} disabled={readyCount === 0} onClick={pile.send} className="text-ink"><PaperPlaneTilt size={20} aria-hidden />Envoyer {count(readyCount, 'photo')}</Button>
+          <Button disabled={sending || readyCount === 0} onClick={pile.send} className="text-ink"><PaperPlaneTilt size={20} aria-hidden />Envoyer {count(readyCount, 'photo')}</Button>
           {progress && <div className="w-full pr-2"><ProgressBar done={progress.done} total={progress.total} className="bg-white/25" fill="bg-white" /></div>}
         </div>
       )}
