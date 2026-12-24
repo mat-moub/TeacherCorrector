@@ -10,7 +10,7 @@ export function PhotoPicker({ about, disabled, onAdd, children }:
     // oxlint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- dropping files is a shortcut; the buttons inside do the same
     <section aria-label="Ajouter des photos" onDragOver={e => { e.preventDefault(); setDragging(true) }} onDragLeave={() => setDragging(false)}
       onDrop={e => { e.preventDefault(); setDragging(false); if (!disabled) onAdd(e.dataTransfer.files) }}
-      className={`mb-8 grid gap-5 rounded-lg border-2 border-dashed p-5 sm:p-6 ${dragging ? 'border-ink bg-blotter' : 'border-violet'}`}>
+      className={`mb-8 grid gap-5 rounded-lg border-2 border-dashed p-4 sm:p-6 ${dragging ? 'border-ink bg-blotter' : 'border-violet'}`}>
       {about && <p className="max-w-prose">{about}</p>}
       <div className="flex flex-wrap items-end gap-3">
         <PhotoButtons multiple label="Photos des copies" disabled={disabled} onAdd={onAdd} />

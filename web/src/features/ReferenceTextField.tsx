@@ -31,7 +31,7 @@ export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
       <TextArea label="Texte dicté" maxLength={20000} disabled={!!busy} value={value} onChange={e => onChange(e.target.value)}
         hint="Il servira de référence pour repérer les fautes. Vous pouvez le compléter plus tard. Si vous le changez, les corrections pas encore validées seront à refaire." />
       <div className="flex flex-wrap gap-2">
-        <PhotoButtons label="Photo du texte dicté" tone="plain" disabled={!!busy} onAdd={files => { if (files?.[0]) setPicked(files[0]) }} />
+        <PhotoButtons label="Photo du texte dicté" disabled={!!busy} onAdd={files => { if (files?.[0]) setPicked(files[0]) }} />
         {canDeduce && assignmentId !== undefined && (
           <Button disabled={!!busy} onClick={() => void propose('Comparaison des copies…', () => api.deduceText(assignmentId))}><MagicWand size={20} aria-hidden />Déduire des copies</Button>
         )}
