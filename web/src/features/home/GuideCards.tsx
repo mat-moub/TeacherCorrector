@@ -56,7 +56,7 @@ export function UnfinishedGuides({ all }: { all: Guides }) {
 }
 
 const written: [string, string?][] = [['Le'], ['petit'], ['cha', 'O'], ['dort'], ['sur'], ['les'], ['coussin', 'A']]
-const sample = [10.5, 11.6, 11.2, 12.8, 13.4, 14.6].map((average, i) => ({ assignmentId: i, title: 'Exemple', givenOn: '2026-09-01', average, copies: 1 }))
+const sample = [10.5, 11.6, 11.2, 12.8, 13.4, 14.6].map((average, i) => ({ assignmentId: i, title: 'Exemple', givenOn: '2026-09-01', average, copies: 1, received: 1 }))
 
 const previews: Record<GuideName, ReactNode> = {
   dictation: (

@@ -1,4 +1,4 @@
-import { ArrowLeft, Camera, PencilSimple, Plus, SealCheck, Trash } from '@phosphor-icons/react'
+import { ArrowLeft, Camera, PencilSimple, Plus, Trash } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, kindLabels, pageUrl } from '../api'
@@ -12,6 +12,7 @@ import { AssignmentForm } from './AssignmentForm'
 import { CopyGrade } from './CopyGrade'
 import { CopyReading } from './CopyReading'
 import { useDemo } from './demo/demoContext'
+import { DictationResults } from './DictationResults'
 import { PageActions } from './PageActions'
 import { PageThumbs } from './PageThumbs'
 import { UnassignedCopies } from './UnassignedCopies'
@@ -25,9 +26,8 @@ export function AssignmentPage() {
   const [viewing, setViewing] = useState<Viewing>()
   useRefresh(data && [...data.copies, ...data.unassigned].some(c => c.reading === 'Pending') || false, reload)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
-  const { assignment, copies, unassigned, referenceText, isReadingPaused } = data
+  const { assignment, copies, unassigned, referenceText, results, isReadingPaused } = data
   const photographed = assignment.received + unassigned.length
-  const approved = copies.filter(c => c.score?.isApproved).length
   const sent = [...copies.filter(c => c.pageIds.length > 0), ...unassigned]
   const beingRead = isReadingPaused ? 0 : sent.filter(c => c.reading === 'Pending').length
   return (
@@ -68,9 +68,9 @@ export function AssignmentPage() {
         </div>
       )}
       <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onChanged={reload} onView={(c, page) => setViewing({ copyId: c.copyId, name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
+      {results && <DictationResults assignment={assignment} results={results} />}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
-        {approved > 0 && <p className="flex items-center gap-1.5 font-semibold text-done"><SealCheck size={20} aria-hidden />{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
         <Received received={assignment.received} students={assignment.students} />
       </div>
       {copies.length === 0 && <p className="text-pencil">Cette classe n'a pas encore d'élèves. <Link className="font-semibold text-ink underline" to={`/classes/${assignment.classroomId}`}>Ajouter des élèves</Link></p>}

@@ -137,6 +137,38 @@ public sealed class HomeTests
     }
 
     [Fact]
+    public async Task Dictation_ResultsFollowEachApprovedScore()
+    {
+        using var app = new SchoolApp();
+        using var anne = await app.TeacherAsync("anne@ecole.test");
+        var (classroom, _, students) = await anne.ClassAsync();
+        var dictation = await CreateDictationAsync(anne, classroom, "2026-12-08", maxScore: 10);
+        await GradedCopyAsync(app, anne, dictation, students[0], "Le cha dort.", approve: false);
+        await GradedCopyAsync(app, anne, dictation, students[1], "Le chat dort.", approve: false);
+        Assert.Equal(JsonValueKind.Null, (await ResultsAsync()).ValueKind);
+
+        // On the scale of the dictation, while the class is followed out of 20.
+        await ApproveAsync(anne, dictation, students[0]);
+        var first = await ResultsAsync();
+        Assert.Equal((6.7m, 1), (first.GetProperty("average").GetDecimal(), first.GetProperty("copies").GetInt32()));
+        Assert.Equal("Homophone", Assert.Single(first.GetProperty("mistakes").EnumerateArray()).GetProperty("category").GetString());
+        var average = (await anne.JsonAsync($"/api/classrooms/{classroom}/dashboard")).GetProperty("dictations")[0];
+        Assert.Equal((13.3m, 1, 2), (average.GetProperty("average").GetDecimal(), average.GetProperty("copies").GetInt32(), average.GetProperty("received").GetInt32()));
+
+        // 6.7 and 10.
+        await ApproveAsync(anne, dictation, students[1]);
+        var both = await ResultsAsync();
+        Assert.Equal((8.4m, 2), (both.GetProperty("average").GetDecimal(), both.GetProperty("copies").GetInt32()));
+
+        (await anne.DeleteAsync($"{Grading(dictation, students[0])}/approval")).EnsureSuccessStatusCode();
+        var reopened = await ResultsAsync();
+        Assert.Equal((10m, 1), (reopened.GetProperty("average").GetDecimal(), reopened.GetProperty("copies").GetInt32()));
+        Assert.Empty(reopened.GetProperty("mistakes").EnumerateArray());
+
+        async Task<JsonElement> ResultsAsync() => (await anne.JsonAsync($"/api/assignments/{dictation}")).GetProperty("results");
+    }
+
+    [Fact]
     public async Task ClassDashboard_LeavesOutTheMistakesThatDoNotCount()
     {
         using var app = new SchoolApp();

@@ -5,8 +5,9 @@ Helps primary school teachers grade their pupils' copies.
 **Current state: proof of concept of the user workflow.** You can create an account, join a school, manage teachers, classes,
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
 whose name they carry, then you check the text next to the photo, one doubtful word after the other. Dictations are then
-graded: you adjust the mistakes found, the score follows, and you approve it. The page of a class shows what the approved
-scores say about it. A dictation can also be tried without an account. Grading maths is not built yet.
+graded: you adjust the mistakes found, the score follows, and you approve it. The pages of a dictation and of a class
+show what the scores approved so far say about it. A dictation can also be tried without an account. Grading maths is
+not built yet.
 
 ## Layout
 

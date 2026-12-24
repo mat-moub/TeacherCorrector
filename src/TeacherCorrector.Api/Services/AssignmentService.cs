@@ -9,8 +9,8 @@ using TeacherCorrector.Api.Reading;
 
 namespace TeacherCorrector.Api.Services;
 
-public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService copies, GradingLock gradings, CreditService credits,
-    IOptions<FoundryOptions> foundry)
+public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService copies, GradingLock gradings, ClassResultService results,
+    CreditService credits, IOptions<FoundryOptions> foundry)
 {
     public Task<List<AssignmentDto>> ListAsync(CancellationToken ct) =>
         Summarize(access.Assignments.OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)).ToListAsync(ct);
@@ -29,7 +29,8 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
             .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(DictationScore.Score(g.Points, g.Length, assignment.MaxScore), g.IsApproved), ct);
         var withoutCopy = students.Where(s => !received.ContainsKey(s.Id)).ToList();
         return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
-            [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))], await IsReadingPausedAsync(assignment, submissions, ct));
+            [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))],
+            await results.OfDictationAsync(assignment, ct), await IsReadingPausedAsync(assignment, submissions, ct));
     }
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)

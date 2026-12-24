@@ -21,12 +21,14 @@ interface Props {
   /** Tells where the chosen mistake is on the photos. */
   onLook: (target?: PageSpot) => void
   onApproved: () => Promise<void>
+  /** The score no longer counts in the results of the class. */
+  onReopened: () => Promise<void>
   /** Prepares the grading anew, without the teacher's changes. */
   onRestart: () => Promise<void>
 }
 
 /** The proposed grading of a dictation, which the teacher adjusts, then approves. */
-export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved, onRestart }: Props) {
+export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved, onReopened, onRestart }: Props) {
   const { grading, classifying, hasUnknown, error, rewriteWord, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
   const { selected, isRereading, rewriting, select, reread, rereadUncertain, stopRereading, settle } = useChosenWord(grading.words, rewriteWord, onLook)
   const [busy, setBusy] = useState(false)
@@ -37,6 +39,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
     if (await approve()) await onApproved()
     setBusy(false)
   }
+  const openAgain = async () => { if (await reopen()) await onReopened() }
   const uncertain = uncertainWords(grading.words).length
   const word = selected === undefined ? undefined : grading.words[selected]
   const forgotten = grading.words.filter(w => w.isWithinLength && w.mistake?.category === 'Missing').length
@@ -80,7 +83,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
       </div>
       <div className="mt-4 flex flex-wrap gap-2">
         {locked
-          ? <Button onClick={() => void reopen()}><LockOpen size={20} aria-hidden />Modifier la note</Button>
+          ? <Button onClick={() => void openAgain()}><LockOpen size={20} aria-hidden />Modifier la note</Button>
           : <Button tone="primary" className="max-sm:w-full" busy={busy} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la note</Extra></span></Button>}
         {!locked && <Button className="max-sm:w-full" disabled={busy} onClick={() => setRestarting(true)}><ArrowCounterClockwise size={20} aria-hidden />Recommencer la correction</Button>}
       </div>
