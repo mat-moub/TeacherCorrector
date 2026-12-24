@@ -32,6 +32,7 @@ export function PersonalData() {
       <Part title="Où elles sont envoyées">
         <ul className="grid list-disc gap-1 pl-5">
           <li>Les photos et les textes des copies sont envoyés à des services d’intelligence artificielle hébergés par Microsoft Azure, qui lisent l’écriture et proposent le type de chaque erreur. Vous validez toujours la note.</li>
+          <li>Quand vous photographiez le texte d’une dictée, seule la partie encadrée est envoyée. Cette photo n’est pas gardée.</li>
           <li>Votre adresse e-mail est envoyée à Brevo, qui achemine nos messages.</li>
         </ul>
       </Part>

@@ -15,7 +15,7 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
     dialog.querySelector<HTMLElement>('input, select, textarea')?.focus()
   }, [])
   return (
-    <dialog ref={ref} aria-labelledby={titleId} onCancel={e => { e.preventDefault(); onClose() }}
+    <dialog ref={ref} aria-labelledby={titleId} onCancel={e => { e.preventDefault(); e.stopPropagation(); onClose() }}
       className={`m-auto max-h-[92dvh] w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-paper p-6 text-ink ${wide ? 'max-w-4xl' : 'max-w-lg'}`}>
       <div className="mb-5 flex items-start justify-between gap-4">
         <h2 id={titleId} className="text-2xl leading-tight">{title}</h2>

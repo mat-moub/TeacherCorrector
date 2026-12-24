@@ -4,6 +4,7 @@ import { api } from '../api'
 import { TextArea } from '../components/fields'
 import { imageTypes } from '../components/imageTypes'
 import { Button, ErrorNote, Extra, Working } from '../components/ui'
+import { PhotoFrame } from './PhotoFrame'
 
 /** The dictated text: typed, read on a photo, or found from the copies. Proposed texts are always read over here before they are saved. */
 export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
@@ -12,6 +13,7 @@ export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
   const [busy, setBusy] = useState<string>()
   const [error, setError] = useState<string>()
   const [proposed, setProposed] = useState(false)
+  const [picked, setPicked] = useState<File>()
 
   const propose = async (message: string, ask: () => Promise<{ text: string }>) => {
     setBusy(message)
@@ -37,9 +39,13 @@ export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
         <input ref={photo} hidden type="file" accept={imageTypes} aria-label="Photo du texte dicté" onChange={e => {
           const file = e.target.files?.[0]
           e.target.value = ''
-          if (file) void propose('Lecture de la photo…', () => api.readText(file))
+          if (file) setPicked(file)
         }} />
       </div>
+      {picked && <PhotoFrame photo={picked} onClose={() => setPicked(undefined)} onFramed={part => {
+        setPicked(undefined)
+        void propose('Lecture de la photo…', () => api.readText(part))
+      }} />}
       {busy && <output className="text-pencil"><Working>{busy}</Working></output>}
       {proposed && !busy && <p className="rounded-md bg-blotter px-4 py-3">Relisez bien ce texte avant d’enregistrer : toutes les notes en dépendent. Retirez le titre s’il n’a pas été dicté.</p>}
       <ErrorNote>{error}</ErrorNote>
