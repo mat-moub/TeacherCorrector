@@ -58,7 +58,7 @@ it('lets the administrator add credits to a teacher', async () => {
 it('says why copies are not being read', async () => {
   const detail: AssignmentDetail = {
     assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 1, received: 1, isExample: false },
-    referenceText: 'Le chat dort.', unassigned: [], isReadingPaused: true,
+    referenceText: 'Le chat dort.', unassigned: [], results: null, isReadingPaused: true,
     copies: [{ copyId: 1, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: 'Received', reading: 'Pending', score: null, pageIds: [3] }],
   }
   open('/devoirs/7', { '/api/assignments/7': () => detail })

@@ -5,7 +5,7 @@ using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Grading;
 
-/// <summary>What the scores approved in the last dictations say about a class and its pupils. A proposed score says nothing yet.</summary>
+/// <summary>What the scores approved in the last dictations say about a class, its pupils and each dictation. A proposed score says nothing yet.</summary>
 public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
 {
     /// <summary>Enough to see where a class is going, few enough to speak of its present level.</summary>
@@ -19,6 +19,15 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
         (await ApprovedAsync(classroomIds, ct)).GroupBy(r => r.ClassroomId)
             .SelectMany(classroom => Recent(classroom).Select(dictation => (classroom.Key, Average: ToAverage(dictation))))
             .ToLookup(a => a.Key, a => a.Average);
+
+    /// <summary>What the scores approved so far say about a dictation. Null until a first one is.</summary>
+    public async Task<DictationResultsDto?> OfDictationAsync(Assignment assignment, CancellationToken ct)
+    {
+        var copies = await Approved.Where(s => s.AssignmentId == assignment.Id).Select(s => new { s.Id, s.Grading!.Points, s.Grading.Length }).ToListAsync(ct);
+        if (Average(copies.Select(c => DictationScore.Score(c.Points, c.Length, assignment.MaxScore))) is not { } average) return null;
+        var mistakes = await MistakesAsync([.. copies.Select(c => c.Id)], ct);
+        return new(average, copies.Count, CountByKind(mistakes.SelectMany(m => m)));
+    }
 
     public async Task<ClassDashboardDto> DashboardAsync(int classroomId, CancellationToken ct)
     {
@@ -35,14 +44,17 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
         {
             var own = results[student.Id].ToList();
             var kinds = CountByKind(own.SelectMany(r => mistakes[r.SubmissionId]));
-            return new(student.Id, student.FirstName, student.LastName, own.Find(r => r.AssignmentId == latestId)?.Score, Average(own), kinds.FirstOrDefault()?.Category);
+            return new(student.Id, student.FirstName, student.LastName, own.Find(r => r.AssignmentId == latestId)?.Score, Average(own.Select(r => r.Score)), kinds.FirstOrDefault()?.Category);
         }
     }
 
+    private IQueryable<Submission> Approved =>
+        access.Submissions.Where(s => s.Assignment!.Kind == AssignmentKind.Dictation && s.StudentId != null && s.Grading!.IsApproved);
+
     private async Task<List<Result>> ApprovedAsync(IReadOnlyCollection<int> classroomIds, CancellationToken ct) =>
-        await access.Submissions
-            .Where(s => classroomIds.Contains(s.Assignment!.ClassroomId) && s.Assignment.Kind == AssignmentKind.Dictation && s.StudentId != null && s.Grading!.IsApproved)
-            .Select(s => new Result(s.Assignment!.ClassroomId, s.AssignmentId, s.Assignment.Title, s.Assignment.GivenOn, s.Id, s.StudentId!.Value, s.Grading!.Points, s.Grading.Length))
+        await Approved
+            .Where(s => classroomIds.Contains(s.Assignment!.ClassroomId))
+            .Select(s => new Result(s.Assignment!.ClassroomId, s.AssignmentId, s.Assignment.Title, s.Assignment.GivenOn, s.Assignment.Submissions.Count(c => c.StudentId != null), s.Id, s.StudentId!.Value, s.Grading!.Points, s.Grading.Length))
             .ToListAsync(ct);
 
     /// <summary>The kinds of the counted mistakes of each copy. Those whose kind nobody told are left out.</summary>
@@ -60,17 +72,17 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
     private static DictationAverageDto ToAverage(IGrouping<int, Result> dictation)
     {
         var first = dictation.First();
-        return new(dictation.Key, first.Title, first.GivenOn, Average(dictation)!.Value, dictation.Count());
+        return new(dictation.Key, first.Title, first.GivenOn, Average(dictation.Select(r => r.Score))!.Value, dictation.Count(), first.Received);
     }
 
     /// <summary>From the scores as they are shown, so that the teacher finds the same with a calculator.</summary>
-    private static decimal? Average(IEnumerable<Result> results) =>
-        results.Select(r => (decimal?)r.Score).Average() is { } average ? Math.Round(average, 1, MidpointRounding.AwayFromZero) : null;
+    private static decimal? Average(IEnumerable<decimal> scores) =>
+        scores.Average(s => (decimal?)s) is { } average ? Math.Round(average, 1, MidpointRounding.AwayFromZero) : null;
 
     private static List<MistakeCountDto> CountByKind(IEnumerable<MistakeCategory> mistakes) =>
         [.. mistakes.GroupBy(m => m).Select(g => new MistakeCountDto(g.Key, g.Count())).OrderByDescending(m => m.Count).ThenBy(m => m.Category)];
 
-    private sealed record Result(int ClassroomId, int AssignmentId, string Title, DateOnly GivenOn, int SubmissionId, int StudentId, int Points, int Length)
+    private sealed record Result(int ClassroomId, int AssignmentId, string Title, DateOnly GivenOn, int Received, int SubmissionId, int StudentId, int Points, int Length)
     {
         public decimal Score => DictationScore.Score(Points, Length, CommonScale);
     }

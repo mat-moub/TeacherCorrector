@@ -2,6 +2,7 @@ import { PencilSimple, Plus, Trash, UserPlus } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../../api'
+import type { DictationAverage } from '../../api'
 import { Averages, MistakeKinds } from '../../components/charts'
 import { ConfirmDialog } from '../../components/dialogs'
 import { Button, Empty, ErrorNote, Extra, Loading, PageHead } from '../../components/ui'
@@ -42,7 +43,7 @@ export function ClassroomPage() {
       <ErrorNote>{error}</ErrorNote>
       {dictations.length > 0 && (
         <div className="mb-10 grid gap-x-12 gap-y-8 md:grid-cols-2">
-          <section><h2 className="mb-1 text-xl">Moyenne de la classe, sur 20</h2><Averages averages={dictations} /></section>
+          <section><h2 className="mb-1 text-xl">Moyenne de la classe, sur 20</h2><Averages averages={dictations} /><Unfinished dictation={dictations.at(-1)!} /></section>
           <section>
             <h2 className="mb-5 text-xl">Erreurs les plus fréquentes</h2>
             {mistakes.length > 0 ? <MistakeKinds mistakes={mistakes} /> : <p>Aucune erreur classée.</p>}
@@ -69,5 +70,15 @@ export function ClassroomPage() {
         </ConfirmDialog>
       )}
     </>
+  )
+}
+
+/** While copies are still to be graded, the last average is not the one of the whole class yet. */
+function Unfinished({ dictation: { assignmentId, copies, received } }: { dictation: DictationAverage }) {
+  if (copies >= received) return null
+  return (
+    <p className="text-sm text-pencil">
+      Dernière moyenne provisoire : {count(copies, 'note')} sur {received}. <Link to={`/devoirs/${assignmentId}`} className="inline-block py-2 font-semibold text-ink underline underline-offset-4">Voir la dictée</Link>
+    </p>
   )
 }

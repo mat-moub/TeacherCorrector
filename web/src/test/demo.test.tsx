@@ -38,7 +38,7 @@ function open(path: string, { session = visitor as Session | null, text = 'Le ch
     if (address === 'demo') return json({ assignmentId: 7, photosLeft: 3 - sentCopies, endsAtUtc: '2026-12-24T14:40:00Z' })
     const detail: AssignmentDetail = {
       assignment: { id: 7, title: 'Dictée d’essai', kind: 'Dictation', givenOn: '2026-12-24', maxScore: 20, classroomId: 1, classroomName: 'Classe d’essai', students: 3, received: sentCopies, isExample: false },
-      referenceText, copies, unassigned: [], isReadingPaused,
+      referenceText, copies, unassigned: [], results: null, isReadingPaused,
     }
     return json(detail)
   }))

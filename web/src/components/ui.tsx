@@ -96,6 +96,13 @@ export function PageHead({ title, note, back, children }: { title: string; note?
   )
 }
 
+/** What is done out of a whole, when nothing is running. Says nothing: the words above it do. */
+export const ShareBar = ({ done, total }: { done: number; total: number }) => (
+  <div aria-hidden className="mt-1.5 h-2 rounded-full bg-rule">
+    <div className="h-full rounded-full bg-done" style={{ width: `${total ? Math.min(100, done / total * 100) : 0}%` }} />
+  </div>
+)
+
 /** How many copies have arrived, as a bar and in words. */
 export function Received({ received, students }: { received: number; students: number }) {
   const complete = students > 0 && received === students
@@ -104,9 +111,7 @@ export function Received({ received, students }: { received: number; students: n
       <p className={`text-sm font-semibold ${complete ? 'text-done' : ''}`}>
         {complete ? 'Toutes les copies sont reçues' : `${received} ${received < 2 ? 'copie reçue' : 'copies reçues'} sur ${students}`}
       </p>
-      <div aria-hidden className="mt-1.5 h-2 rounded-full bg-rule">
-        <div className="h-full rounded-full bg-done" style={{ width: `${students ? Math.min(100, received / students * 100) : 0}%` }} />
-      </div>
+      <ShareBar done={received} total={students} />
     </div>
   )
 }

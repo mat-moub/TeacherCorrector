@@ -30,7 +30,7 @@ function open(path: string, { pageIds = [10], isExample = false, refusal = '' } 
     }
     const detail: AssignmentDetail = {
       assignment: { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 1, received: 1, isExample },
-      referenceText: 'Le chat', unassigned: [], isReadingPaused: false,
+      referenceText: 'Le chat', unassigned: [], results: null, isReadingPaused: false,
       copies: [{ copyId: pages.length ? 5 : null, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: pages.length ? 'Received' : null, reading: pages.length ? 'Checked' : null, score: null, pageIds: pages }],
     }
     return json(detail)

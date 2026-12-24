@@ -1,14 +1,21 @@
-import { render, screen } from '@testing-library/react'
+import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import App from '../App'
-import type { Copy, CopyScore, GradedWord, Grading, GradingInput, MistakeCategory } from '../api'
+import type { Copy, CopyScore, DictationResults, GradedWord, Grading, GradingInput, MistakeCategory } from '../api'
 import { findSpot } from '../features/grading/findSpot'
 import { nextUncertain, uncertainWords } from '../features/grading/uncertainWords'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const copy = (studentId: number, score: CopyScore | null): Copy => ({ copyId: studentId * 100, studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading: 'Checked', score, pageIds: [studentId * 10] })
+
+/** The results of the class by number of approved scores. */
+const resultsOf: (DictationResults | null)[] = [
+  null,
+  { average: 16.9, copies: 1, mistakes: [{ category: 'Spelling', count: 4 }, { category: 'Agreement', count: 3 }, { category: 'Homophone', count: 2 }, { category: 'Capital', count: 1 }] },
+  { average: 15.1, copies: 2, mistakes: [{ category: 'Spelling', count: 5 }] },
+]
 
 function proposal(category: MistakeCategory | null, change: Partial<Grading> = {}): Grading {
   return {
@@ -24,6 +31,7 @@ function proposal(category: MistakeCategory | null, change: Partial<Grading> = {
 /** Opens the grading of a copy. `classify` answers for the chat model; what the teacher saves is returned. */
 function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/correction', first?: { proposed: Grading; pageIds: number[]; rewrite?: (position: number, formerText: string, text: string) => Response }) {
   const saved: GradingInput[] = []
+  const approved = new Set(['2'])
   const assignment = { id: 7, title: 'Dictée 1', kind: 'Dictation', givenOn: '2026-12-01', maxScore: 20, classroomId: 1, classroomName: 'CE2 A', students: 2, received: 2 }
   vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
     if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
@@ -32,7 +40,12 @@ function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/cor
       const { text, formerText } = JSON.parse(init.body as string) as { text: string; formerText: string }
       return first?.rewrite?.(Number(url.split('/').at(-1)), formerText, text) ?? new Response(null, { status: 404 })
     }
-    if (url.endsWith('/approval')) return json(proposal('Spelling', { isApproved: init.method === 'PUT' }))
+    if (url.endsWith('/approval')) {
+      const student = url.split('/').at(-3)!
+      if (init.method === 'PUT') approved.add(student)
+      else approved.delete(student)
+      return json(proposal('Spelling', { isApproved: init.method === 'PUT' }))
+    }
     if (url.endsWith('/grading') && init.method === 'PUT') {
       const input = JSON.parse(init.body as string) as GradingInput
       saved.push(input)
@@ -42,7 +55,7 @@ function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/cor
     }
     if (first && url.endsWith('/1/grading')) return json(first.proposed)
     if (url.endsWith('/grading')) return json(proposal(url.includes('/2/') ? 'Spelling' : null, { isApproved: url.includes('/2/') }))
-    return json({ assignment, referenceText: 'Le chat dort', copies: [{ ...copy(1, null), ...(first && { pageIds: first.pageIds }) }, copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })], unassigned: [] })
+    return json({ assignment, referenceText: 'Le chat dort', copies: [{ ...copy(1, null), ...(first && { pageIds: first.pageIds }) }, copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })], unassigned: [], results: resultsOf[approved.size] })
   }))
   render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
   return saved
@@ -184,13 +197,45 @@ it('the assignment offers to grade a checked copy, or shows its score', async ()
   expect(await screen.findByRole('link', { name: 'Corriger la copie de E1 Test' })).toHaveAttribute('href', '/devoirs/7/copies/1/correction')
   expect(screen.getByRole('link', { name: 'Revoir la note validée de E2 Test, 16,9 / 20' })).toBeInTheDocument()
   expect(screen.getByRole('link', { name: 'Valider la note de E3 Test, 12 / 20 proposé' })).toBeInTheDocument()
-  expect(screen.getByText('1 note validée sur 2')).toBeInTheDocument()
+})
+
+it('the assignment shows what the scores approved so far say', async () => {
+  open(async () => json(proposal(null)), '/devoirs/7')
+  const results = within(await screen.findByRole('region', { name: 'Résultats de la classe' }))
+  expect(results.getByText('Moyenne provisoire')).toBeInTheDocument()
+  expect(results.getByText('16,9 / 20')).toBeInTheDocument()
+  expect(results.getByText('1 note validée sur 2')).toBeInTheDocument()
+
+  // The main kinds only, so that the copies stay within reach on a phone.
+  expect(results.queryByText('Majuscule')).not.toBeInTheDocument()
+  await userEvent.click(results.getByRole('button', { name: 'Voir les 4 types d’erreurs' }))
+  expect(results.getByText('Majuscule')).toBeInTheDocument()
+  await userEvent.click(results.getByRole('button', { name: 'Voir moins' }))
+  expect(results.queryByText('Majuscule')).not.toBeInTheDocument()
 })
 
 it('approving a score opens the next copy that waits for it', async () => {
   open(async () => json(proposal('Spelling')))
   await userEvent.click(await screen.findByRole('button', { name: 'Valider la note' }))
   expect(await screen.findByRole('heading', { name: 'E3 Test' })).toBeInTheDocument()
+})
+
+it('the results of the class follow each approved score, from one copy to the next', async () => {
+  open(async () => json(proposal('Spelling')))
+  const results = async () => within(await screen.findByRole('region', { name: 'Résultats de la classe' }))
+  expect((await results()).getByText('1 note validée sur 2')).toBeInTheDocument()
+  expect((await results()).getByText('16,9 / 20')).toBeInTheDocument()
+  await userEvent.click(await screen.findByRole('button', { name: 'Valider la note' }))
+  await screen.findByRole('heading', { name: 'E3 Test' })
+  expect((await results()).getByText('2 notes validées sur 2')).toBeInTheDocument()
+  expect((await results()).getByText('15,1 / 20')).toBeInTheDocument()
+})
+
+it('a reopened score leaves the results of the class at once', async () => {
+  open(async () => json(proposal('Spelling')), '/devoirs/7/copies/2/correction')
+  await userEvent.click(await screen.findByRole('button', { name: 'Modifier la note' }))
+  expect(await screen.findByText('0 note validée sur 2')).toBeInTheDocument()
+  expect(screen.queryByText('16,9 / 20')).not.toBeInTheDocument()
 })
 
 it('an approved score is locked until it is reopened', async () => {

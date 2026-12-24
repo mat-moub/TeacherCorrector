@@ -53,8 +53,8 @@ export interface CopyScore { value: number; isApproved: boolean }
 export interface Copy { copyId: number | null; studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
 /** A copy whose pupil is not known yet, with the name read on it when there is one. */
 export interface UnassignedCopy { copyId: number; firstName: string | null; lastName: string | null; suggestedStudentId: number | null; reading: ReadingStatus | null; pageIds: number[] }
-/** `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
-export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; isReadingPaused: boolean }
+/** `results` is null until a first score is approved. `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
+export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; results: DictationResults | null; isReadingPaused: boolean }
 
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
@@ -73,8 +73,8 @@ export interface GradingInput { length: number; hasCareBonus: boolean; mistakes:
 export type HomeTaskKind = 'Assign' | 'Check' | 'Grade' | 'Retry' | 'Send'
 /** The copies waiting for the same thing, and where to start. `studentId` is null when the work starts on the page of the assignment. */
 export interface HomeTask { kind: HomeTaskKind; copies: number; assignmentId: number; assignmentTitle: string; classroomName: string; studentId: number | null; otherAssignments: number }
-/** Out of 20, whatever the scale of the dictation. */
-export interface DictationAverage { assignmentId: number; title: string; givenOn: string; average: number; copies: number }
+/** Out of 20, whatever the scale of the dictation. `copies`: the approved scores it rests on, out of the `received` ones. */
+export interface DictationAverage { assignmentId: number; title: string; givenOn: string; average: number; copies: number; received: number }
 /** `isMine` is false for a class of another teacher of the school one heads. `averages`: the last dictations, the oldest first. */
 export interface ClassroomSummary { id: number; name: string; level: Level; teacherName: string; isMine: boolean; students: number; averages: DictationAverage[] }
 export interface Home { tasks: HomeTask[]; copiesBeingRead: number; hasCopies: boolean; classrooms: ClassroomSummary[] }
@@ -90,6 +90,8 @@ export interface Guides {
 }
 
 export interface MistakeCount { category: MistakeCategory; count: number }
+/** What the scores approved so far, `copies` of them, say about a dictation. `average` is on its own scale. */
+export interface DictationResults { average: number; copies: number; mistakes: MistakeCount[] }
 /** A pupil in the last dictations graded. `latest` is null without an approved score in the last one. */
 export interface StudentResult { id: number; firstName: string; lastName: string; latest: number | null; average: number | null; frequentMistake: MistakeCategory | null }
 /** What the approved scores say about a class. The mistakes and the pupils' results come from `dictations`, the last ones graded. */

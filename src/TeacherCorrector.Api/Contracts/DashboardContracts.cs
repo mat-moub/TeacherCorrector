@@ -4,9 +4,16 @@ namespace TeacherCorrector.Api.Contracts;
 
 /// <summary>The class average of a dictation, out of 20 whatever its scale.</summary>
 /// <param name="Copies">The approved scores it rests on.</param>
-public sealed record DictationAverageDto(int AssignmentId, string Title, DateOnly GivenOn, decimal Average, int Copies);
+/// <param name="Received">The pupils whose copy has arrived: the average moves until they are all approved.</param>
+public sealed record DictationAverageDto(int AssignmentId, string Title, DateOnly GivenOn, decimal Average, int Copies, int Received);
 
 public sealed record MistakeCountDto(MistakeCategory Category, int Count);
+
+/// <summary>What the scores approved so far say about one dictation.</summary>
+/// <param name="Average">On the scale of the dictation, like the scores beside it.</param>
+/// <param name="Copies">The approved scores it rests on.</param>
+/// <param name="Mistakes">The counted ones by kind, the most frequent first.</param>
+public sealed record DictationResultsDto(decimal Average, int Copies, IReadOnlyList<MistakeCountDto> Mistakes);
 
 /// <summary>A pupil in the last dictations graded. Scores are out of 20.</summary>
 /// <param name="Latest">Their score in the last one. Null without an approved score there.</param>

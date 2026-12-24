@@ -6,7 +6,7 @@ import App from '../App'
 import type { ClassDashboard, ClassroomSummary, DictationAverage, Guides, Home, HomeTask } from '../api'
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
-const average = (assignmentId: number, value: number): DictationAverage => ({ assignmentId, title: `Dictée ${assignmentId}`, givenOn: `2026-12-0${assignmentId}`, average: value, copies: 20 })
+const average = (assignmentId: number, value: number): DictationAverage => ({ assignmentId, title: `Dictée ${assignmentId}`, givenOn: `2026-12-0${assignmentId}`, average: value, copies: 20, received: 20 })
 const task = (change: Partial<HomeTask>): HomeTask => ({ kind: 'Assign', copies: 2, assignmentId: 7, assignmentTitle: 'Dictée 1', classroomName: 'CE2 A', studentId: null, otherAssignments: 0, ...change })
 const ce2: ClassroomSummary = { id: 1, name: 'CE2 A', level: 'CE2', teacherName: 'Anne Martin', isMine: true, students: 24, averages: [average(1, 12.4), average(2, 14.2)] }
 const guides = (dictation: number, classroom: number, isHidden = false): Guides => ({ dictation: { stepsDone: dictation, isHidden, followed: null }, classroom: { stepsDone: classroom, isHidden, followed: null } })
@@ -98,6 +98,7 @@ it('shows what the scores say about the class and its pupils', async () => {
   expect(screen.getByRole('link', { name: 'Dictée 2, 2 décembre 2026 : 14,2 sur 20' })).toHaveAttribute('href', '/devoirs/2')
   expect(screen.getAllByText('Accord')[0]).toBeInTheDocument()
   expect(screen.getByText('86')).toBeInTheDocument()
+  expect(screen.queryByText(/provisoire/)).not.toBeInTheDocument()
   const lina = within(screen.getByRole('row', { name: /Colin/ }))
   expect(lina.getByText('Pas de note')).toBeInTheDocument()
   expect(lina.getByText('15')).toBeInTheDocument()
@@ -105,6 +106,12 @@ it('shows what the scores say about the class and its pupils', async () => {
   expect(names()).toEqual(['Bernard', 'Colin', 'Faure'])
   await userEvent.selectOptions(screen.getByLabelText('Trier par'), 'Moyenne')
   expect(names()).toEqual(['Colin', 'Bernard', 'Faure'])
+})
+
+it('says that the last average is provisional while copies are left to grade', async () => {
+  open('/classes/1', { '/api/classrooms/1/dashboard': { ...dashboard, dictations: [average(1, 12.4), { ...average(2, 14.2), copies: 3, received: 24 }] } })
+  expect(await screen.findByText(/^Dernière moyenne provisoire : 3 notes sur 24/)).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Voir la dictée' })).toHaveAttribute('href', '/devoirs/2')
 })
 
 it('hides the results until a score is approved', async () => {

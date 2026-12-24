@@ -10,6 +10,7 @@ import { fullName } from '../../format'
 import { useLoad } from '../../useLoad'
 import { isToGrade, nextCopy } from '../nextCopy'
 import { PageActions } from '../PageActions'
+import { ClassProgress } from './ClassProgress'
 import type { PageSpot } from './findSpot'
 import { GradingPanel } from './GradingPanel'
 
@@ -36,13 +37,14 @@ export function GradeCopy() {
       <PageHead title={fullName(copy)} note={`${data.assignment.title}, correction`} back={{ to: `/devoirs/${id}`, label: 'Retour au devoir' }}>
         {next && <Link to={`/devoirs/${id}/copies/${next.studentId}/correction`} className={buttonClass()}><Extra>Copie suivante</Extra><ArrowRight size={20} aria-hidden /></Link>}
       </PageHead>
+      <ClassProgress detail={data} />
       {/* Without one of its pages, the copy has another text: its grading starts anew. */}
-      <CopyGrading key={`${studentId} ${copy.pageIds.join()}`} assignment={data.assignment} copy={copy} onApproved={goOn} onPageDeleted={reload} />
+      <CopyGrading key={`${studentId} ${copy.pageIds.join()}`} assignment={data.assignment} copy={copy} onApproved={goOn} onReopened={reload} onPageDeleted={reload} />
     </>
   )
 }
 
-function CopyGrading({ assignment, copy, onApproved, onPageDeleted }: { assignment: Assignment; copy: Copy; onApproved: () => Promise<void>; onPageDeleted: () => Promise<void> }) {
+function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }: { assignment: Assignment; copy: Copy; onApproved: () => Promise<void>; onReopened: () => Promise<void>; onPageDeleted: () => Promise<void> }) {
   const navigate = useNavigate()
   const [restarts, setRestarts] = useState(0)
   const { data, error } = useLoad(() => api.grading(assignment.id, copy.studentId), String(restarts))
@@ -75,7 +77,7 @@ function CopyGrading({ assignment, copy, onApproved, onPageDeleted }: { assignme
           </div>
         )}
         {!data && (error ? <ErrorNote>{error}</ErrorNote> : <Loading />)}
-        {data && <GradingPanel assignmentId={assignment.id} studentId={copy.studentId} proposed={data} onLook={look} onRestart={restart} onApproved={onApproved} />}
+        {data && <GradingPanel assignmentId={assignment.id} studentId={copy.studentId} proposed={data} onLook={look} onRestart={restart} onApproved={onApproved} onReopened={onReopened} />}
       </div>
     </div>
   )

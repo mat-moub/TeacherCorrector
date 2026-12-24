@@ -31,7 +31,7 @@ function open(path: string, start: Guides, change: (request: string) => Guides |
     if (/^assignments\/\d+$/.test(address)) {
       const detail: AssignmentDetail = {
         assignment: { id: 9, title: 'Dictée d’exemple', kind: 'Dictation', givenOn: '2026-12-23', maxScore: 20, classroomId: 2, classroomName: 'Classe d’exemple', students: 0, received: 0, isExample: true },
-        referenceText: 'Le chat dort.', copies: [], unassigned: [], isReadingPaused: false,
+        referenceText: 'Le chat dort.', copies: [], unassigned: [], results: null, isReadingPaused: false,
       }
       return json(detail)
     }
