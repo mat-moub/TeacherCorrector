@@ -85,6 +85,15 @@ it('proposes the dictated text from the copies or a photo, and saves it only whe
   await waitFor(() => expect(sent.at(-1)).toMatchObject({ url: '/api/assignments/7', body: { referenceText: 'Lu sur la photo.' } }))
 })
 
+it('takes the photo of the dictated text with the camera or among the files', async () => {
+  open([waiting])
+  await userEvent.click(await screen.findByRole('button', { name: 'Ajouter le texte dicté' }))
+  expect(screen.getByRole('button', { name: 'Prendre une photo' })).toBeInTheDocument()
+  expect(screen.getByRole('button', { name: 'Choisir une photo' })).toBeInTheDocument()
+  // Only the camera opens at once: the other one shows the files already there.
+  expect(screen.getByLabelText('Photo du texte dicté')).not.toHaveAttribute('capture')
+})
+
 it('keeps what was typed when no text could be proposed', async () => {
   open([waiting], () => new Response(JSON.stringify({ detail: 'Réessayez.' }), { status: 503 }))
   await userEvent.click(await screen.findByRole('button', { name: 'Ajouter le texte dicté' }))
