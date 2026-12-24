@@ -1,13 +1,14 @@
-import { ArrowRight, Check, PencilSimple, Plus } from '@phosphor-icons/react'
+import { Check, Eye, PencilSimple, Plus } from '@phosphor-icons/react'
 import { useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../api'
 import type { AssignmentDetail } from '../../api'
-import { buttonClass } from '../../components/buttonClass'
 import { Button, ErrorNote, Loading, PageHead } from '../../components/ui'
 import { count } from '../../format'
-import { useLoad } from '../../useLoad'
+import { useLoad, useRefresh } from '../../useLoad'
+import { CopiesBeingRead, NextCopy } from '../guides/CopySteps'
 import { Step } from '../guides/Step'
+import { isToCheck, isToGrade } from '../nextCopy'
 import { ReferenceTextField } from '../ReferenceTextField'
 import { PhotoPile } from '../sending/PhotoPile'
 import { useDemo } from './demoContext'
@@ -18,9 +19,12 @@ const STEPS = 3
 export function DemoPage() {
   const demo = useDemo()!
   const { data, error, reload } = useLoad(() => api.assignment(demo.assignmentId))
+  useRefresh(data ? isAwaitingReading(data) : false, reload)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
   return <Steps detail={data} photosLeft={demo.photosLeft} onChanged={async () => { await Promise.all([reload(), demo.reload()]) }} />
 }
+
+const isAwaitingReading = ({ copies, isReadingPaused }: AssignmentDetail) => !isReadingPaused && copies.some(c => c.reading === 'Pending')
 
 function Steps({ detail, photosLeft, onChanged }: { detail: AssignmentDetail; photosLeft: number; onChanged: () => Promise<void> }) {
   const [rewriting, setRewriting] = useState(false)
@@ -58,12 +62,31 @@ function Steps({ detail, photosLeft, onChanged }: { detail: AssignmentDetail; ph
         </Step>
         <Step number={3} stepsDone={stepsDone} title="Vérifier et corriger" summary={<p><Link to={`/devoirs/${id}`} className="font-semibold text-ink underline underline-offset-4">Revoir les copies</Link></p>}
           about="Les copies sont lues l’une après l’autre. Vous vérifiez les mots douteux, puis vous ajustez les erreurs et vous validez la note.">
-          <p className="mt-4"><Link to={`/devoirs/${id}`} className={buttonClass('primary')}>Voir les copies<ArrowRight size={20} aria-hidden /></Link></p>
+          <CopyToDo detail={detail} />
         </Step>
       </ol>
       {stepsDone === STEPS && <AfterDemo />}
     </>
   )
+}
+
+/** The copy that waits for the teacher, one to check first. While they are all being read, the wait is shown as in the guide. */
+function CopyToDo({ detail }: { detail: AssignmentDetail }) {
+  const { assignment: { id }, copies } = detail
+  const toCheck = copies.find(isToCheck)
+  const next = toCheck ?? copies.find(isToGrade)
+  if (!next && isAwaitingReading(detail)) {
+    // The only way to the copies in a trial: a reading too long is cancelled there.
+    return (
+      <>
+        <CopiesBeingRead />
+        <p className="mt-2"><Link to={`/devoirs/${id}`} className="inline-block py-2 font-semibold underline underline-offset-4">Voir les copies</Link></p>
+      </>
+    )
+  }
+  return toCheck || !next
+    ? <NextCopy assignmentId={id} studentId={next?.studentId ?? null} icon={<Eye size={20} aria-hidden />} action="Vérifier une copie" />
+    : <NextCopy assignmentId={id} studentId={next.studentId} suffix="/correction" icon={<PencilSimple size={20} aria-hidden />} action="Corriger une copie" />
 }
 
 function DictatedText({ detail: { assignment, referenceText }, onSaved }: { detail: AssignmentDetail; onSaved: () => Promise<void> }) {

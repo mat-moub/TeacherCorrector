@@ -83,6 +83,17 @@ it('goes from the dictated text to the photos, then to the copies', async () => 
   expect(screen.getByText(/Il vous reste 1 photo\./)).toBeInTheDocument()
 })
 
+it('waits for the reading as the guide does, then goes to the copy to check', async () => {
+  open('/demo', { copies: [received(1, { reading: 'Pending' }), pupil(2), pupil(3)] })
+  expect(await screen.findByText('Les copies sont en cours de lecture…')).toBeInTheDocument()
+  expect(screen.getByRole('link', { name: 'Voir les copies' })).toHaveAttribute('href', '/devoirs/7')
+})
+
+it('goes to the copy that waits for the teacher', async () => {
+  open('/demo', { copies: [received(1, { reading: 'Checked' }), received(2), pupil(3)] })
+  expect(await screen.findByRole('link', { name: 'Vérifier une copie' })).toHaveAttribute('href', '/devoirs/7/copies/2')
+})
+
 it('lets the dictated text be corrected', async () => {
   const sent = open('/demo', { copies: [received(1), pupil(2), pupil(3)] })
   await userEvent.click(await screen.findByRole('button', { name: 'Modifier le texte' }))
