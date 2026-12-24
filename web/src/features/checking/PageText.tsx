@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, Check, CheckCircle, Checks, Eye, EyeSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, Check, CheckCircle, Checks, ClockCounterClockwise, Eye, EyeSlash } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReadWord } from '../../api'
 import type { Spot } from '../../components/spot'
@@ -8,20 +8,22 @@ import { inSightClass, useInSight } from '../../components/useInSight'
 import { count } from '../../format'
 import { useChecking } from './useChecking'
 import { WordEditor } from './WordEditor'
-import { addAfter, countDoubts, countSetAside, findSpot, keepAll, putBack, removeLine, replaceWord } from './words'
+import { addAfter, countDoubts, countSetAside, findSpot, isSameText, keepAll, putBack, removeLine, replaceWord } from './words'
 import type { Word } from './words'
 
 interface Props {
   pageId: number
   read: ReadWord[][]
+  /** What was read before any correction, when it was kept. */
+  original: ReadWord[][] | null
   /** Tells where the selected word is on the photo. */
   onLook: (spot?: Spot) => void
   onApproved: () => Promise<void>
 }
 
 /** The text read on a page, word by word, until the teacher approves it. */
-export function PageText({ pageId, read, onLook, onApproved }: Props) {
-  const { lines, selected, select, change, undo, canUndo, error, approve } = useChecking(pageId, read)
+export function PageText({ pageId, read, original, onLook, onApproved }: Props) {
+  const { lines, selected, select, change, undo, restore, canUndo, error, approve } = useChecking(pageId, read)
   const [approving, setApproving] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const spot = useMemo(() => findSpot(lines, selected), [lines, selected])
@@ -65,6 +67,7 @@ export function PageText({ pageId, read, onLook, onApproved }: Props) {
           <Button aria-pressed={showAll} onClick={() => setShowAll(s => !s)}>{showAll ? <><EyeSlash size={20} aria-hidden />Masquer</> : <><Eye size={20} aria-hidden />Afficher</>}</Button>
         </div>
       )}
+      {original && !isSameText(lines, original) && <Button className="mt-4" onClick={() => restore(original)}><ClockCounterClockwise size={20} aria-hidden />Revenir au texte lu</Button>}
       {current
         ? <WordEditor key={current.id} word={current} tools={undoTool}
             onReplace={text => replace(current, text)}

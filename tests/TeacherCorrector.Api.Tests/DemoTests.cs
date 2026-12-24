@@ -16,8 +16,11 @@ public sealed class DemoTests
     /// <summary>The routes a visitor needs to grade a dictation. Anything else must stay closed: this list is changed on purpose only.</summary>
     private static readonly string[] OpenRoutes =
     [
+        "DELETE api/assignments/{assignmentId:int}/students/{studentId:int}/grading",
         "DELETE api/assignments/{assignmentId:int}/students/{studentId:int}/grading/approval",
+        "DELETE api/copies/{id:int}",
         "DELETE api/copies/{id:int}/reading",
+        "DELETE api/pages/{id:int}",
         "GET api/assignments/{id:int}",
         "GET api/pages/{id:int}/image",
         "GET api/pages/{id:int}/reading",
@@ -31,6 +34,7 @@ public sealed class DemoTests
         "PUT api/assignments/{assignmentId:int}/students/{studentId:int}/grading/approval",
         "PUT api/assignments/{assignmentId:int}/students/{studentId:int}/grading/words/{position:int}",
         "PUT api/assignments/{id:int}",
+        "PUT api/pages/{id:int}/image",
         "PUT api/pages/{id:int}/reading"
     ];
 

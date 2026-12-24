@@ -81,6 +81,14 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
         return ToDto(grading, copy.Assignment.MaxScore);
     }
 
+    /// <summary>Forgets what the teacher changed in the grading: the next one is prepared anew. The checked text stays.</summary>
+    public async Task RestartAsync(int assignmentId, int studentId, CancellationToken ct)
+    {
+        var copy = await FindCopyAsync(assignmentId, studentId, ct);
+        await approved.RemoveAsync(g => g.SubmissionId == copy.Id, ct);
+        await db.SaveChangesAsync(ct);
+    }
+
     /// <summary>Makes the score final, or opens it again.</summary>
     public async Task<GradingDto> SetApprovalAsync(int assignmentId, int studentId, bool isApproved, CancellationToken ct)
     {

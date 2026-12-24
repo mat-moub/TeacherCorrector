@@ -29,6 +29,14 @@ public sealed class GradingController(GradingService gradings) : ControllerBase
     public Task<GradingDto> RewriteWordAsync(int assignmentId, int studentId, int position, WordRewriteRequest request, CancellationToken ct) =>
         gradings.RewriteWordAsync(assignmentId, studentId, position, request, ct);
 
+    /// <summary>Forgets the changes of the teacher. The next POST prepares the grading again.</summary>
+    [HttpDelete]
+    public async Task<IActionResult> RestartAsync(int assignmentId, int studentId, CancellationToken ct)
+    {
+        await gradings.RestartAsync(assignmentId, studentId, ct);
+        return NoContent();
+    }
+
     [HttpPut("approval")]
     public Task<GradingDto> ApproveAsync(int assignmentId, int studentId, CancellationToken ct) => gradings.SetApprovalAsync(assignmentId, studentId, true, ct);
 

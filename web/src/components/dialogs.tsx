@@ -63,13 +63,13 @@ export function DialogStep({ title, onClose, wide = false, children }: { title: 
   return host.place && createPortal(children, host.place)
 }
 
-/** A form in a dialog: closes once saved, stays open with the reason when it could not be. */
-export function FormDialog({ title, save, saveIcon: SaveIcon = Check, onSave, onClose, children }:
-  { title: string; save: string; saveIcon?: Icon; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
+/** A form in a dialog, or in place of the one it is opened from: closes once saved, stays open with the reason when it could not be. `ready`: whether it can be saved. */
+export function FormDialog({ title, save, saveIcon: SaveIcon = Check, ready = true, onSave, onClose, children }:
+  { title: string; save: string; saveIcon?: Icon; ready?: boolean; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   return (
-    <Dialog title={title} onClose={onClose}>
+    <DialogStep title={title} onClose={onClose}>
       <form className="grid gap-5" onSubmit={async e => {
         e.preventDefault()
         setBusy(true)
@@ -86,10 +86,10 @@ export function FormDialog({ title, save, saveIcon: SaveIcon = Check, onSave, on
         <ErrorNote>{error}</ErrorNote>
         <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={onClose}>Annuler</Button>
-          <Button type="submit" tone="primary" busy={busy}><SaveIcon size={20} aria-hidden />{save}</Button>
+          <Button type="submit" tone="primary" busy={busy} disabled={!ready}><SaveIcon size={20} aria-hidden />{save}</Button>
         </div>
       </form>
-    </Dialog>
+    </DialogStep>
   )
 }
 

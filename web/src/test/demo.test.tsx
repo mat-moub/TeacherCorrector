@@ -26,6 +26,7 @@ function open(path: string, { session = visitor as Session | null, text = 'Le ch
       if (refused) return refused
       if (request === 'POST demo') signedIn = visitor
       if (request === 'PUT assignments/7') referenceText = (JSON.parse(String(init.body)) as { referenceText: string }).referenceText
+      if (request === 'DELETE copies/1') copies = copies.map(c => c.studentId === 1 ? pupil(1) : c)
       const student = /students\/(\d)\/pages/.exec(address)
       if (student) copies = copies.map(c => c.studentId === Number(student[1]) ? received(c.studentId, { reading: 'Pending' }) : c)
       return new Response(null, { status: 204 })
@@ -106,8 +107,20 @@ it('shows the copies without what a trial cannot do', async () => {
   expect(screen.getByText(/aide automatique prévue pour les essais est épuisée/)).toBeInTheDocument()
   expect(screen.queryByRole('button', { name: 'Supprimer' })).not.toBeInTheDocument()
   expect(screen.queryByRole('link', { name: /Envoyer/ })).not.toBeInTheDocument()
-  await userEvent.click(screen.getByRole('button', { name: 'Voir la page 1 de Élève 1' }))
-  expect(screen.queryByRole('button', { name: /Supprimer/ })).not.toBeInTheDocument()
+})
+
+it('lets a copy sent by mistake be deleted, then sent again', async () => {
+  const sent = open('/devoirs/7', { copies: [received(1), pupil(2), pupil(3)] })
+  await userEvent.click(await screen.findByRole('button', { name: 'Voir la page 1 de Élève 1' }))
+  await userEvent.click(screen.getByRole('button', { name: 'Supprimer' }))
+  // The step takes the place of the photo: dialogs never pile up.
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Supprimer la copie' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+  expect(screen.getAllByText('Pas encore reçue')).toHaveLength(3)
+  expect(sent).toEqual(['DELETE copies/1'])
+  await userEvent.click(screen.getByRole('link', { name: /Étapes/ }))
+  expect(await screen.findByText(/Il vous reste 3 photos\./)).toBeInTheDocument()
 })
 
 it('tells how to go further once a score is approved', async () => {

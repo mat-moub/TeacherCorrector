@@ -468,6 +468,9 @@ namespace TeacherCorrector.Api.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<string>("OriginalLines")
+                        .HasColumnType("nvarchar(max)");
+
                     b.HasKey("PageId");
 
                     b.ToTable("PageReadings");

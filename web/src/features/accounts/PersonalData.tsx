@@ -18,7 +18,7 @@ export function PersonalData() {
       <Part title="Ce qui est gardé">
         <ul className="grid list-disc gap-1 pl-5">
           <li>Pour vous : votre nom, votre adresse e-mail et votre mot de passe, sous une forme qui ne permet pas de le lire.</li>
-          <li>Pour chaque élève : son nom, les photos de ses copies, le texte lu et les mots difficiles à lire, ses erreurs et ses notes.</li>
+          <li>Pour chaque élève : son nom, les photos de ses copies, le texte lu, avant et après vos corrections, les mots difficiles à lire, ses erreurs et ses notes.</li>
         </ul>
         <p>Ces données servent à corriger les copies et à suivre la classe.</p>
       </Part>
@@ -37,7 +37,7 @@ export function PersonalData() {
         </ul>
       </Part>
       <Part title="Combien de temps">
-        <p>Jusqu’à ce que vous les supprimiez. Effacer une copie, un élève ou un devoir efface aussi ses photos. Supprimer votre compte, depuis la page « Compte », efface tout ce qu’il contient.</p>
+        <p>Jusqu’à ce que vous les supprimiez. Effacer une copie, un élève ou un devoir efface aussi ses photos. Changer la photo d’une page efface l’ancienne et son texte. Supprimer votre compte, depuis la page « Compte », efface tout ce qu’il contient.</p>
       </Part>
       <Part title="Si vous essayez sans compte">
         <ul className="grid list-disc gap-1 pl-5">

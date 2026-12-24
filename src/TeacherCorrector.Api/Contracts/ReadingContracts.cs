@@ -5,7 +5,8 @@ using TeacherCorrector.Api.Reading;
 namespace TeacherCorrector.Api.Contracts;
 
 /// <param name="Lines">The words of the page, line by line from top to bottom. Empty until the page is read.</param>
-public sealed record PageReadingDto(ReadingStatus Status, IReadOnlyList<IReadOnlyList<ReadWord>> Lines);
+/// <param name="Original">The same as they were read, before the teacher's corrections. Null when they were not kept.</param>
+public sealed record PageReadingDto(ReadingStatus Status, IReadOnlyList<IReadOnlyList<ReadWord>> Lines, IReadOnlyList<IReadOnlyList<ReadWord>>? Original);
 
 /// <summary>A word as the teacher leaves it: still doubtful while they have not looked at it.</summary>
 public sealed record WordRequest([Required, StringLength(100), RegularExpression(@"\S+")] string Text, [StringLength(100)] string? Alternative, bool IsDoubtful, bool IsSetAside = false,

@@ -12,10 +12,12 @@ namespace TeacherCorrector.Api.Controllers;
 [Route("api")]
 public sealed class PagesController(SubmissionService submissions, PageReadingService readings) : ControllerBase
 {
+    private const int MaxPhotoBytes = 30 * 1024 * 1024;
+
     /// <summary>One photo per request, so that a failed one is sent again alone.</summary>
     [OpenToDemo]
     [HttpPost("assignments/{assignmentId:int}/students/{studentId:int}/pages")]
-    [RequestSizeLimit(30 * 1024 * 1024)]
+    [RequestSizeLimit(MaxPhotoBytes)]
     public async Task<IActionResult> AddAsync(int assignmentId, int studentId, IFormFile file, CancellationToken ct)
     {
         await using var photo = file.OpenReadStream();
@@ -24,7 +26,7 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
 
     /// <summary>A photo whose pupil will be recognized by the name on it. The next pages of the same copy give the number received for the first.</summary>
     [HttpPost("assignments/{assignmentId:int}/pages")]
-    [RequestSizeLimit(30 * 1024 * 1024)]
+    [RequestSizeLimit(MaxPhotoBytes)]
     public async Task<IActionResult> AddUnassignedAsync(int assignmentId, int? copyId, IFormFile file, CancellationToken ct)
     {
         await using var photo = file.OpenReadStream();
@@ -40,6 +42,16 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
         Response.Headers.CacheControl = "private, no-store";
         Response.Headers.XContentTypeOptions = "nosniff";
         return File(image.Content, image.ContentType);
+    }
+
+    /// <summary>Another photo in the place of this one. The answer gives the number of the page that takes over.</summary>
+    [OpenToDemo]
+    [HttpPut("pages/{id:int}/image")]
+    [RequestSizeLimit(MaxPhotoBytes)]
+    public async Task<IActionResult> ReplaceAsync(int id, IFormFile file, CancellationToken ct)
+    {
+        await using var photo = file.OpenReadStream();
+        return Ok(new { Id = await submissions.ReplacePageAsync(id, photo, ct) });
     }
 
     [OpenToDemo]
@@ -63,6 +75,7 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
         return Accepted();
     }
 
+    [OpenToDemo]
     [HttpDelete("pages/{id:int}")]
     public async Task<IActionResult> DeleteAsync(int id, CancellationToken ct)
     {

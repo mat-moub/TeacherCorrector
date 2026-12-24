@@ -36,14 +36,24 @@ export function useChecking(pageId: number, read: ReadWord[][]) {
     void save(next, false)
   }
 
+  const goBackTo = (text: Lines) => {
+    setLines(text)
+    setSelected(nextDoubt(text, text))
+    void save(text, false)
+  }
+
   const undo = () => {
     const previous = history.at(-1)
     if (!previous) return
     setHistory(h => h.slice(0, -1))
-    setLines(previous)
-    setSelected(nextDoubt(previous, previous))
-    void save(previous, false)
+    goBackTo(previous)
   }
 
-  return { lines, selected, select: setSelected, change, undo, canUndo: history.length > 0, error, approve: () => save(lines, true) }
+  /** Forgets every correction, those of another day too. Can be undone like one of them. */
+  const restore = (original: ReadWord[][]) => {
+    setHistory(h => [...h, lines])
+    goBackTo(numberWords(original))
+  }
+
+  return { lines, selected, select: setSelected, change, undo, restore, canUndo: history.length > 0, error, approve: () => save(lines, true) }
 }

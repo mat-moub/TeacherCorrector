@@ -12,8 +12,8 @@ public sealed class PageReadingService(AppDbContext db, SchoolAccess access, Gra
     public async Task<PageReadingDto> GetAsync(int pageId, CancellationToken ct)
     {
         var page = await access.PageAsync(pageId, ct);
-        var lines = await db.PageReadings.Where(r => r.PageId == pageId).Select(r => r.Lines).SingleOrDefaultAsync(ct);
-        return new(page.ReadingStatus, lines is null ? [] : ReadingText.Parse(lines));
+        var reading = await db.PageReadings.AsNoTracking().SingleOrDefaultAsync(r => r.PageId == pageId, ct);
+        return new(page.ReadingStatus, reading is null ? [] : ReadingText.Parse(reading.Lines), reading?.OriginalLines is { } original ? ReadingText.Parse(original) : null);
     }
 
     /// <summary>Keeps the teacher's corrections. A page is approved only once every doubt is settled.</summary>
