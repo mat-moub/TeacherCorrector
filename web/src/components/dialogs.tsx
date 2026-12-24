@@ -37,7 +37,7 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
   }, [inStep])
   return (
     <dialog ref={ref} aria-labelledby={titleId} tabIndex={-1} onCancel={e => { e.preventDefault(); shown.onClose() }}
-      className={`m-auto max-h-[92dvh] outline-none w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-paper p-6 text-ink ${shown.wide ? 'max-w-4xl' : 'max-w-lg'}`}>
+      className={`m-auto max-h-[92dvh] outline-none w-[calc(100vw-2rem)] overflow-y-auto rounded-lg bg-paper p-5 sm:p-6 text-ink ${shown.wide ? 'max-w-4xl' : 'max-w-lg'}`}>
       <div className="mb-5 flex items-start justify-between gap-4">
         <h2 id={titleId} className="text-2xl leading-tight">{shown.title}</h2>
         <IconButton label="Fermer" onClick={shown.onClose} className="-mt-2 -mr-2"><X size={20} aria-hidden /></IconButton>
@@ -63,6 +63,14 @@ export function DialogStep({ title, onClose, wide = false, children }: { title: 
   return host.place && createPortal(children, host.place)
 }
 
+/** The way out and the action of a step, always side by side: on a narrow phone, their words wrap rather than the buttons. */
+export const DialogActions = ({ onClose, children }: { onClose: () => void; children: ReactNode }) => (
+  <div className="flex justify-end gap-2">
+    <Button onClick={onClose}>Annuler</Button>
+    {children}
+  </div>
+)
+
 /** A form in a dialog, or in place of the one it is opened from: closes once saved, stays open with the reason when it could not be. `ready`: whether it can be saved. */
 export function FormDialog({ title, save, saveIcon: SaveIcon = Check, ready = true, onSave, onClose, children }:
   { title: string; save: string; saveIcon?: Icon; ready?: boolean; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
@@ -84,10 +92,9 @@ export function FormDialog({ title, save, saveIcon: SaveIcon = Check, ready = tr
       }}>
         {children}
         <ErrorNote>{error}</ErrorNote>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={onClose}>Annuler</Button>
+        <DialogActions onClose={onClose}>
           <Button type="submit" tone="primary" busy={busy} disabled={!ready}><SaveIcon size={20} aria-hidden />{save}</Button>
-        </div>
+        </DialogActions>
       </form>
     </DialogStep>
   )

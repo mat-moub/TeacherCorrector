@@ -2,7 +2,7 @@ import { TextAa } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type { Place } from '../api'
-import { DialogStep } from '../components/dialogs'
+import { DialogActions, DialogStep } from '../components/dialogs'
 import { Button, ErrorNote } from '../components/ui'
 import { cornerOf, move, resize, spanning } from './cropArea'
 import type { Corner, Point } from './cropArea'
@@ -52,10 +52,9 @@ export function PhotoFrame({ photo, onFramed, onClose }: { photo: File; onFramed
           <Frame area={area} onChange={setArea} />
         </div>
         <ErrorNote>{error}</ErrorNote>
-        <div className="flex flex-wrap justify-end gap-2">
-          <Button onClick={onClose}>Annuler</Button>
+        <DialogActions onClose={onClose}>
           <Button tone="primary" disabled={!!error} onClick={() => void confirm()}><TextAa size={20} aria-hidden />Lire ce texte</Button>
-        </div>
+        </DialogActions>
       </div>
     </DialogStep>
   )
