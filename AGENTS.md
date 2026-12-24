@@ -114,6 +114,8 @@ or a context to isolate. No "one interface per service", and no repository layer
 - **C#**: nullable enabled, file-scoped namespaces, primary constructors, `record` for contracts, `Async` suffix,
   `CancellationToken` passed everywhere the called API accepts it.
 - **TypeScript**: two spaces, single quotes, no semicolons, no `any`.
+- **Way back**: every action can be undone, changed or deleted from the screen where its result shows, in the demo too. What
+  cannot be brought back (a deleted photo) asks first and says what goes with it. A new action comes with its way back.
 - **Interface**: reuse `components/` and the colors of `index.css`. Every field has a label, every action works from the
   keyboard, and every screen is checked at phone width.
 - Fix a warning rather than silence it. Otherwise disable it as close as possible to the code, with the reason.

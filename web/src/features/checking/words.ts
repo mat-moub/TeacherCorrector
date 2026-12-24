@@ -28,6 +28,12 @@ export const countSetAside = (lines: Lines) => lines.flat().filter(w => w.isSetA
 /** Puts back in the text a word that was taken for something else. */
 export const putBack = (lines: Lines, id: number): Lines => lines.map(line => line.map(w => w.id === id ? { ...w, isSetAside: false } : w))
 
+/** Whether two texts have the same words, settled and set aside alike. */
+export const isSameText = (a: ReadWord[][], b: ReadWord[][]) => {
+  const summary = (lines: ReadWord[][]) => JSON.stringify(lines.map(line => line.map(w => [w.text, w.isDoubtful, w.isSetAside])))
+  return summary(a) === summary(b)
+}
+
 export const keepAll = (lines: Lines): Lines => lines.map(line => line.map(w => isToSettle(w) ? settle(w) : w))
 
 /** Erases the pupil's words of a line; those set aside stay there. */

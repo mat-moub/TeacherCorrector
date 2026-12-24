@@ -1,6 +1,7 @@
-import { ArrowClockwise, Check, Eye, HourglassMedium, LockOpen, SealCheck, X } from '@phosphor-icons/react'
+import { ArrowClockwise, ArrowCounterClockwise, Check, Eye, HourglassMedium, LockOpen, SealCheck, X } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Grading } from '../../api'
+import { FormDialog } from '../../components/dialogs'
 import { Field } from '../../components/fields'
 import { Button, ErrorNote, Extra, ToolButton, Working } from '../../components/ui'
 import { count, formatScore } from '../../format'
@@ -20,13 +21,16 @@ interface Props {
   /** Tells where the chosen mistake is on the photos. */
   onLook: (target?: PageSpot) => void
   onApproved: () => Promise<void>
+  /** Prepares the grading anew, without the teacher's changes. */
+  onRestart: () => Promise<void>
 }
 
 /** The proposed grading of a dictation, which the teacher adjusts, then approves. */
-export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved }: Props) {
+export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved, onRestart }: Props) {
   const { grading, classifying, hasUnknown, error, rewriteWord, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
   const { selected, isRereading, rewriting, select, reread, rereadUncertain, stopRereading, settle } = useChosenWord(grading.words, rewriteWord, onLook)
   const [busy, setBusy] = useState(false)
+  const [restarting, setRestarting] = useState(false)
   const locked = grading.isApproved
   const finish = async () => {
     setBusy(true)
@@ -74,11 +78,17 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
         <LengthField key={grading.length} length={grading.length} max={grading.textWords} disabled={locked} onChange={changeLength} />
         <CheckField label="+1 pour le soin" checked={grading.hasCareBonus} disabled={locked} onChange={changeCare} />
       </div>
-      <div className="mt-4">
+      <div className="mt-4 flex flex-wrap gap-2">
         {locked
           ? <Button onClick={() => void reopen()}><LockOpen size={20} aria-hidden />Modifier la note</Button>
           : <Button tone="primary" className="max-sm:w-full" busy={busy} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la note</Extra></span></Button>}
+        {!locked && <Button className="max-sm:w-full" disabled={busy} onClick={() => setRestarting(true)}><ArrowCounterClockwise size={20} aria-hidden />Recommencer la correction</Button>}
       </div>
+      {restarting && (
+        <FormDialog title="Recommencer la correction ?" save="Recommencer" saveIcon={ArrowCounterClockwise} onSave={onRestart} onClose={() => setRestarting(false)}>
+          <p className="text-pencil">Vos choix sur les erreurs, le nombre de mots et le soin seront oubliés, et la correction proposée à nouveau. Le texte de la copie ne change pas.</p>
+        </FormDialog>
+      )}
     </div>
   )
 }

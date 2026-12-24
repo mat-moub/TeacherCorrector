@@ -114,7 +114,7 @@ describe('the checking screen', () => {
 
   const grading: Grading = { words: [], outside: [], textWords: 2, length: 2, hasCareBonus: false, countedMistakes: 0, score: 20, maxScore: 20, percent: 100, isApproved: false }
 
-  function open(save: () => Response, page = read('Le cha?chat dort?'), path = '/devoirs/7/copies/1') {
+  function open(save: () => Response, page = read('Le cha?chat dort?'), path = '/devoirs/7/copies/1', original: ReadWord[][] | null = null) {
     const saved: { url: string; words: string; isChecked: boolean }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
@@ -125,8 +125,8 @@ describe('the checking screen', () => {
         return response
       }
       if (url.endsWith('/grading')) return json(grading)
-      if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: page })
-      if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour') })
+      if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: page, original })
+      if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour'), original: null })
       return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [] })
     }))
     render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
@@ -237,6 +237,16 @@ describe('the checking screen', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Remettre « Zoé » dans le texte' }))
     expect(screen.getByRole('button', { name: 'Zoé' })).toBeInTheDocument()
     expect(saved).toHaveLength(1)
+  })
+
+  it('goes back to the text first read, and undoes that too', async () => {
+    const saved = open(() => new Response(null, { status: 204 }), read('Le chien'), undefined, read('Le cha dort'))
+    await userEvent.click(await screen.findByRole('button', { name: 'Revenir au texte lu' }))
+    expect(screen.getByRole('button', { name: 'dort' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Revenir au texte lu' })).not.toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: 'Annuler la dernière correction' }))
+    expect(screen.getByRole('button', { name: 'chien' })).toBeInTheDocument()
+    await waitFor(() => expect(saved.map(s => s.words)).toEqual(['Le cha dort', 'Le chien']))
   })
 
   it('keeps the text and says so when a correction is not saved', async () => {

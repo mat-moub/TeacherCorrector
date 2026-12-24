@@ -49,6 +49,7 @@ public sealed class ExampleService(AppDbContext db, SchoolAccess access, Classro
 
     private Submission ToSubmission(Student student, ExampleCopy copy, string storageKey)
     {
+        var lines = copy.ReadLines();
         var submission = new Submission { Student = student, CreatedUtc = clock.GetUtcNow().UtcDateTime };
         submission.Pages.Add(new()
         {
@@ -56,7 +57,7 @@ public sealed class ExampleService(AppDbContext db, SchoolAccess access, Classro
             StorageKey = storageKey,
             ContentType = ExampleCopy.PhotoType,
             ReadingStatus = ReadingStatus.Done,
-            Reading = new() { Lines = copy.ReadLines() }
+            Reading = new() { Lines = lines, OriginalLines = lines }
         });
         return submission;
     }

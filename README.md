@@ -61,7 +61,7 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | `Credits:WeeklyBudgetWithoutSchoolInEuros` | The same for a teacher without a school, 1 by default. |
 | `Credits:CommonBudgetWithoutSchoolInEuros` | What all the teachers without a school may spend together every week, 20 by default. |
 | `Demo:IsOpen` | `true` to let anyone try a dictation without an account, `false` by default. Needs the `OpenAI` section. |
-| `Demo:CopiesPerTrial` | How many copies a trial can send, of one photo each, 3 by default. |
+| `Demo:CopiesPerTrial` | How many copies a trial can hold, of one photo each, 3 by default. |
 | `Demo:MinutesBetweenTrials` | How long the same device waits before another trial, 30 by default. |
 | `Demo:TrialsPerAddress` | How many trials the same network can start in that time, 5 by default. |
 | `Demo:HoursKept` | How long a trial is kept, 2 by default. |
@@ -158,6 +158,7 @@ the teachers. The visitor only reaches the routes marked `[OpenToDemo]`; a new r
 
 - A device can start one trial every 30 minutes, and a network five: a whole school can share one address. The device is
   known by a random number in a cookie.
+- A photo deleted from a trial can be sent again: only the photos kept count.
 - A trial has its own AI budget, and the trials share another one, apart from that of the teachers.
 - Everything in a trial is erased when the visitor asks for it, or after two hours. The application checks every ten
   minutes and when it starts: on a host that puts an idle site to sleep, the photos wait for the next visit.
@@ -211,7 +212,11 @@ word that only Mistral OCR saw has no place: a dashed frame then goes from the w
 before places were kept show the photo alone; to have them, delete the page and send it again. The mistake chosen while
 grading is shown in the same way, on the photo of its page; a forgotten word is framed between its neighbours.
 
-Every correction is saved at once. A page is approved only when no doubtful word is left; correcting an approved page
+A wrong photo is changed or deleted from the photo itself, while checking or grading, or from the page of the assignment. The
+new photo is a new page, at the same place, read from the start; the grading of the copy is removed.
+
+Every correction is saved at once, and the text first read is kept beside it (`PageReading.OriginalLines`): the teacher can
+go back to it at any time. Pages read before it was kept do not offer it. A page is approved only when no doubtful word is left; correcting an approved page
 puts it back to be checked. The words that were doubtful stay marked once settled, with what else was read there. Pages
 settled before this was kept have none.
 
@@ -233,6 +238,7 @@ teacher reads the text over before saving it, because every score rests on it.
 - The words that were doubtful are marked in the grading, right ones included. The teacher goes through them, or corrects
   the reading of any mistake, without leaving it: the copy is compared again, the page stays approved, and what they chose
   for the other words is kept. Gradings prepared before this existed do not offer it.
+- The teacher can start a grading again: their choices are forgotten, the checked text stays.
 - Any other change to the dictated text, a page or its checked text removes the grading, which is prepared again from the
   new text.
 - Approving a score makes it final. Its text, pages, dictated text and scale are then refused any change until the teacher

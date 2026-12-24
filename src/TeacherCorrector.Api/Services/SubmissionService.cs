@@ -43,23 +43,39 @@ public sealed class SubmissionService(AppDbContext db, SchoolAccess access, Grad
         return new(store.OpenRead(page.StorageKey), page.ContentType);
     }
 
+    /// <summary>
+    /// Puts another photo in the place of a page, to be read from the start. It is a new page: a reading of the former photo
+    /// still under way cannot be taken for its own.
+    /// </summary>
+    /// <param name="photo">A seekable stream, as above.</param>
+    /// <returns>The new page.</returns>
+    public async Task<int> ReplacePageAsync(int pageId, Stream photo, CancellationToken ct)
+    {
+        var former = await access.PageAsync(pageId, ct);
+        var copy = await access.Submissions.Include(s => s.Pages).SingleAsync(s => s.Id == former.SubmissionId, ct);
+        await FindAssignmentAsync(copy.AssignmentId, ct);
+        await gradings.RemoveAsync(g => g.SubmissionId == copy.Id, ct);
+        var contentType = await photos.CheckAsync(photo, ct);
+
+        // The name came from the photo that leaves.
+        if (copy.Pages.Count == 1) copy.ReadFirstName = copy.ReadLastName = null;
+        var page = new SubmissionPage { SubmissionId = copy.Id, Number = former.Number, StorageKey = await store.SaveAsync(photo, ct), ContentType = contentType };
+        db.SubmissionPages.Remove(former);
+        db.SubmissionPages.Add(page);
+        await SaveOrDiscardFileAsync(page.StorageKey, ct);
+        store.Delete(former.StorageKey);
+        return page.Id;
+    }
+
     /// <summary>Removes a page, and the copy itself when it was its last page.</summary>
     public async Task DeletePageAsync(int pageId, CancellationToken ct)
     {
         var page = await access.PageAsync(pageId, ct);
-        await gradings.RemoveAsync(g => g.SubmissionId == page.SubmissionId, ct);
-        if (await db.SubmissionPages.AnyAsync(p => p.SubmissionId == page.SubmissionId && p.Id != pageId, ct))
-        {
-            db.SubmissionPages.Remove(page);
-        }
-        else
-        {
-            db.Submissions.Remove(await db.Submissions.SingleAsync(s => s.Id == page.SubmissionId, ct));
-        }
-
-        await db.SaveChangesAsync(ct);
-        store.Delete(page.StorageKey);
+        await DeletePagesAsync(page.SubmissionId, p => p.Id == pageId, ct);
     }
+
+    /// <summary>Removes a copy with all its pages. Its pupil stays, and can be given another one.</summary>
+    public Task DeleteCopyAsync(int copyId, CancellationToken ct) => DeletePagesAsync(copyId, _ => true, ct);
 
     /// <summary>
     /// Saves a pending deletion that takes copies with it, then deletes their photos. Rows go first: a file left
@@ -71,6 +87,24 @@ public sealed class SubmissionService(AppDbContext db, SchoolAccess access, Grad
         var keys = await db.Submissions.Where(deleted).SelectMany(s => s.Pages).Select(p => p.StorageKey).ToListAsync(ct);
         await db.SaveChangesAsync(ct);
         foreach (var key in keys) store.Delete(key);
+    }
+
+    private async Task DeletePagesAsync(int copyId, Predicate<SubmissionPage> isDeleted, CancellationToken ct)
+    {
+        List<SubmissionPage> deleted = [];
+        await db.InTransactionAsync(
+            async () =>
+            {
+                var copy = await access.Submissions.Include(s => s.Pages).SingleOrDefaultAsync(s => s.Id == copyId, ct) ?? throw SchoolException.NotFound();
+                await gradings.RemoveAsync(g => g.SubmissionId == copyId, ct);
+                deleted = copy.Pages.FindAll(isDeleted);
+                if (deleted.Count == copy.Pages.Count) db.Submissions.Remove(copy);
+                else db.SubmissionPages.RemoveRange(deleted);
+                await db.SaveChangesAsync(ct);
+                await demo.ReturnPhotosAsync(current.Id, deleted.Count, ct);
+            },
+            ct);
+        foreach (var page in deleted) store.Delete(page.StorageKey);
     }
 
     /// <summary>An assignment that can receive copies: the example has its own.</summary>

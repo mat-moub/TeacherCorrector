@@ -40,6 +40,11 @@ public sealed class DemoQuota(AppDbContext db, CreditService credits, IOptions<D
             throw SchoolException.Conflict($"L'essai est limité à {limit} photos.");
     }
 
+    /// <summary>Gives back the photos deleted from a trial, so that a mistake can be mended. The AI budget of the trial still limits what is read.</summary>
+    public Task ReturnPhotosAsync(string userId, int photos, CancellationToken ct) =>
+        db.DemoTrials.Where(t => t.UserId == userId && t.PhotosSent >= photos)
+            .ExecuteUpdateAsync(set => set.SetProperty(t => t.PhotosSent, t => t.PhotosSent - photos), ct);
+
     private SchoolException TooSoon(string reason, DemoTrial trial)
     {
         var wait = trial.StartedUtc + options.Value.Interval - clock.GetUtcNow().UtcDateTime;

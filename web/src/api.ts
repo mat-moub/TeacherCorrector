@@ -45,7 +45,8 @@ export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
 export interface Place { left: number; top: number; width: number; height: number }
 /** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when only the second reader saw the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. */
 export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean }
-export interface PageReading { status: ReadingStatus; lines: ReadWord[][] }
+/** `original`: the lines as they were read, before the teacher's corrections; null on the pages read before they were kept. */
+export interface PageReading { status: ReadingStatus; lines: ReadWord[][]; original: ReadWord[][] | null }
 /** Only proposed until the teacher approves it. */
 export interface CopyScore { value: number; isApproved: boolean }
 /** `copyId` is null until a page arrives. `reading` is null without a page, or while the server is not set up to read. `score` is null until the copy is graded. */
@@ -191,7 +192,11 @@ export const api = {
   sendUnassignedPage: (assignmentId: number, file: File, copyId?: number) =>
     request<{ id: number; copyId: number }>('POST', `assignments/${assignmentId}/pages${copyId === undefined ? '' : `?copyId=${copyId}`}`, photoForm(file)),
   assignCopy: (copyId: number, student: { studentId: number } | StudentInput) => request<{ studentId: number }>('PUT', `copies/${copyId}/student`, student),
+  /** Another photo in the place of a page, which gets a new number and is read from the start. */
+  replacePage: (id: number, photo: File) => request<{ id: number }>('PUT', `pages/${id}/image`, photoForm(photo)),
+  /** Removes the copy too with its last page. */
   deletePage: (id: number) => request<void>('DELETE', `pages/${id}`),
+  deleteCopy: (id: number) => request<void>('DELETE', `copies/${id}`),
   reading: (pageId: number) => request<PageReading>('GET', `pages/${pageId}/reading`),
   saveReading: (pageId: number, lines: ReadWord[][], isChecked: boolean) => request<void>('PUT', `pages/${pageId}/reading`, { lines, isChecked }),
   grading: (assignmentId: number, studentId: number) => request<Grading>('POST', `assignments/${assignmentId}/students/${studentId}/grading`),
@@ -201,6 +206,8 @@ export const api = {
   /** Corrects what was read for a word. The words after it can move. `formerText`: what the teacher had in front of them. */
   rewriteWord: (assignmentId: number, studentId: number, position: number, formerText: string, text: string) =>
     request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/words/${position}`, { text, formerText }),
+  /** Forgets what the teacher changed: the next `grading` prepares it anew. */
+  restartGrading: (assignmentId: number, studentId: number) => request<void>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading`),
   approveGrading: (assignmentId: number, studentId: number) => request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
   reopenGrading: (assignmentId: number, studentId: number) => request<Grading>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
   /** Stops waiting for the pages not read yet: the copy then shows as failed, and can be read again. */

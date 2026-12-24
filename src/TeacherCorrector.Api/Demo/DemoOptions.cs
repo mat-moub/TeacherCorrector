@@ -6,7 +6,7 @@ public sealed class DemoOptions
     /// <summary>Whether the demo can be tried. It also needs the "OpenAI" section.</summary>
     public bool IsOpen { get; set; }
 
-    /// <summary>How many copies can be sent, of one photo each. A deleted copy would still count.</summary>
+    /// <summary>How many copies a trial can hold, of one photo each. Deleting one leaves room for another.</summary>
     public int CopiesPerTrial { get; set; } = 3;
 
     /// <summary>How long the same device waits before another trial.</summary>

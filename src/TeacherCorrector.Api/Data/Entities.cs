@@ -131,6 +131,8 @@ public sealed class DemoTrial
 
     /// <summary>When everything in it is erased.</summary>
     public DateTime EndsUtc { get; set; }
+
+    /// <summary>The photos it holds: those deleted no longer count.</summary>
     public int PhotosSent { get; set; }
 }
 
@@ -236,4 +238,7 @@ public sealed class PageReading
 
     /// <summary>The lines of words and their doubts, as JSON.</summary>
     public required string Lines { get; set; }
+
+    /// <summary>The lines as they were read, to undo the corrections. Null for the pages read before this was kept.</summary>
+    public string? OriginalLines { get; set; }
 }

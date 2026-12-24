@@ -12,6 +12,7 @@ import { AssignmentForm } from './AssignmentForm'
 import { CopyGrade } from './CopyGrade'
 import { CopyReading } from './CopyReading'
 import { useDemo } from './demo/demoContext'
+import { PageActions } from './PageActions'
 import { PageThumbs } from './PageThumbs'
 import { UnassignedCopies } from './UnassignedCopies'
 
@@ -66,7 +67,7 @@ export function AssignmentPage() {
           <Button onClick={() => setOpen('edit')}><Plus size={20} aria-hidden />Ajouter le texte dicté</Button>
         </div>
       )}
-      <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onChanged={reload} onView={(c, page) => setViewing({ name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
+      <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onChanged={reload} onView={(c, page) => setViewing({ copyId: c.copyId, name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
         {approved > 0 && <p className="flex items-center gap-1.5 font-semibold text-done"><SealCheck size={20} aria-hidden />{count(approved, 'note validée', 'notes validées')} sur {assignment.received}</p>}
@@ -81,7 +82,7 @@ export function AssignmentPage() {
               ? <span className="text-pencil">Pas encore reçue</span>
               : (
                 <>
-                  <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ name: fullName(c), pageIds: c.pageIds, page })} />
+                  <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ copyId: c.copyId!, name: fullName(c), pageIds: c.pageIds, page })} />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden max-sm:w-full">
                     <CopyReading assignmentId={id} copy={c} paused={isReadingPaused} onChanged={reload} />
                     {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
@@ -91,7 +92,7 @@ export function AssignmentPage() {
           </li>
         ))}
       </ul>
-      {viewing && <CopyViewer {...viewing} onDeleted={demo ? undefined : reload} onClose={() => setViewing(undefined)} />}
+      {viewing && <CopyViewer {...viewing} isExample={assignment.isExample} onChanged={reload} onClose={() => setViewing(undefined)} />}
       {open === 'edit' && <AssignmentForm detail={data} classrooms={[]} onSaved={() => reload()} onClose={() => setOpen(undefined)} />}
       {open === 'delete' && (
         <ConfirmDialog title={`Supprimer « ${assignment.title} » ?`} confirm="Supprimer le devoir" onClose={() => setOpen(undefined)}
@@ -103,25 +104,17 @@ export function AssignmentPage() {
   )
 }
 
-interface Viewing { name: string; pageIds: number[]; page: number }
+interface Viewing { copyId: number; name: string; pageIds: number[]; page: number }
 
-/** Without `onDeleted`, the pages can only be looked at. */
-function CopyViewer({ name, pageIds, page, onDeleted, onClose }: Viewing & { onDeleted?: () => Promise<void>; onClose: () => void }) {
+function CopyViewer({ copyId, name, pageIds, page, isExample, onChanged, onClose }: Viewing & { isExample: boolean; onChanged: () => Promise<void>; onClose: () => void }) {
   const [index, setIndex] = useState(page)
-  const [confirming, setConfirming] = useState(false)
-  if (confirming && onDeleted) {
-    return (
-      <ConfirmDialog title={`${name} : supprimer la page ${index + 1} ?`} confirm="Supprimer la page" onClose={onClose}
-        onConfirm={async () => { await api.deletePage(pageIds[index]); await onDeleted() }}>
-        La photo sera supprimée définitivement. Vous pourrez en envoyer une autre.
-      </ConfirmDialog>
-    )
-  }
+  // What is shown here is no longer the copy.
+  const changed = async () => { await onChanged(); onClose() }
   return (
     <Dialog wide title={`${name}, page ${index + 1} sur ${pageIds.length}`} onClose={onClose}>
       <img src={pageUrl(pageIds[index])} alt={`${name}, page ${index + 1}`} className="mx-auto max-h-[65dvh] max-w-full" />
       <div className="mt-5 flex flex-wrap justify-between gap-2">
-        {onDeleted && <Button tone="danger" onClick={() => setConfirming(true)}><Trash size={20} aria-hidden /><span>Supprimer <Extra>cette page</Extra></span></Button>}
+        <PageActions page={{ copyId, name, pageIds, index, isExample }} onReplaced={changed} onDeleted={changed} />
         {pageIds.length > 1 && <PageTurner index={index} count={pageIds.length} onTurn={setIndex} />}
       </div>
     </Dialog>
