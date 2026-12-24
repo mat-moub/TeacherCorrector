@@ -1,15 +1,14 @@
 import { ArrowRight, Camera, Eye, PencilSimple, Plus } from '@phosphor-icons/react'
 import { useState } from 'react'
-import type { ReactNode } from 'react'
 import { Link } from 'react-router'
 import { api } from '../../api'
-import type { FollowedDictation } from '../../api'
 import { buttonClass } from '../../components/buttonClass'
-import { Button, ErrorNote, Loading, Working } from '../../components/ui'
+import { Button, ErrorNote, Loading } from '../../components/ui'
 import { count } from '../../format'
 import { useLoad } from '../../useLoad'
 import { AssignmentForm } from '../AssignmentForm'
 import { ClassroomForm } from '../ClassroomForm'
+import { CopiesBeingRead, NextCopy } from './CopySteps'
 import { GuidePage } from './GuidePage'
 import type { GuideSteps } from './GuidePage'
 import { Step } from './Step'
@@ -37,12 +36,12 @@ function Steps({ guides: { dictation: { stepsDone, followed } }, reload, run }: 
         </Step>
         <Step number={3} stepsDone={stepsDone} title="Vérifier ce qui a été lu" about="Les mots douteux sont surlignés. Vous les comparez à la photo, l’un après l’autre.">
           {followed?.isReading
-            ? <p role="status" className="mt-4 font-semibold"><Working>Les copies sont en cours de lecture…</Working></p>
-            : followed && <NextCopy followed={followed} icon={<Eye size={20} aria-hidden />} action="Vérifier une copie" />}
+            ? <CopiesBeingRead />
+            : followed && <NextCopy {...followed} icon={<Eye size={20} aria-hidden />} action="Vérifier une copie" />}
         </Step>
         <Step number={4} stepsDone={stepsDone} title="Valider la note"
           about="Chaque erreur porte sa lettre : accord, orthographe, homophone… Vous retirez celles qui ne comptent pas, puis vous validez.">
-          {followed && <NextCopy followed={followed} suffix="/correction" icon={<PencilSimple size={20} aria-hidden />} action="Corriger une copie" />}
+          {followed && <NextCopy {...followed} suffix="/correction" icon={<PencilSimple size={20} aria-hidden />} action="Corriger une copie" />}
         </Step>
       </ol>
       {followed?.isExample && (
@@ -75,16 +74,6 @@ function PrepareDictation({ onSaved }: { onSaved: () => Promise<void> }) {
         ? <ClassroomForm isHead={false} onSaved={reload} onClose={() => setOpen(false)} />
         : <AssignmentForm classrooms={classrooms} onSaved={onSaved} onClose={() => setOpen(false)} />)}
     </div>
-  )
-}
-
-function NextCopy({ followed: { assignmentId, studentId }, suffix = '', icon, action }: { followed: FollowedDictation; suffix?: string; icon: ReactNode; action: string }) {
-  return (
-    <p className="mt-4">
-      {studentId === null
-        ? <Link to={`/devoirs/${assignmentId}`} className={buttonClass('primary')}>Voir les copies<ArrowRight size={20} aria-hidden /></Link>
-        : <Link to={`/devoirs/${assignmentId}/copies/${studentId}${suffix}`} className={buttonClass('primary')}>{icon}{action}</Link>}
-    </p>
   )
 }
 
