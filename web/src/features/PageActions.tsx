@@ -46,7 +46,7 @@ function ReplacePhoto({ page: { name, pageIds, index }, onReplaced, onClose }: {
       onSave={async () => { await api.replacePage(pageIds[index], photo!); await onReplaced() }}>
       <p className="text-pencil">La nouvelle photo sera lue à la place de l’ancienne, qui sera effacée avec son texte et la correction de la copie.</p>
       {photo && <Preview photo={photo} />}
-      <div className="flex flex-wrap gap-2"><PhotoButtons label="Nouvelle photo" tone={photo ? 'plain' : 'primary'} onAdd={files => { if (files?.[0]) setPhoto(files[0]) }} /></div>
+      <PhotoButtons label="Nouvelle photo" tone={photo ? 'plain' : 'primary'} onAdd={files => { if (files?.[0]) setPhoto(files[0]) }} />
     </FormDialog>
   )
 }
