@@ -1,9 +1,12 @@
-import { render, screen, waitFor } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import App from '../App'
 import type { AssignmentDetail, UnassignedCopy } from '../api'
+
+// jsdom cannot draw: the framed part is made up.
+vi.mock('../features/cropPhoto', () => ({ cropPhoto: async () => new File(['cadre'], 'texte.jpg', { type: 'image/jpeg' }) }))
 
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const waiting: UnassignedCopy = { copyId: 50, firstName: 'Adem', lastName: '', suggestedStudentId: 2, reading: 'Done', pageIds: [3] }
@@ -73,6 +76,8 @@ it('proposes the dictated text from the copies or a photo, and saves it only whe
   await waitFor(() => expect(screen.getByLabelText('Texte dicté')).toHaveValue('Le chat dort.'))
   expect(screen.getByText(/Relisez bien ce texte/)).toBeInTheDocument()
   await userEvent.upload(screen.getByLabelText('Photo du texte dicté'), new File(['x'], 'texte.jpg', { type: 'image/jpeg' }))
+  expect(sent).toHaveLength(1)
+  await userEvent.click(screen.getByRole('button', { name: 'Lire ce texte' }))
   await waitFor(() => expect(screen.getByLabelText('Texte dicté')).toHaveValue('Lu sur la photo.'))
   expect(sent.map(s => s.url)).toEqual(['/api/assignments/7/reference-text', '/api/reference-text/photo'])
 
@@ -87,4 +92,18 @@ it('keeps what was typed when no text could be proposed', async () => {
   await userEvent.click(screen.getByRole('button', { name: 'Déduire des copies' }))
   expect(await screen.findByRole('alert')).toHaveTextContent('Réessayez.')
   expect(screen.getByLabelText('Texte dicté')).toHaveValue('Le chat')
+})
+
+it('frames a photo in the dialog of the form, and sends nothing when it is given up', async () => {
+  const sent = open([waiting])
+  await userEvent.click(await screen.findByRole('button', { name: 'Ajouter le texte dicté' }))
+  await userEvent.type(screen.getByLabelText('Texte dicté'), 'Le chat')
+  await userEvent.upload(screen.getByLabelText('Photo du texte dicté'), new File(['x'], 'texte.jpg', { type: 'image/jpeg' }))
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument()
+  await userEvent.click(within(screen.getByRole('dialog', { name: 'Encadrez le texte' })).getByRole('button', { name: 'Annuler' }))
+  expect(screen.queryByRole('dialog', { name: 'Encadrez le texte' })).not.toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Modifier le devoir' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Texte dicté')).toHaveValue('Le chat')
+  expect(sent).toEqual([])
 })

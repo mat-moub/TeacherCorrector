@@ -119,7 +119,8 @@ describe('the progress of a sending', () => {
     render(<MemoryRouter initialEntries={['/envoi?devoir=7']}><App /></MemoryRouter>)
     await userEvent.upload(await screen.findByLabelText('Photos des copies'), [photo('a').file])
     await userEvent.click(screen.getByRole('button', { name: 'Envoyer 1 photo' }))
-    expect(screen.getByText('Envoi en cours : 0 sur 1')).toBeInTheDocument()
+    const sendingBox = screen.getByText('Envoi en cours : 0 sur 1').closest('div')!
+    expect(sendingBox.querySelectorAll('[data-spinner]')).toHaveLength(1)
     expect(screen.getByLabelText('Envoi de la photo a.jpg')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Envoyer 1 photo' })).toBeDisabled()
     answer(json({ id: 1, copyId: 50 }, 201))
