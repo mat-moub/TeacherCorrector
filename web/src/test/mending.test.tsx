@@ -53,6 +53,14 @@ it('changes the photo of a page while checking, once the new one was looked at',
   expect(sent).toEqual(['PUT pages/10/image'])
 })
 
+it('goes back to the reading from beside the photo while grading', async () => {
+  open('/devoirs/7/copies/1/correction')
+  const link = await screen.findByRole('link', { name: 'Revoir la lecture' })
+  expect(screen.getByRole('button', { name: 'Changer la photo' }).parentElement).toContainElement(link)
+  await userEvent.click(link)
+  expect(await screen.findByRole('button', { name: 'Valider la lecture' })).toBeInTheDocument()
+})
+
 it('sends to the new text when the photo is changed while grading', async () => {
   const sent = open('/devoirs/7/copies/1/correction')
   await userEvent.click(await screen.findByRole('button', { name: 'Changer la photo' }))

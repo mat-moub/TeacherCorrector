@@ -1,8 +1,9 @@
 import { Camera, Trash } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
+import type { ReactNode } from 'react'
 import { api } from '../api'
+import { barItemClass } from '../components/buttonClass'
 import { FormDialog } from '../components/dialogs'
-import { Button } from '../components/ui'
 import { count } from '../format'
 import { useDemo } from './demo/demoContext'
 import { PhotoButtons } from './PhotoButtons'
@@ -12,24 +13,29 @@ export interface CopyPage { copyId: number; name: string; pageIds: number[]; ind
 
 interface Props {
   page: CopyPage
+  /** Another action on the page, first in the bar. */
+  children?: ReactNode
   onReplaced: () => Promise<void> | void
   /** `isWholeCopy`: nothing is left of the copy. */
   onDeleted: (isWholeCopy: boolean) => Promise<void> | void
 }
 
 /** Mends a mistake on a copy: another photo in the place of the page, or no page, or no copy at all. */
-export function PageActions({ page, onReplaced, onDeleted }: Props) {
+export function PageActions({ page, children, onReplaced, onDeleted }: Props) {
   const demo = useDemo()
   const [open, setOpen] = useState<'replace' | 'delete'>()
   const close = () => setOpen(undefined)
   return (
-    <div className="flex flex-wrap gap-2">
-      {!page.isExample && <Button onClick={() => setOpen('replace')}><Camera size={20} aria-hidden />Changer la photo</Button>}
-      <Button tone="danger" onClick={() => setOpen('delete')}><Trash size={20} aria-hidden />Supprimer</Button>
+    <>
+      <div className="flex grow divide-x divide-rule rounded-md border border-rule">
+        {children}
+        {!page.isExample && <button type="button" className={barItemClass()} onClick={() => setOpen('replace')}><Camera size={20} aria-hidden />Changer la photo</button>}
+        <button type="button" className={barItemClass('danger')} onClick={() => setOpen('delete')}><Trash size={20} aria-hidden />Supprimer</button>
+      </div>
       {open === 'replace' && <ReplacePhoto page={page} onReplaced={onReplaced} onClose={close} />}
       {/* A photo deleted from a trial can be sent again: its count changes. */}
       {open === 'delete' && <DeletePages page={page} onDeleted={async whole => { await demo?.reload(); await onDeleted(whole) }} onClose={close} />}
-    </div>
+    </>
   )
 }
 

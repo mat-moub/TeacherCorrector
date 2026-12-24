@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api } from '../../api'
 import type { Assignment, Copy } from '../../api'
-import { buttonClass } from '../../components/buttonClass'
+import { barItemClass, buttonClass } from '../../components/buttonClass'
 import { PagePhoto } from '../../components/PagePhoto'
 import { Empty, ErrorNote, Extra, Loading, PageHead } from '../../components/ui'
 import { fullName } from '../../format'
@@ -34,7 +34,6 @@ export function GradeCopy() {
   return (
     <>
       <PageHead title={fullName(copy)} note={`${data.assignment.title}, correction`} back={{ to: `/devoirs/${id}`, label: 'Retour au devoir' }}>
-        <Link to={`/devoirs/${id}/copies/${studentId}?retour=correction`} className={buttonClass()}><BookOpenText size={20} aria-hidden /><Extra>Revoir la lecture</Extra></Link>
         {next && <Link to={`/devoirs/${id}/copies/${next.studentId}/correction`} className={buttonClass()}><Extra>Copie suivante</Extra><ArrowRight size={20} aria-hidden /></Link>}
       </PageHead>
       {/* Without one of its pages, the copy has another text: its grading starts anew. */}
@@ -70,7 +69,9 @@ function CopyGrading({ assignment, copy, onApproved, onPageDeleted }: { assignme
             {/* A new photo has to be read, then checked, before it is graded. */}
             <PageActions page={{ copyId: copy.copyId, name: fullName(copy), pageIds: copy.pageIds, index: page, isExample: assignment.isExample }}
               onReplaced={async () => { await navigate(`${back}/copies/${copy.studentId}?page=${page + 1}`, { replace: true }) }}
-              onDeleted={async whole => { await (whole ? navigate(back, { replace: true }) : onPageDeleted()) }} />
+              onDeleted={async whole => { await (whole ? navigate(back, { replace: true }) : onPageDeleted()) }}>
+              <Link to={`${back}/copies/${copy.studentId}?retour=correction`} className={barItemClass()}><BookOpenText size={20} aria-hidden />Revoir la lecture</Link>
+            </PageActions>
           </div>
         )}
         {!data && (error ? <ErrorNote>{error}</ErrorNote> : <Loading />)}
