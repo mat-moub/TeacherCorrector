@@ -94,12 +94,16 @@ it('keeps what was typed when no text could be proposed', async () => {
   expect(screen.getByLabelText('Texte dicté')).toHaveValue('Le chat')
 })
 
-it('sends nothing when the framing of a photo is given up', async () => {
+it('frames a photo in the dialog of the form, and sends nothing when it is given up', async () => {
   const sent = open([waiting])
   await userEvent.click(await screen.findByRole('button', { name: 'Ajouter le texte dicté' }))
+  await userEvent.type(screen.getByLabelText('Texte dicté'), 'Le chat')
   await userEvent.upload(screen.getByLabelText('Photo du texte dicté'), new File(['x'], 'texte.jpg', { type: 'image/jpeg' }))
+  expect(screen.getAllByRole('dialog')).toHaveLength(1)
+  expect(screen.queryByRole('button', { name: 'Enregistrer' })).not.toBeInTheDocument()
   await userEvent.click(within(screen.getByRole('dialog', { name: 'Encadrez le texte' })).getByRole('button', { name: 'Annuler' }))
   expect(screen.queryByRole('dialog', { name: 'Encadrez le texte' })).not.toBeInTheDocument()
-  expect(screen.getByLabelText('Texte dicté')).toBeInTheDocument()
+  expect(screen.getByRole('dialog', { name: 'Modifier le devoir' })).toBeInTheDocument()
+  expect(screen.getByLabelText('Texte dicté')).toHaveValue('Le chat')
   expect(sent).toEqual([])
 })

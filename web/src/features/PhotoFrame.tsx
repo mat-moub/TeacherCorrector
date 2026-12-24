@@ -2,7 +2,7 @@ import { TextAa } from '@phosphor-icons/react'
 import { useEffect, useRef, useState } from 'react'
 import type { KeyboardEvent, PointerEvent } from 'react'
 import type { Place } from '../api'
-import { Dialog } from '../components/dialogs'
+import { DialogStep } from '../components/dialogs'
 import { Button, ErrorNote } from '../components/ui'
 import { cornerOf, move, resize, spanning } from './cropArea'
 import type { Corner, Point } from './cropArea'
@@ -43,7 +43,7 @@ export function PhotoFrame({ photo, onFramed, onClose }: { photo: File; onFramed
     }
   }
   return (
-    <Dialog title="Encadrez le texte" onClose={onClose} wide>
+    <DialogStep title="Encadrez le texte" onClose={onClose} wide>
       <div className="grid gap-4">
         <p className="text-pencil">Déplacez le cadre et ses coins autour du texte dicté. Seul ce qui est dedans sera lu.</p>
         <div className="relative mx-auto w-fit overflow-hidden">
@@ -57,7 +57,7 @@ export function PhotoFrame({ photo, onFramed, onClose }: { photo: File; onFramed
           <Button tone="primary" disabled={!!error} onClick={() => void confirm()}><TextAa size={20} aria-hidden />Lire ce texte</Button>
         </div>
       </div>
-    </Dialog>
+    </DialogStep>
   )
 }
 
