@@ -14,13 +14,16 @@ public sealed record MathsChain(IReadOnlyList<MathsExpression> Sides)
     /// <summary>What is written before a word that starts another calculation: "6 u" in "6 u car 3 x 6 = 18".</summary>
     public static string BeforeLink(string text) => string.Join(' ', text.Split(' ').TakeWhile(word => !Links.Contains(word)));
 
+    /// <summary>Whether a sign joins a line to the one above it.</summary>
+    public static bool GoesOn(string above, string line) => GoesOn(MathsText.Split(above), MathsText.Split(line));
+
     /// <summary>The chains of what a pupil wrote for a question. A line goes on with the one above when a sign joins them.</summary>
     public static IReadOnlyList<MathsChain> Split(string text)
     {
         List<List<string>> chains = [[]];
         foreach (var line in text.Split('\n').Select(MathsText.Split).Where(line => line.Count > 0))
         {
-            if (chains[^1].Count > 0 && !IsOperation(line[0]) && !IsOperation(chains[^1][^1])) chains.Add([]);
+            if (chains[^1].Count > 0 && !GoesOn(chains[^1], line)) chains.Add([]);
             foreach (var part in line)
             {
                 if (Links.Contains(part)) chains.Add([]);
@@ -31,6 +34,8 @@ public sealed record MathsChain(IReadOnlyList<MathsExpression> Sides)
         var written = chains.Select(Read).Where(c => c.Sides.Any(side => !side.IsEmpty)).ToList();
         return written.Count > 0 ? written : [new([new([])])];
     }
+
+    private static bool GoesOn(IReadOnlyList<string> above, IReadOnlyList<string> line) => above.Count > 0 && line.Count > 0 && (IsOperation(line[0]) || IsOperation(above[^1]));
 
     private static bool IsOperation(string part) => part is Equal or "+" or "-" or "x" or ":";
 

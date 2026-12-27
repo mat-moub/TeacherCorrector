@@ -53,8 +53,8 @@ export interface CopyScore { value: number; isApproved: boolean }
 export interface Copy { copyId: number | null; studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
 /** A copy whose pupil is not known yet, with the name read on it when there is one. */
 export interface UnassignedCopy { copyId: number; firstName: string | null; lastName: string | null; suggestedStudentId: number | null; reading: ReadingStatus | null; pageIds: number[] }
-/** A question found in the expected answers of a maths assignment. `isDoubtful`: the answer typed is not worth its own calculation. */
-export interface Question { label: string; isStarred: boolean; isDoubtful: boolean }
+/** A question found in the expected answers of a maths assignment. `sheet`: the name of its worksheet, null when there is a single one. `isDoubtful`: the answer typed is not worth its own calculation. */
+export interface Question { sheet: string | null; label: string; isStarred: boolean; isDoubtful: boolean }
 /** `questions` is empty for a dictation. `areStarsOptional`: in maths, the questions marked with a star do not count. `results` is null until a first score is approved. `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
 export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; results: AssignmentResults | null; isReadingPaused: boolean; areStarsOptional: boolean; questions: Question[] }
 
@@ -76,16 +76,18 @@ export type AnswerSource = 'Photo' | 'Computed' | 'Replaced' | 'Unverified' | 'M
 /** The exercises of a photo and their expected answers, one question per line. Not saved. */
 export interface AnswerKeyDraft { text: string; questions: { label: string; source: AnswerSource }[] }
 
-/** `OtherForm`: worth the answer, but written otherwise. `WrongStep`: the answer, after or before a wrong calculation. `Unclear`: it cannot be computed. */
-export type AnswerFinding = 'Expected' | 'OtherResult' | 'NoAnswer' | 'NotFound' | 'OtherForm' | 'WrongStep' | 'Unclear'
-/** `written` and `spot` are null when nothing on the copy answers. `isRight` is null while the teacher has to decide. `isOptional`: it does not count in the score. */
+/** `OtherForm`: worth the answer, but written otherwise. `WrongStep`: the answer, after or before a wrong calculation. `Unclear`: it cannot be computed. `Unnumbered`: another result, found by the order of the questions alone. `Misplaced`: the answer expected for another question. */
+export type AnswerFinding = 'Expected' | 'OtherResult' | 'NoAnswer' | 'NotFound' | 'OtherForm' | 'WrongStep' | 'Unclear' | 'Unnumbered' | 'Misplaced'
+/** `written` and `spot` are null when nothing on the copy answers. `isRight` is null while the teacher has to decide. `isOptional`: it does not count in the score. `writtenBeside`: the question whose place seems to hold this answer. `expectedBeside`: the one this answer is expected for. */
 export interface GradedQuestion {
   label: string; isStarred: boolean; isOptional: boolean; expected: string; written: string | null
   finding: AnswerFinding; isRight: boolean | null; spot: { pageId: number; place: Place | null } | null
+  writtenBeside: string | null; expectedBeside: string | null
 }
-/** `outside`: the lines that answer no question. `right`: the right answers, out of the `counted` questions. */
+/** `outside`: the lines that answer no question. `right`: the right answers, out of the `counted` questions. `sheet`: the worksheet of this pupil among `sheets`, which is empty when there is a single one. `isSheetSure`: false until the teacher confirms a worksheet that the copy does not tell. */
 export interface MathsGrading {
   questions: GradedQuestion[]; outside: string[]; right: number; counted: number; hasCareBonus: boolean; score: number; maxScore: number; isApproved: boolean
+  sheet: string | null; isSheetSure: boolean; sheets: string[]
 }
 /** Only the questions that change. */
 export interface MathsGradingInput { hasCareBonus: boolean; questions: { label: string; isRight: boolean }[] }
@@ -208,6 +210,8 @@ export const api = {
 
   readText: (photo: File) => request<{ text: string }>('POST', 'reference-text/photo', photoForm(photo)),
   readAnswerKey: (photo: File) => request<AnswerKeyDraft>('POST', 'answer-key/photo', photoForm(photo)),
+  /** One draft for each worksheet found on the copies. */
+  findAnswerKeys: (assignmentId: number) => request<AnswerKeyDraft[]>('POST', `assignments/${assignmentId}/answer-key`),
   deduceText: (assignmentId: number) => request<{ text: string }>('POST', `assignments/${assignmentId}/reference-text`),
 
   sendPage: (assignmentId: number, studentId: number, file: File) =>
@@ -237,6 +241,8 @@ export const api = {
   mathsGrading: (assignmentId: number, studentId: number) => request<MathsGrading>('POST', `assignments/${assignmentId}/students/${studentId}/maths-grading`),
   saveMathsGrading: (assignmentId: number, studentId: number, input: MathsGradingInput) =>
     request<MathsGrading>('PUT', `assignments/${assignmentId}/students/${studentId}/maths-grading`, input),
+  /** Grades the copy anew with another worksheet. */
+  chooseSheet: (assignmentId: number, studentId: number, sheet: string) => request<MathsGrading>('PUT', `assignments/${assignmentId}/students/${studentId}/maths-grading/sheet`, { sheet }),
   restartMathsGrading: (assignmentId: number, studentId: number) => request<void>('DELETE', `assignments/${assignmentId}/students/${studentId}/maths-grading`),
   approveMathsGrading: (assignmentId: number, studentId: number) => request<MathsGrading>('PUT', `assignments/${assignmentId}/students/${studentId}/maths-grading/approval`),
   reopenMathsGrading: (assignmentId: number, studentId: number) => request<MathsGrading>('DELETE', `assignments/${assignmentId}/students/${studentId}/maths-grading/approval`),

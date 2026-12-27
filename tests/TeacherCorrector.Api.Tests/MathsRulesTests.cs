@@ -101,6 +101,21 @@ public sealed class MathsRulesTests
         Assert.Equal([("a)", null), ("3", three), ("=", null), ("5", two)], line.Select(w => (w.Text, w.Place)));
     }
 
+    /// <summary>Mistral OCR once added a hundred lines to a page that had ten.</summary>
+    [Fact]
+    public void LinesMadeUpByAReaderInALoop_AreLeftOut()
+    {
+        string[] loop = [.. Enumerable.Range(1, 40).Select(i => $"{99 - i} x 1/5 = {99 - i}/5")];
+        Assert.Equal("a) 7 x 1/5 = 7/5|b) 3 + 4 = 7", Show([Question("a", "7 x 1/5 = 7/5"), Question("b", "3 + 4 = 7")], ["7 x 1/5 = 7/5", .. loop, "3 + 4 = 7"]));
+    }
+
+    [Fact]
+    public void TimesTable_IsNoLoop()
+    {
+        string[] table = [.. Enumerable.Range(1, 12).Select(i => $"{i} x 5 = {i * 5}")];
+        Assert.Equal($"a) {string.Join('|', table)}", Show([.. table.Select(line => Question("a", line))], table));
+    }
+
     [Fact]
     public void EmptyPage_HasNoLine() => Assert.Empty(MathsComparison.Compare([], []));
 

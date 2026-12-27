@@ -40,7 +40,7 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
         ? <ReferenceTextField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canDeduce={hasReadCopy && existing?.kind === 'Dictation'} />
         : (
           <>
-            <AnswerKeyField value={form.referenceText} onChange={referenceText => set({ referenceText })} />
+            <AnswerKeyField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canFind={hasReadCopy && existing?.kind === 'Maths'} />
             <CheckField label="Les questions avec une étoile sont facultatives" checked={form.areStarsOptional} onChange={areStarsOptional => set({ areStarsOptional })} />
           </>
         )}

@@ -12,6 +12,7 @@ export function useMathsGrading(assignmentId: number, studentId: number, propose
     grading, error,
     decide: (label: string, isRight: boolean) => change({ questions: [{ label, isRight }] }),
     changeCare: (hasCareBonus: boolean) => change({ hasCareBonus }),
+    chooseSheet: (sheet: string) => { void send(() => api.chooseSheet(assignmentId, studentId, sheet)) },
     approve: () => send(() => api.approveMathsGrading(assignmentId, studentId)),
     reopen: () => send(() => api.reopenMathsGrading(assignmentId, studentId)),
   }
