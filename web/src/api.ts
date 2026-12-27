@@ -43,8 +43,8 @@ export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn:
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
 /** Where something is on a photo, in fractions of its width and height. */
 export interface Place { left: number; top: number; width: number; height: number }
-/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when the reader that tells the places did not see the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. */
-export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean }
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when the reader that tells the places did not see the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. `isExtra`: in maths, only the second reader saw it. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean; isExtra?: boolean }
 /** `original`: the lines as they were read, before the teacher's corrections; null on the pages read before they were kept. */
 export interface PageReading { status: ReadingStatus; lines: ReadWord[][]; original: ReadWord[][] | null }
 /** Only proposed until the teacher approves it. */
@@ -78,11 +78,11 @@ export interface AnswerKeyDraft { text: string; questions: { label: string; sour
 
 /** `OtherForm`: worth the answer, but written otherwise. `WrongStep`: the answer, after or before a wrong calculation. `Unclear`: it cannot be computed. `Unnumbered`: another result, found by the order of the questions alone. `Misplaced`: the answer expected for another question. */
 export type AnswerFinding = 'Expected' | 'OtherResult' | 'NoAnswer' | 'NotFound' | 'OtherForm' | 'WrongStep' | 'Unclear' | 'Unnumbered' | 'Misplaced'
-/** `written` and `spot` are null when nothing on the copy answers. `isRight` is null while the teacher has to decide. `isOptional`: it does not count in the score. `writtenBeside`: the question whose place seems to hold this answer. `expectedBeside`: the one this answer is expected for. */
+/** `written` and `spot` are null when nothing on the copy answers. `isRight` is null while the teacher has to decide. `isOptional`: it does not count in the score. `writtenBeside`: the question whose place seems to hold this answer. `expectedBeside`: the one this answer is expected for. `otherReading`: what the pupil may have written instead, when it changes the verdict; empty when one reader did not see all of the answer. */
 export interface GradedQuestion {
   label: string; isStarred: boolean; isOptional: boolean; expected: string; written: string | null
   finding: AnswerFinding; isRight: boolean | null; spot: { pageId: number; place: Place | null } | null
-  writtenBeside: string | null; expectedBeside: string | null
+  writtenBeside: string | null; expectedBeside: string | null; otherReading: string | null
 }
 /** `outside`: the lines that answer no question. `right`: the right answers, out of the `counted` questions. `sheet`: the worksheet of this pupil among `sheets`, which is empty when there is a single one. `isSheetSure`: false until the teacher confirms a worksheet that the copy does not tell. */
 export interface MathsGrading {

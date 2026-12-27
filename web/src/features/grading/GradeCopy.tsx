@@ -27,10 +27,11 @@ export function GradeCopy() {
   const copy = data.copies.find(c => c.studentId === studentId)
   if (!copy || copy.pageIds.length === 0) return <Empty title="Copie introuvable" action={<Link to={`/devoirs/${id}`} className={buttonClass()}><ArrowLeft size={20} aria-hidden />Retour au devoir</Link>}>Cet élève n'a pas de copie pour ce devoir. Elle a peut-être été supprimée.</Empty>
 
-  const next = nextCopy(data.copies, studentId, isToGrade)
+  const isWaiting = isToGrade(data.assignment.kind)
+  const next = nextCopy(data.copies, studentId, isWaiting)
   const goOn = async () => {
     // Loaded again: other copies were checked, or approved, in the meantime. The assignment page shows what is left.
-    const waiting = nextCopy(await api.assignment(id).then(d => d.copies, () => []), studentId, isToGrade)
+    const waiting = nextCopy(await api.assignment(id).then(d => d.copies, () => []), studentId, isWaiting)
     await navigate(waiting ? `/devoirs/${id}/copies/${waiting.studentId}/correction` : `/devoirs/${id}`)
   }
   return (
@@ -63,7 +64,7 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
       <div className="min-w-0">
         {copy.copyId !== null && (
           <div className="mb-3">
-            {/* A new photo has to be read, then checked, before it is graded. */}
+            {/* A new photo has to be read before it is graded. */}
             <PageActions page={{ copyId: copy.copyId, name: fullName(copy), pageIds: copy.pageIds, index: page, isExample: assignment.isExample }}
               onReplaced={async () => { await navigate(`${back}/copies/${copy.studentId}?page=${page + 1}`, { replace: true }) }}
               onDeleted={async whole => { await (whole ? navigate(back, { replace: true }) : onPageDeleted()) }}>

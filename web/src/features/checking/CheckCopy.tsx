@@ -32,6 +32,7 @@ export function CheckCopy() {
   const back = `/devoirs/${id}`
   const grading = `${back}/copies/${studentId}/correction`
   const isFromGrading = search.get('retour') === 'correction'
+  const isMaths = data.assignment.kind === 'Maths'
   const copy = data.copies.find(c => c.studentId === studentId)
   const page = Math.max(1, Number(search.get('page')) || 1)
   const pageId = copy?.pageIds[page - 1]
@@ -46,10 +47,10 @@ export function CheckCopy() {
   }
   const goOn = async () => {
     if (page < copy.pageIds.length) return turnTo(page + 1)
-    if (isFromGrading) return navigate(grading)
+    if (isFromGrading || isMaths) return navigate(grading)
     // Loaded again: other copies were read, or checked, in the meantime. The assignment page shows what is left.
     const copies = await api.assignment(id).then(d => d.copies, () => [])
-    const next = nextCopy(copies, studentId, isToCheck)
+    const next = nextCopy(copies, studentId, isToCheck(data.assignment.kind))
     void reload()
     return navigate(next ? `${back}/copies/${next.studentId}` : back)
   }
@@ -63,14 +64,14 @@ export function CheckCopy() {
           onChosen={async chosen => { await reload(); await navigate(`${back}/copies/${chosen}?page=${page}`, { replace: true }) }} />
       )}
       {copy.score?.isApproved && <p className="mb-4 rounded-md bg-blotter px-4 py-3">La note de cette copie est validée. Pour changer le texte, <Link className="font-semibold underline" to={grading}>rouvrez d’abord la note</Link>.</p>}
-      <CheckPage key={pageId} pageId={pageId} copy={copy} onApproved={async () => { await goOn() }}
+      <CheckPage key={pageId} pageId={pageId} copy={copy} canLeaveDoubts={isMaths} onApproved={async () => { await goOn() }}
         actions={copy.copyId !== null && <PageActions page={{ copyId: copy.copyId, name: fullName(copy), pageIds: copy.pageIds, index: page - 1, isExample: data.assignment.isExample }} onReplaced={reload} onDeleted={async whole => { await deleted(whole) }} />}
         pages={{ index: page - 1, count: copy.pageIds.length, onTurn: index => turnTo(index + 1) }} />
     </>
   )
 }
 
-function CheckPage({ pageId, copy, pages, actions, onApproved }: { pageId: number; copy: Copy; pages: Pages; actions: ReactNode; onApproved: () => Promise<void> }) {
+function CheckPage({ pageId, copy, canLeaveDoubts, pages, actions, onApproved }: { pageId: number; copy: Copy; canLeaveDoubts: boolean; pages: Pages; actions: ReactNode; onApproved: () => Promise<void> }) {
   const { data, error, reload } = useLoad(() => api.reading(pageId), String(pageId))
   const [spot, setSpot] = useState<Spot>()
   useRefresh(data?.status === 'Pending', reload)
@@ -83,7 +84,7 @@ function CheckPage({ pageId, copy, pages, actions, onApproved }: { pageId: numbe
         {!data && !error && <Loading />}
         {data?.status === 'Pending' && <p className="text-pencil"><Working>Cette page n'est pas encore lue. Le texte apparaîtra ici.</Working></p>}
         {data?.status === 'Failed' && <p>Cette page n'a pas pu être lue. Relancez la lecture depuis la page du devoir.</p>}
-        {(data?.status === 'Done' || data?.status === 'Checked') && <PageText pageId={pageId} read={data.lines} original={data.original} onLook={setSpot} onApproved={onApproved} />}
+        {(data?.status === 'Done' || data?.status === 'Checked') && <PageText pageId={pageId} read={data.lines} original={data.original} canLeaveDoubts={canLeaveDoubts} onLook={setSpot} onApproved={onApproved} />}
       </div>
     </div>
   )

@@ -89,7 +89,7 @@ export function AssignmentPage() {
                 <>
                   <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ copyId: c.copyId!, name: fullName(c), pageIds: c.pageIds, page })} />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden max-sm:w-full">
-                    <CopyReading assignmentId={id} copy={c} paused={isReadingPaused} onChanged={reload} />
+                    <CopyReading assignment={assignment} copy={c} paused={isReadingPaused} onChanged={reload} />
                     <CopyGrade assignment={assignment} copy={c} />
                   </div>
                 </>

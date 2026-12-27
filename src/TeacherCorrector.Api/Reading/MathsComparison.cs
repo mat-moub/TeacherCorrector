@@ -120,7 +120,7 @@ public static class MathsComparison
     private static ReadWord? Judge(ComparedPart part)
     {
         var (main, second, place) = (part.Main, part.Second?.Text, part.Second?.Place);
-        if (main is null) return IsWord(second!) ? null : new(second!, null, true, Place: place);
+        if (main is null) return IsWord(second!) ? null : new(second!, null, true, Place: place, IsExtra: true);
         var isSure = IsWord(main) || (second is not null && MathsText.IsSame(main, second));
         return new(main, isSure ? null : second, !isSure, Place: place);
     }

@@ -3,10 +3,11 @@ import { Link } from 'react-router'
 import type { Assignment, Copy } from '../api'
 import { buttonClass } from '../components/buttonClass'
 import { formatScore, fullName } from '../format'
+import { isReadyToGrade } from './nextCopy'
 
-/** The approved score of a checked copy, or the way to grade it. */
+/** The approved score of a copy, or the way to grade it. */
 export function CopyGrade({ assignment, copy }: { assignment: Assignment; copy: Copy }) {
-  if (copy.reading !== 'Checked') return null
+  if (!isReadyToGrade(assignment.kind)(copy)) return null
   const grading = `/devoirs/${assignment.id}/copies/${copy.studentId}/correction`
   const name = fullName(copy)
   const score = copy.score && `${formatScore(copy.score.value)} / ${assignment.maxScore}`

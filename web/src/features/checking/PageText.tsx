@@ -1,4 +1,4 @@
-import { ArrowCounterClockwise, Check, CheckCircle, Checks, ClockCounterClockwise, Eye, EyeSlash } from '@phosphor-icons/react'
+import { ArrowCounterClockwise, ArrowRight, Check, CheckCircle, Checks, ClockCounterClockwise, Eye, EyeSlash } from '@phosphor-icons/react'
 import { useEffect, useMemo, useState } from 'react'
 import type { ReadWord } from '../../api'
 import type { Spot } from '../../components/spot'
@@ -16,14 +16,16 @@ interface Props {
   read: ReadWord[][]
   /** What was read before any correction, when it was kept. */
   original: ReadWord[][] | null
+  /** The doubts that matter are asked again while grading. */
+  canLeaveDoubts: boolean
   /** Tells where the selected word is on the photo. */
   onLook: (spot?: Spot) => void
   onApproved: () => Promise<void>
 }
 
 /** The text read on a page, word by word, until the teacher approves it. */
-export function PageText({ pageId, read, original, onLook, onApproved }: Props) {
-  const { lines, selected, select, change, undo, restore, canUndo, error, approve } = useChecking(pageId, read)
+export function PageText({ pageId, read, original, canLeaveDoubts, onLook, onApproved }: Props) {
+  const { lines, selected, select, change, undo, restore, canUndo, error, finish: save } = useChecking(pageId, read, !canLeaveDoubts)
   const [approving, setApproving] = useState(false)
   const [showAll, setShowAll] = useState(false)
   const spot = useMemo(() => findSpot(lines, selected), [lines, selected])
@@ -33,7 +35,7 @@ export function PageText({ pageId, read, original, onLook, onApproved }: Props) 
   const shown = showAll ? lines : lines.map(line => line.filter(w => !w.isSetAside)).filter(line => line.length > 0)
   const finish = async () => {
     setApproving(true)
-    if (await approve()) await onApproved()
+    if (await save()) await onApproved()
     setApproving(false)
   }
   const current = lines.flat().find(w => w.id === selected)
@@ -51,6 +53,7 @@ export function PageText({ pageId, read, original, onLook, onApproved }: Props) 
         </p>
         {doubts > 1 && <Button onClick={() => change(keepAll(lines))}><Checks size={20} aria-hidden />Tout garder</Button>}
       </div>
+      {canLeaveDoubts && doubts > 0 && <p className="mb-2 text-sm text-pencil">Vous pouvez passer à la correction : elle montre les mots qui peuvent changer une réponse.</p>}
       <ErrorNote>{error}</ErrorNote>
       {shown.length === 0 && <p className="text-pencil">Aucun texte sur cette page.</p>}
       {shown.map(line => (
@@ -77,7 +80,11 @@ export function PageText({ pageId, read, original, onLook, onApproved }: Props) 
           <Dock label="Fin de la lecture">
             <div className="flex items-center gap-2">
               {undoTool}
-              <Button tone="primary" className="flex-1" busy={approving} disabled={doubts > 0} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la lecture</Extra></span></Button>
+              <Button tone="primary" className="flex-1" busy={approving} disabled={doubts > 0 && !canLeaveDoubts} onClick={() => void finish()}>
+                {doubts > 0 && canLeaveDoubts
+                  ? <><ArrowRight size={20} aria-hidden />Continuer</>
+                  : <><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la lecture</Extra></span></>}
+              </Button>
             </div>
           </Dock>
         )}

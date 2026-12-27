@@ -14,9 +14,10 @@ const notes: Partial<Record<AnswerFinding, string>> = {
 }
 
 /** What to look at before deciding, when an answer may be somewhere else. */
-function noteOf({ finding, isRight, writtenBeside, expectedBeside }: GradedQuestion) {
+function noteOf({ finding, isRight, writtenBeside, expectedBeside, otherReading }: GradedQuestion) {
   if (expectedBeside) return `C’est la réponse attendue en ${expectedBeside} : est-elle au bon endroit ?`
   if (writtenBeside) return `Peut-être écrite à côté de ${writtenBeside}`
+  if (isRight === null && otherReading !== null) return otherReading ? `Lecture à confirmer, peut-être : ${otherReading.replaceAll('\n', ' ; ')}` : 'Lecture à confirmer : une partie de la réponse est peu lisible'
   if (finding === 'NotFound' && isRight === null) return 'Pas trouvée, mais une partie de la copie n’est pas corrigée : voyez sous les questions'
   return notes[finding]
 }

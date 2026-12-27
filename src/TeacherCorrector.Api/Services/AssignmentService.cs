@@ -28,7 +28,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
             .Select(g => new { StudentId = g.Submission!.StudentId!.Value, g.Points, g.Length, g.HasCareBonus, g.IsApproved })
             .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(CopyGradings.Score(assignment, g.Points, g.Length, g.HasCareBonus), g.IsApproved), ct);
         var withoutCopy = students.Where(s => !received.ContainsKey(s.Id)).ToList();
-        return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
+        return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, assignment.Kind, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
             [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))],
             await results.OfAssignmentAsync(assignment, ct), await IsReadingPausedAsync(assignment, submissions, ct),
             assignment.AreStarsOptional, assignment.Kind == AssignmentKind.Maths ? ListQuestions(assignment) : []);
@@ -96,12 +96,12 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         assignment.AreStarsOptional = request.AreStarsOptional && request.Kind == AssignmentKind.Maths;
     }
 
-    private CopyDto ToCopy(Student student, Submission? submission, CopyScore? score)
+    private CopyDto ToCopy(Student student, AssignmentKind kind, Submission? submission, CopyScore? score)
     {
         var reading = submission is null ? null : ReadingOf(submission.Pages);
 
-        // With a page still to check, the score no longer stands for the whole copy.
-        return new(submission?.Id, student.Id, student.FirstName, student.LastName, submission?.Status, reading, reading == ReadingStatus.Checked ? score : null,
+        // With a page still to read or to check, the score no longer stands for the whole copy.
+        return new(submission?.Id, student.Id, student.FirstName, student.LastName, submission?.Status, reading, CopyReading.IsReadyToGrade(kind, reading) ? score : null,
             submission is null ? [] : PageIds(submission));
     }
 

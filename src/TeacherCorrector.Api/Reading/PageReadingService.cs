@@ -23,11 +23,10 @@ public sealed class PageReadingService(AppDbContext db, SchoolAccess access, Gra
         if (page.ReadingStatus is not (ReadingStatus.Done or ReadingStatus.Checked)) throw SchoolException.Conflict("Cette page n'a pas encore été lue.");
         if (request.IsChecked && request.Lines.Any(l => l.Any(w => w.IsDoubtful && !w.IsSetAside))) throw SchoolException.Invalid("Il reste des mots à vérifier sur cette page.");
 
-        var lines = ReadingText.Format(request.Lines.Where(l => l.Count > 0).Select(l => l.Select(w => new ReadWord(w.Text, w.Alternative, w.IsDoubtful, w.IsSetAside, w.Place?.ToPlace(), w.WasDoubtful))));
+        var lines = ReadingText.Format(request.Lines.Where(l => l.Count > 0).Select(l => l.Select(w => w.ToWord())));
         var reading = await db.PageReadings.SingleAsync(r => r.PageId == pageId, ct);
-        // The grading compares another text, or lacks this page.
-        if (reading.Lines != lines || page.ReadingStatus != ReadingStatus.Checked)
-            await gradings.RemoveAsync(g => g.SubmissionId == page.SubmissionId, ct);
+        // The grading compares another text. Approving the same one changes nothing: a copy of maths can be graded before.
+        if (reading.Lines != lines) await gradings.RemoveAsync(g => g.SubmissionId == page.SubmissionId, ct);
         reading.Lines = lines;
         page.ReadingStatus = request.IsChecked ? ReadingStatus.Checked : ReadingStatus.Done;
         await db.SaveChangesAsync(ct);

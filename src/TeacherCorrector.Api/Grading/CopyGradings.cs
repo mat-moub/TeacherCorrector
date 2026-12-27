@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using TeacherCorrector.Api.Data;
+using TeacherCorrector.Api.Reading;
 using TeacherCorrector.Api.Services;
 
 namespace TeacherCorrector.Api.Grading;
@@ -7,13 +8,14 @@ namespace TeacherCorrector.Api.Grading;
 /// <summary>Finds the copies to grade and keeps their gradings, whatever the kind of the assignment.</summary>
 public sealed class CopyGradings(AppDbContext db, SchoolAccess access, GradingLock approved)
 {
-    /// <summary>A copy whose every page was approved: a score must not rest on a text nobody checked.</summary>
+    /// <summary>A copy that is ready to be graded.</summary>
     public async Task<Submission> FindCopyAsync(int assignmentId, int studentId, AssignmentKind kind, CancellationToken ct)
     {
         var copy = await access.Submissions.Include(s => s.Assignment!.Classroom).Include(s => s.Pages)
             .SingleOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId, ct) ?? throw SchoolException.NotFound();
         if (copy.Assignment!.Kind != kind) throw SchoolException.Conflict("Le type de ce devoir a changé. Rechargez la page.");
-        if (copy.Pages.Exists(p => p.ReadingStatus != ReadingStatus.Checked)) throw SchoolException.Conflict("Vérifiez d'abord la lecture de toutes les pages de cette copie.");
+        if (!copy.Pages.TrueForAll(p => CopyReading.IsReadyToGrade(kind, p.ReadingStatus)))
+            throw SchoolException.Conflict(kind == AssignmentKind.Maths ? "Attendez que toutes les pages de cette copie soient lues." : "Vérifiez d'abord la lecture de toutes les pages de cette copie.");
         return copy;
     }
 

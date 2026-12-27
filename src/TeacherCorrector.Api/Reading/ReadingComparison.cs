@@ -7,9 +7,11 @@ namespace TeacherCorrector.Api.Reading;
 /// <param name="IsSetAside">Not part of the pupil's text (name, date, title, teacher's marks): kept to be put back, but never graded.</param>
 /// <param name="Place">Unknown when the reader that tells the places did not see the word. Left out of the JSON then, so that a page read before places existed keeps the same text.</param>
 /// <param name="WasDoubtful">The teacher settled the doubt. Kept, so that they find the word again while grading. Left out of the JSON when false, for the same reason.</param>
+/// <param name="IsExtra">In maths, only the second reader saw it. It misreads more than the main one: a result does not rest on it alone.</param>
 public sealed record ReadWord(string Text, string? Alternative, bool IsDoubtful, bool IsSetAside = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WordPlace? Place = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool WasDoubtful = false)
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool WasDoubtful = false,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingDefault)] bool IsExtra = false)
 {
     /// <summary>The word corrected by the teacher. What it replaces is kept, to be chosen again.</summary>
     public ReadWord Rewrite(string text) =>

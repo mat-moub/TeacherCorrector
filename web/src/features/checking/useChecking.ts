@@ -1,15 +1,19 @@
 import { useRef, useState } from 'react'
 import { api } from '../../api'
 import type { ReadWord } from '../../api'
-import { nextDoubt, numberWords } from './words'
+import { countDoubts, nextDoubt, numberWords } from './words'
 import type { Lines } from './words'
 
-const forApi = (lines: Lines): ReadWord[][] => lines.map(line => line.map(({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful }) => ({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful })))
+const forApi = (lines: Lines): ReadWord[][] => lines.map(line => line.map(({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful, isExtra }) => ({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful, isExtra })))
 
-/** The text of a page being checked. Every change is saved at once, so that the teacher can stop and come back. */
-export function useChecking(pageId: number, read: ReadWord[][]) {
+/**
+ * The text of a page being checked. Every change is saved at once, so that the teacher can stop and come back.
+ * `isGuided`: goes from one doubt to the next, instead of waiting for the teacher to choose a word.
+ */
+export function useChecking(pageId: number, read: ReadWord[][], isGuided: boolean) {
+  const next = (before: Lines, after: Lines, id?: number) => isGuided ? nextDoubt(before, after, id) : undefined
   const [lines, setLines] = useState(() => numberWords(read))
-  const [selected, setSelected] = useState(() => nextDoubt(lines, lines))
+  const [selected, setSelected] = useState(() => next(lines, lines))
   const [history, setHistory] = useState<Lines[]>([])
   const [error, setError] = useState<string>()
   // One save after the other: an older text must not arrive last.
@@ -29,16 +33,16 @@ export function useChecking(pageId: number, read: ReadWord[][]) {
     return saves.current
   }
 
-  const change = (next: Lines) => {
+  const change = (changed: Lines) => {
     setHistory(h => [...h, lines])
-    setLines(next)
-    setSelected(nextDoubt(lines, next, selected))
-    void save(next, false)
+    setLines(changed)
+    setSelected(next(lines, changed, selected))
+    void save(changed, false)
   }
 
   const goBackTo = (text: Lines) => {
     setLines(text)
-    setSelected(nextDoubt(text, text))
+    setSelected(next(text, text))
     void save(text, false)
   }
 
@@ -55,5 +59,8 @@ export function useChecking(pageId: number, read: ReadWord[][]) {
     goBackTo(numberWords(original))
   }
 
-  return { lines, selected, select: setSelected, change, undo, restore, canUndo: history.length > 0, error, approve: () => save(lines, true) }
+  /** Approves the page, unless a doubt is left on it: it is then only saved. */
+  const finish = () => save(lines, countDoubts(lines) === 0)
+
+  return { lines, selected, select: setSelected, change, undo, restore, canUndo: history.length > 0, error, finish }
 }
