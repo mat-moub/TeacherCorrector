@@ -467,11 +467,17 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Property<int>("PageId")
                         .HasColumnType("int");
 
+                    b.Property<string>("FoundZones")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<string>("Lines")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("OriginalLines")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Zones")
                         .HasColumnType("nvarchar(max)");
 
                     b.HasKey("PageId");

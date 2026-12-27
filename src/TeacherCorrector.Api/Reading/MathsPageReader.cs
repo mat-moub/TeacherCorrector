@@ -20,7 +20,8 @@ public sealed class MathsPageReader(
 
         // The second reader does not see the blank worksheets: comparing them would take away what answers the pupil's lines.
         return new([.. MathsComparison.Compare(LinesOf(parts, isWork: true), seen), .. MathsComparison.Compare(LinesOf(parts, isWork: false), [])],
-            zoned.Name ?? parts.Select(p => p.Page.Name).FirstOrDefault(name => name is not null));
+            zoned.Name ?? parts.Select(p => p.Page.Name).FirstOrDefault(name => name is not null),
+            zoned.Found);
     }
 
     private async Task<(IReadOnlyList<ReadZone> Parts, IReadOnlyList<IReadOnlyList<SeenWord>> Seen)> ReadTwiceAsync(ZonedPhoto zoned, CancellationToken ct)
@@ -34,10 +35,7 @@ public sealed class MathsPageReader(
 
     /// <summary>What is printed on a blank worksheet is set aside: the teacher can still put it back, if the pupil wrote there.</summary>
     private static IReadOnlyList<MathsLine> LinesOf(IReadOnlyList<ReadZone> parts, bool isWork) =>
-        [.. parts.Where(p => p.Zone.IsWork == isWork).SelectMany(p => p.Page.Lines.Select(line => Place(line, p.Zone)))];
-
-    private static MathsLine Place(MathsLine line, PageZone zone) =>
-        line with { Label = MathsLabel.Complete(line.Label, zone.Exercise), IsQuestion = line.IsQuestion && zone.IsWork };
+        [.. parts.SelectMany((p, number) => p.Zone.IsWork == isWork ? p.Page.In(p.Zone, number) : [])];
 
     private sealed record ReadZone(PageZone Zone, MathsPage Page);
 }

@@ -4,8 +4,8 @@ using TeacherCorrector.Api.Foundry;
 namespace TeacherCorrector.Api.Reading;
 
 /// <summary>
-/// The pixels of a photo, to draw parts of it. They take up to 64 MB outside the memory of the runtime: open them for a
-/// short time, and never while waiting for an answer.
+/// The pixels of a photo, to draw parts of it. They take up to 64 MB outside the memory of the runtime, so a single photo is
+/// open at a time: close it soon, never wait for an answer with it, and never open another one before.
 /// </summary>
 public sealed class PhotoPixels : IDisposable
 {
@@ -17,6 +17,8 @@ public sealed class PhotoPixels : IDisposable
 
     /// <summary>The color of the paper, over what a reader must not see.</summary>
     private static readonly SKColor Hidden = new(0xD8, 0xDC, 0xD8);
+
+    private static readonly SemaphoreSlim Room = new(1);
 
     private readonly SKBitmap stored;
     private readonly int quarterTurns;
@@ -35,11 +37,17 @@ public sealed class PhotoPixels : IDisposable
     /// <summary>Null when the photo cannot be decoded, or is too large for the memory of the server.</summary>
     public static async Task<PhotoPixels?> OpenAsync(PagePhoto photo, CancellationToken ct)
     {
-        await using var content = photo.Open();
-        var turns = (await StoredPhoto.ReadAsync(content, ct)).QuarterTurns;
-        content.Position = 0;
-        using var codec = SKCodec.Create(content);
-        return codec is not null && Decode(codec) is { } bitmap ? new(bitmap, turns) : null;
+        await Room.WaitAsync(ct);
+        PhotoPixels? pixels = null;
+        try
+        {
+            pixels = await DecodeAsync(photo, ct);
+            return pixels;
+        }
+        finally
+        {
+            if (pixels is null) Room.Release();
+        }
     }
 
     /// <summary>Draws a part of the photo, upright, as a photo of its own.</summary>
@@ -79,7 +87,20 @@ public sealed class PhotoPixels : IDisposable
     /// <summary>The longest side to draw the whole photo with: its own, up to a limit.</summary>
     public int LongestSide(int limit) => Math.Min(limit, Math.Max(stored.Width, stored.Height));
 
-    public void Dispose() => stored.Dispose();
+    public void Dispose()
+    {
+        stored.Dispose();
+        Room.Release();
+    }
+
+    private static async Task<PhotoPixels?> DecodeAsync(PagePhoto photo, CancellationToken ct)
+    {
+        await using var content = photo.Open();
+        var turns = (await StoredPhoto.ReadAsync(content, ct)).QuarterTurns;
+        content.Position = 0;
+        using var codec = SKCodec.Create(content);
+        return codec is not null && Decode(codec) is { } bitmap ? new(bitmap, turns) : null;
+    }
 
     private static int Pixels(float length) => Math.Max(1, (int)Math.Round(length));
 

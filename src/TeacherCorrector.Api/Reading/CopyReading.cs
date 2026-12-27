@@ -14,4 +14,11 @@ public static class CopyReading
         if (pages.Contains(ReadingStatus.Failed)) return ReadingStatus.Failed;
         return pages.Contains(ReadingStatus.Done) ? ReadingStatus.Done : ReadingStatus.Checked;
     }
+
+    /// <summary>
+    /// Whether a copy can be graded. In a dictation, a word misread is a mistake: every doubt is settled first. In maths,
+    /// the grading itself shows the doubts that can change an answer.
+    /// </summary>
+    public static bool IsReadyToGrade(AssignmentKind kind, ReadingStatus? reading) =>
+        reading == ReadingStatus.Checked || (kind == AssignmentKind.Maths && reading == ReadingStatus.Done);
 }

@@ -33,8 +33,8 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
         var userId = current.Id;
         var rows = await access.Submissions.Where(s => s.Assignment!.Classroom!.TeacherId == userId && !s.Assignment.Classroom.IsExample && (s.Grading == null || !s.Grading.IsApproved))
             .InClassOrder()
-            .Select(s => new { s.AssignmentId, s.StudentId, Pages = s.Pages.Select(p => p.ReadingStatus).ToList() }).ToListAsync(ct);
-        return [.. rows.Select(r => new WaitingCopy(r.AssignmentId, r.StudentId, CopyReading.Of(r.Pages, foundry.Value.IsConfigured)))];
+            .Select(s => new { s.AssignmentId, s.StudentId, s.Assignment!.Kind, Pages = s.Pages.Select(p => p.ReadingStatus).ToList() }).ToListAsync(ct);
+        return [.. rows.Select(r => new WaitingCopy(r.AssignmentId, r.StudentId, r.Kind, CopyReading.Of(r.Pages, foundry.Value.IsConfigured)))];
     }
 
     private List<HomeTaskDto> FindTasks(List<GivenAssignment> assignments, List<WaitingCopy> copies)
@@ -42,9 +42,9 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
         var waiting = copies.ToLookup(c => c.AssignmentId);
         var tasks = new List<HomeTaskDto>();
         Add(HomeTaskKind.Assign, _ => true, c => c.StudentId is null && c.Reading != ReadingStatus.Pending);
-        Add(HomeTaskKind.Check, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Done, opensCopy: _ => true);
+        Add(HomeTaskKind.Check, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Done && !c.IsReadyToGrade, opensCopy: _ => true);
         // Without the dictated text or the expected answers, the page of the assignment asks for it.
-        Add(HomeTaskKind.Grade, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Checked, opensCopy: a => a.HasText);
+        Add(HomeTaskKind.Grade, _ => true, c => c.StudentId is not null && c.IsReadyToGrade, opensCopy: a => a.HasText);
         Add(HomeTaskKind.Retry, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Failed);
         AddTask(HomeTaskKind.Send, [.. FindLatest(assignments).Where(a => a.Students > a.Copies).Select(a => (a, a.Students - a.Copies, (int?)null))]);
         return tasks;
@@ -80,5 +80,8 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     private sealed record GivenAssignment(int Id, string Title, DateOnly GivenOn, bool HasText, int ClassroomId, string ClassroomName, int Students, int Copies);
 
     /// <param name="Reading">Null while reading is not set up.</param>
-    private sealed record WaitingCopy(int AssignmentId, int? StudentId, ReadingStatus? Reading);
+    private sealed record WaitingCopy(int AssignmentId, int? StudentId, AssignmentKind Kind, ReadingStatus? Reading)
+    {
+        public bool IsReadyToGrade => CopyReading.IsReadyToGrade(Kind, Reading);
+    }
 }

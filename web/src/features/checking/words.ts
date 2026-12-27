@@ -6,7 +6,8 @@ import type { Spot } from '../../components/spot'
 export interface Word extends ReadWord { id: number }
 export type Lines = Word[][]
 
-const sure = (id: number, text: string, place?: Place, wasDoubtful?: boolean): Word => ({ id, text, alternative: null, isDoubtful: false, isSetAside: false, place, wasDoubtful })
+/** A word typed by the teacher, in the same zone of the page as the one it comes with. */
+const sure = (id: number, text: string, { zone }: Word, place?: Place, wasDoubtful?: boolean): Word => ({ id, text, alternative: null, isDoubtful: false, isSetAside: false, place, wasDoubtful, zone })
 /** Remembers the doubt: the teacher may want to come back to the word. */
 const settle = (word: Word): Word => ({ ...word, isDoubtful: false, wasDoubtful: word.isDoubtful || word.wasDoubtful })
 /** Keeps what the text replaces, to be chosen again. */
@@ -44,11 +45,11 @@ export const removeLine = (lines: Lines, id: number): Lines =>
 export const replaceWord = (lines: Lines, id: number, text: string): Lines => edit(lines, id, (word, fresh) => {
   const parts = split(text)
   if (parts.length === 1) return [rewrite(word, parts[0])]
-  return parts.map((part, i) => sure(i === 0 ? id : fresh + i, part, word.place, settle(word).wasDoubtful))
+  return parts.map((part, i) => sure(i === 0 ? id : fresh + i, part, word, word.place, settle(word).wasDoubtful))
 })
 
 export const addAfter = (lines: Lines, id: number, text: string): Lines => edit(lines, id, (word, fresh) =>
-  [word, ...split(text).map((part, i) => sure(fresh + i, part))])
+  [word, ...split(text).map((part, i) => sure(fresh + i, part, word))])
 
 function edit(lines: Lines, id: number, change: (word: Word, freshId: number) => Word[]): Lines {
   const freshId = Math.max(...lines.flat().map(w => w.id)) + 1

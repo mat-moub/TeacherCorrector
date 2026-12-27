@@ -10,6 +10,7 @@ import { fullName } from '../../format'
 import { useLoad } from '../../useLoad'
 import { isToGrade, nextCopy } from '../nextCopy'
 import { PageActions } from '../PageActions'
+import { PageFrames } from '../PageFrames'
 import { ClassProgress } from './ClassProgress'
 import type { PageSpot } from './findSpot'
 import { GradingPanel } from './GradingPanel'
@@ -27,10 +28,11 @@ export function GradeCopy() {
   const copy = data.copies.find(c => c.studentId === studentId)
   if (!copy || copy.pageIds.length === 0) return <Empty title="Copie introuvable" action={<Link to={`/devoirs/${id}`} className={buttonClass()}><ArrowLeft size={20} aria-hidden />Retour au devoir</Link>}>Cet élève n'a pas de copie pour ce devoir. Elle a peut-être été supprimée.</Empty>
 
-  const next = nextCopy(data.copies, studentId, isToGrade)
+  const isWaiting = isToGrade(data.assignment.kind)
+  const next = nextCopy(data.copies, studentId, isWaiting)
   const goOn = async () => {
     // Loaded again: other copies were checked, or approved, in the meantime. The assignment page shows what is left.
-    const waiting = nextCopy(await api.assignment(id).then(d => d.copies, () => []), studentId, isToGrade)
+    const waiting = nextCopy(await api.assignment(id).then(d => d.copies, () => []), studentId, isWaiting)
     await navigate(waiting ? `/devoirs/${id}/copies/${waiting.studentId}/correction` : `/devoirs/${id}`)
   }
   return (
@@ -49,6 +51,8 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [target, setTarget] = useState<PageSpot>()
+  /** Counts the changes of the frames: the copy is graded anew after each one. */
+  const [cuts, setCuts] = useState(0)
   const pageId = copy.pageIds[page]
   const look = (next?: PageSpot) => {
     setTarget(next)
@@ -63,15 +67,16 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
       <div className="min-w-0">
         {copy.copyId !== null && (
           <div className="mb-3">
-            {/* A new photo has to be read, then checked, before it is graded. */}
+            {/* A new photo has to be read before it is graded. */}
             <PageActions page={{ copyId: copy.copyId, name: fullName(copy), pageIds: copy.pageIds, index: page, isExample: assignment.isExample }}
               onReplaced={async () => { await navigate(`${back}/copies/${copy.studentId}?page=${page + 1}`, { replace: true }) }}
               onDeleted={async whole => { await (whole ? navigate(back, { replace: true }) : onPageDeleted()) }}>
               <Link to={`${back}/copies/${copy.studentId}?retour=correction`} className={barItemClass()}><BookOpenText size={20} aria-hidden />Revoir la lecture</Link>
+              {assignment.kind === 'Maths' && <PageFrames pageId={pageId} onChanged={() => { look(); setCuts(n => n + 1) }} />}
             </PageActions>
           </div>
         )}
-        <Panel assignmentId={assignment.id} studentId={copy.studentId} onLook={look} onApproved={onApproved} onReopened={onReopened} />
+        <Panel key={cuts} assignmentId={assignment.id} studentId={copy.studentId} onLook={look} onApproved={onApproved} onReopened={onReopened} />
       </div>
     </div>
   )

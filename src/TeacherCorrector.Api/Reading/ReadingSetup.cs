@@ -27,11 +27,13 @@ public static class ReadingSetup
         services.AddTransient<IZoneFinder, ChatZoneFinder>();
         services.AddTransient<MathsZoning>();
         services.AddTransient<IMathsReader, ChatMathsReader>();
+        services.AddTransient<MathsZoneReader>();
         services.AddTransient<IPageSorter, ChatPageSorter>();
         services.AddKeyedScoped<IAssignmentReader, DictationPageReader>(AssignmentKind.Dictation);
         services.AddKeyedScoped<IAssignmentReader, MathsPageReader>(AssignmentKind.Maths);
         services.AddScoped<PageReadingQueue>();
         services.AddScoped<PageReadingService>();
+        services.AddScoped<PageZoneService>();
         services.AddHostedService<PageReadingWorker>();
         return services;
     }

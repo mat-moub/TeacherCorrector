@@ -18,7 +18,7 @@ export function PersonalData() {
       <Part title="Ce qui est gardé">
         <ul className="grid list-disc gap-1 pl-5">
           <li>Pour vous : votre nom, votre adresse e-mail et votre mot de passe, sous une forme qui ne permet pas de le lire.</li>
-          <li>Pour chaque élève : son nom, les photos de ses copies, le texte et les calculs lus, avant et après vos corrections, les mots difficiles à lire, ses erreurs, ses réponses justes ou fausses et ses notes.</li>
+          <li>Pour chaque élève : son nom, les photos de ses copies, le texte et les calculs lus, avant et après vos corrections, les mots difficiles à lire, les cadres qui découpent ses pages de maths, ses erreurs, ses réponses justes ou fausses et ses notes.</li>
         </ul>
         <p>Ces données servent à corriger les copies et à suivre la classe : ses moyennes et ses erreurs fréquentes sont calculées à partir des notes que vous validez.</p>
       </Part>
@@ -31,7 +31,7 @@ export function PersonalData() {
       </Part>
       <Part title="Où elles sont envoyées">
         <ul className="grid list-disc gap-1 pl-5">
-          <li>Les photos et les textes des copies sont envoyés à des services d’intelligence artificielle hébergés par Microsoft Azure, qui lisent l’écriture et proposent le type de chaque erreur. En maths, la photo est aussi envoyée découpée, un exercice à la fois ; ces morceaux ne sont pas gardés. Vous validez toujours la note.</li>
+          <li>Les photos et les textes des copies sont envoyés à des services d’intelligence artificielle hébergés par Microsoft Azure, qui lisent l’écriture et proposent le type de chaque erreur. En maths, la photo est aussi envoyée découpée, un exercice à la fois ; ces morceaux ne sont pas gardés. Un cadre que vous changez est envoyé à nouveau. Vous validez toujours la note.</li>
           <li>Quand vous photographiez le texte d’une dictée, ou un exercice de maths pour en tirer le corrigé, seule la partie encadrée est envoyée aux mêmes services. Cette photo n’est pas gardée. Si c’est la copie d’un élève, laissez son nom hors du cadre. Vous pouvez aussi faire chercher la fiche de maths sur les copies : une ou deux copies par fiche sont alors envoyées à nouveau aux mêmes services.</li>
           <li>Votre adresse e-mail est envoyée à Brevo, qui achemine nos messages.</li>
         </ul>

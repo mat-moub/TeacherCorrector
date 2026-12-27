@@ -4,10 +4,10 @@ Helps primary school teachers grade their pupils' copies.
 
 **Current state: proof of concept of the user workflow.** You can create an account, join a school, manage teachers, classes,
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
-whose name they carry, then you check what was read next to the photo, one doubtful word or number after the other. Dictations are then
+whose name they carry. You check what was read of a dictation next to the photo, one doubtful word after the other. Dictations are then
 graded: you adjust the mistakes found, the score follows, and you approve it. The pages of a dictation and of a class
 show what the scores approved so far say about it. A dictation can also be tried without an account. Copies of maths
-are graded question by question against the expected answers.
+are graded question by question against the expected answers, as soon as they are read: only the doubts that can change an answer are shown.
 
 ## Layout
 
@@ -186,7 +186,7 @@ is lost.
 The host gives the application 512 MB and stops it beyond (error 503). A photo therefore goes from the disk to Azure piece
 by piece (`Foundry/PhotoJsonContent.cs`), and the runtime keeps its own data under 200 MB (`System.GC.HeapHardLimit`, in the
 project file). Only the zones of a page of maths need its pixels: they take 64 MB at most, for a moment
-(`Reading/PhotoPixels.cs`, with SkiaSharp).
+(`Reading/PhotoPixels.cs`, with SkiaSharp), and one photo at a time is open.
 
 Two readers hosted by Foundry are compared. For a dictation:
 
@@ -209,7 +209,13 @@ exercise, of the worksheets and of what is around them:
 - the drawings, the title and the pieces of other sheets are not read by the main reader.
 
 The second reader receives the whole page, with the blank worksheets and the other sheets hidden: it finds the answers that
-no zone holds. A page whose zones are not found, or show no answer, is read whole.
+no zone holds. A page whose zones are not found, or show no answer, is read whole. A line of answers is followed to the zone
+beside it, or to the edge of the photo, because its end is often cut.
+
+The zones are kept with the text. The teacher sees them on the photo ("Cadres"), while checking or grading, and can move,
+change, add or delete one, or go back to those that were found (`Reading/PageZoneService.cs`). Only the zones that change are
+read again, by both readers, and charged; the corrections made in the others stay. The grading of the copy is removed. A page
+read before its zones were kept counts as a single one: its first change replaces its whole text.
 
 Maths have their own readers, because Document Intelligence loses the fractions and the signs:
 
@@ -225,8 +231,8 @@ Maths have their own readers, because Document Intelligence loses the fractions 
   ones. The chat model only places whole exercises.
 
 A chat model may silently correct a calculation, and Mistral OCR reads some 1 as 7. So only the numbers and the signs are
-compared (`Reading/MathsComparison.cs`): any that differ, or that a single reader saw, are doubtful, and the teacher checks
-them. The words around them are not. No reader ever receives the expected answers: it would then read them on the copy.
+compared (`Reading/MathsComparison.cs`): any that differ, or that a single reader saw, are doubtful. The words around them are
+not. The teacher does not have to check them first: the grading shows those that matter. No reader ever receives the expected answers: it would then read them on the copy.
 
 An assignment whose kind changes has its copies read again by the other readers. What was read or corrected before is lost,
 and the form says so.
@@ -325,6 +331,13 @@ then by the order of the questions (`Grading/AnswerSearch.cs`), and compared wit
   decides, and the score cannot be approved before that;
 - a wrong answer that only its order gives to the question, or that is the one expected for another question, and a missing
   answer while a part of the copy answers no question: the teacher decides too.
+
+A copy is graded as soon as it is read, with its doubts. Each answer is judged in all the ways it can be read
+(`Grading/PossibleReadings.cs`, `Grading/DoubtfulAnswer.cs`): when they all give the same verdict, the doubt is not even
+shown; otherwise the teacher sees the other reading, and decides. On real copies, some ninety doubtful numbers came down to four
+questions. Three things raise no doubt: the calculation copied from the worksheet, which is known, a sign that one reader
+missed, and a 1 that Mistral OCR reads as 7. What Mistral OCR alone saw does not spoil a right answer, but can neither make one
+right nor wrong without the teacher. The text can still be corrected, from the grading: the copy is then graded again.
 
 One point of the score is for the care, given by the teacher; the questions share the others equally. The results of a class
 over several assignments still come from the dictations alone.

@@ -8,7 +8,7 @@ import type { AssignmentDetail, AssignmentInput, Copy, GradedQuestion, MathsGrad
 const json = (body: unknown) => new Response(JSON.stringify(body))
 const question = (label: string, change: Partial<GradedQuestion> = {}): GradedQuestion => ({
   label, isStarred: false, isOptional: false, expected: '12/4 = 3', written: '12/4 = 3', finding: 'Expected', isRight: true,
-  spot: { pageId: 10, place: { left: 0.1, top: 0.2, width: 0.4, height: 0.1 } }, writtenBeside: null, expectedBeside: null, ...change,
+  spot: { pageId: 10, place: { left: 0.1, top: 0.2, width: 0.4, height: 0.1 } }, writtenBeside: null, expectedBeside: null, otherReading: null, ...change,
 })
 const proposal: MathsGrading = {
   questions: [
@@ -106,6 +106,23 @@ it('tells where an answer may have been written', async () => {
   expect(screen.getByText('Peut-être écrite à côté de 1a')).toBeInTheDocument()
   expect(screen.getByText(/voyez sous les questions/)).toBeInTheDocument()
   expect(screen.getByText(/Réponse sans numéro/)).toBeInTheDocument()
+})
+
+it('shows the doubts of the reading that change an answer', async () => {
+  open(gradingPage, {}, { ...proposal, questions: [
+    question('1a', { isRight: null, otherReading: '12/4\n= 5' }),
+    question('1b', { isRight: null, otherReading: '' }),
+    question('1c', { isRight: true, otherReading: '12/4 = 5' }),
+  ] })
+  expect(await screen.findByText('Lecture à confirmer, peut-être : 12/4 ; = 5')).toBeInTheDocument()
+  expect(screen.getAllByText(/^Lecture à confirmer/)).toHaveLength(2)
+  expect(screen.getByText(/2 questions à décider/)).toBeInTheDocument()
+})
+
+it('offers to grade a copy as soon as it is read', async () => {
+  open('/devoirs/7', { copies: [{ ...copy, reading: 'Done' }] })
+  expect(await screen.findByRole('link', { name: 'Corriger la copie de Zoé Test' })).toHaveAttribute('href', gradingPage)
+  expect(screen.getByRole('link', { name: 'Voir la lecture de la copie de Zoé Test' })).toBeInTheDocument()
 })
 
 it('lists the questions of each worksheet', async () => {

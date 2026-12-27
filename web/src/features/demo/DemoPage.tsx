@@ -72,9 +72,9 @@ function Steps({ detail, photosLeft, onChanged }: { detail: AssignmentDetail; ph
 
 /** The copy that waits for the teacher, one to check first. While they are all being read, the wait is shown as in the guide. */
 function CopyToDo({ detail }: { detail: AssignmentDetail }) {
-  const { assignment: { id }, copies } = detail
-  const toCheck = copies.find(isToCheck)
-  const next = toCheck ?? copies.find(isToGrade)
+  const { assignment: { id, kind }, copies } = detail
+  const toCheck = copies.find(isToCheck(kind))
+  const next = toCheck ?? copies.find(isToGrade(kind))
   if (!next && isAwaitingReading(detail)) {
     // The only way to the copies in a trial: a reading too long is cancelled there.
     return (

@@ -113,14 +113,14 @@ public static class MathsComparison
         var isSetAside = line.Line is { IsQuestion: false };
         var words = line.Parts.Select(Judge).OfType<ReadWord>().Select(w => isSetAside ? w with { IsSetAside = true } : w).ToList();
         if (words.Count > 0 && line.Line is { IsQuestion: true, Label: { Length: > 0 } label } && label != formerLabel) words.Insert(0, new(MathsLabel.Format(label), null, false));
-        return words;
+        return [.. words.Select(w => w with { Zone = line.Line?.Zone })];
     }
 
     /// <summary>Null for a word that only the second reader saw: often a mark of the teacher, and never a part of the result.</summary>
     private static ReadWord? Judge(ComparedPart part)
     {
         var (main, second, place) = (part.Main, part.Second?.Text, part.Second?.Place);
-        if (main is null) return IsWord(second!) ? null : new(second!, null, true, Place: place);
+        if (main is null) return IsWord(second!) ? null : new(second!, null, true, Place: place, IsExtra: true);
         var isSure = IsWord(main) || (second is not null && MathsText.IsSame(main, second));
         return new(main, isSure ? null : second, !isSure, Place: place);
     }

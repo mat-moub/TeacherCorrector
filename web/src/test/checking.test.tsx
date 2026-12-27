@@ -103,9 +103,9 @@ const copy = (studentId: number, reading: Copy['reading']): Copy => ({ copyId: s
 
 it('nextCopy goes through the class and skips what is not ready', () => {
   const copies = [copy(1, 'Done'), copy(2, 'Done'), copy(3, 'Checked'), copy(4, 'Pending')]
-  expect(nextCopy(copies, 1, isToCheck)?.studentId).toBe(2)
-  expect(nextCopy(copies, 2, isToCheck)?.studentId).toBe(1)
-  expect(nextCopy([copies[0], copies[2]], 1, isToCheck)).toBeUndefined()
+  expect(nextCopy(copies, 1, isToCheck('Dictation'))?.studentId).toBe(2)
+  expect(nextCopy(copies, 2, isToCheck('Dictation'))?.studentId).toBe(1)
+  expect(nextCopy([copies[0], copies[2]], 1, isToCheck('Dictation'))).toBeUndefined()
 })
 
 describe('the checking screen', () => {
@@ -114,7 +114,7 @@ describe('the checking screen', () => {
 
   const grading: Grading = { words: [], outside: [], textWords: 2, length: 2, hasCareBonus: false, countedMistakes: 0, score: 20, maxScore: 20, percent: 100, isApproved: false }
 
-  function open(save: () => Response, page = read('Le cha?chat dort?'), path = '/devoirs/7/copies/1', original: ReadWord[][] | null = null) {
+  function open(save: () => Response, page = read('Le cha?chat dort?'), path = '/devoirs/7/copies/1', original: ReadWord[][] | null = null, kind = 'Dictation') {
     const saved: { url: string; words: string; isChecked: boolean }[] = []
     vi.stubGlobal('fetch', vi.fn(async (url: string, init: RequestInit) => {
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
@@ -127,7 +127,8 @@ describe('the checking screen', () => {
       if (url.endsWith('/grading')) return json(grading)
       if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: page, original })
       if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour'), original: null })
-      return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [], areStarsOptional: false, questions: [] })
+      if (url.endsWith('/maths-grading')) return json({ questions: [], outside: [], right: 0, counted: 1, hasCareBonus: false, score: 0, maxScore: 20, isApproved: false, sheet: null, isSheetSure: true, sheets: [] })
+      return json({ assignment: { ...assignment, kind }, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [], areStarsOptional: false, questions: [] })
     }))
     render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
     return saved
@@ -186,6 +187,16 @@ describe('the checking screen', () => {
     open(() => new Response(null, { status: 204 }))
     await userEvent.click(await screen.findByRole('button', { name: 'cha, à vérifier' }))
     expect(screen.getByRole('button', { name: 'Valider la lecture' })).toBeDisabled()
+  })
+
+  it('lets the doubts of a maths copy wait for the grading', async () => {
+    const saved = open(() => new Response(null, { status: 204 }), read('3?5 + 4? = 7'), undefined, null, 'Maths')
+    expect(await screen.findByText('2 mots à vérifier')).toBeInTheDocument()
+    await userEvent.click(screen.getByRole('button', { name: '3, à vérifier' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Choisir « 5 »' }))
+    await userEvent.click(screen.getByRole('button', { name: 'Continuer' }))
+    expect(await screen.findByText(/0 \/ 20/)).toBeInTheDocument()
+    expect(saved.map(s => [s.words, s.isChecked])).toEqual([['5 + 4 = 7', false], ['5 + 4 = 7', false]])
   })
 
   it('adds a word after the selected one, and erases a word', async () => {

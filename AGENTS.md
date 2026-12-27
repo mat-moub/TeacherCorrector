@@ -4,10 +4,11 @@ TeacherCorrector helps primary school teachers grade their copies: they photogra
 them, files them by student and suggests a grading. See [README.md](README.md) to run it.
 
 **State: proof of concept of the user workflow.** Copies are read in the background after they are sent
-(`Reading/`), then checked by the teacher (`features/checking/`). Dictations are then graded (`Grading/`):
+(`Reading/`). Dictations are then checked by the teacher (`features/checking/`) and graded (`Grading/`):
 the code finds the mistakes and computes the score, AI only proposes the kind of each mistake, and the teacher
 approves the score. Copies of maths have their own readers, and are graded by computing alone: AI never says whether an
-answer is right, and what the code is not sure of is left to the teacher.
+answer is right, and what the code is not sure of is left to the teacher. They are graded without being checked first: the
+grading shows the doubts of the reading that change an answer.
 
 ## Where code belongs
 
@@ -18,7 +19,7 @@ src/TeacherCorrector.Api/
   Contracts/       API requests and responses (records), with field validation
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
-  Reading/         OCR of the pages: the zones of a page of maths, the two readers of each kind of assignment, their comparison, the words set aside, the pupil's name, the queue
+  Reading/         OCR of the pages: the zones of a page of maths and their changes by the teacher, the two readers of each kind of assignment, their comparison, the words set aside, the pupil's name, the queue
   Grading/         Dictated text (typed, read or deduced), comparison with it, kinds of mistakes; expected answers of maths (typed, read on a photo or found on the copies), the worksheet of each copy, the answer to each question, exact calculation; scales, results of a class
   Guides/          Guided discovery of the features, example to practice on
   Foundry/         Settings, clients and time limit of the Azure resource shared by the readers and the chat model

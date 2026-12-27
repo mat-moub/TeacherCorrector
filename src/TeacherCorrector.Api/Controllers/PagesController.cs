@@ -10,7 +10,7 @@ namespace TeacherCorrector.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api")]
-public sealed class PagesController(SubmissionService submissions, PageReadingService readings) : ControllerBase
+public sealed class PagesController(SubmissionService submissions, PageReadingService readings, PageZoneService zones) : ControllerBase
 {
     private const int MaxPhotoBytes = 30 * 1024 * 1024;
 
@@ -63,6 +63,14 @@ public sealed class PagesController(SubmissionService submissions, PageReadingSe
     public async Task<IActionResult> SaveReadingAsync(int id, PageReadingRequest request, CancellationToken ct)
     {
         await readings.SaveAsync(id, request, ct);
+        return NoContent();
+    }
+
+    /// <summary>Cuts a page of maths otherwise. The zones that change are read before the answer. A trial has no maths.</summary>
+    [HttpPut("pages/{id:int}/zones")]
+    public async Task<IActionResult> ChangeZonesAsync(int id, PageZonesRequest request, CancellationToken ct)
+    {
+        await zones.ChangeAsync(id, request, ct);
         return NoContent();
     }
 

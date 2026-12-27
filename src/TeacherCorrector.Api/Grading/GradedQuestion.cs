@@ -39,8 +39,9 @@ public enum AnswerFinding
 /// <param name="Spot">Null when nothing was written.</param>
 /// <param name="WrittenBeside">The question whose place holds the answer to this one.</param>
 /// <param name="ExpectedBeside">The question that this answer is expected for.</param>
+/// <param name="OtherReading">What the pupil may have written instead, when it would change the verdict. Empty when one reader did not see all of the answer. Null without such a doubt.</param>
 public sealed record GradedQuestion(string Label, bool IsStarred, bool IsOptional, string Expected, string? Written, AnswerFinding Finding, bool? IsRight, WordSpot? Spot,
-    string? WrittenBeside = null, string? ExpectedBeside = null);
+    string? WrittenBeside = null, string? ExpectedBeside = null, string? OtherReading = null);
 
 /// <param name="Outside">The lines of the copy that answer no question.</param>
 /// <param name="Sheet">The name of the worksheet of this pupil. Null when the assignment has a single one.</param>
