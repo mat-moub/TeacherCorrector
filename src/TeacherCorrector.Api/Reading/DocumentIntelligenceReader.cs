@@ -94,9 +94,7 @@ public sealed class DocumentIntelligenceReader(HttpClient http, IOptions<Foundry
     private static WordPlace? FindPlace(Word word, Page page, StoredPhoto stored)
     {
         if (page.Width <= 0 || page.Height <= 0) return null;
-        var corners = word.Corners.Select(p => (X: p.X / page.Width, Y: p.Y / page.Height));
-        for (var turn = 0; turn < TurnsLeft(page, stored); turn++) corners = corners.Select(p => (X: 1 - p.Y, Y: p.X));
-        return WordPlace.Around([.. corners]);
+        return WordPlace.Around([.. word.Corners.Select(p => (p.X / page.Width, p.Y / page.Height))]).Turn(TurnsLeft(page, stored));
     }
 
     /// <summary>

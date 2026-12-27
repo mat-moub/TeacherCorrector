@@ -18,5 +18,13 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
     public WordPlace Union(WordPlace other) =>
         Around([(Left, Top), (Left + Width, Top + Height), (other.Left, other.Top), (other.Left + other.Width, other.Top + other.Height)]);
 
+    /// <summary>The same place once the photo is turned clockwise by some quarter turns.</summary>
+    public WordPlace Turn(int quarterTurns)
+    {
+        var place = this;
+        for (var turn = 0; turn < quarterTurns; turn++) place = Around([(1 - place.Top - place.Height, place.Left), (1 - place.Top, place.Left + place.Width)]);
+        return place;
+    }
+
     private static double Inside(double value) => Math.Round(Math.Clamp(value, 0, 1), Decimals);
 }
