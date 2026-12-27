@@ -21,6 +21,12 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="SkiaSharp" Version="4.159.0" />
+  </ItemGroup>
+
+  <ItemGroup Condition="$([MSBuild]::IsOSPlatform('Linux'))">
+    <!-- The drawing library of a Linux machine. The server runs Windows: a delivery built there does not carry it. -->
+    <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" Version="4.159.0" />
   </ItemGroup>
 
   <ItemGroup>
@@ -33,5 +39,12 @@
     <!-- Holds the local administrator's password: it must never reach a server. -->
     <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
   </ItemGroup>
+
+  <Target Name="LightenDrawingLibrary" AfterTargets="ComputeResolvedFilesToPublishList">
+    <!-- SkiaSharp brings its library for every system, with debugging symbols: 300 MB that the server would receive for nothing. -->
+    <ItemGroup>
+      <ResolvedFileToPublish Remove="@(ResolvedFileToPublish)" Condition="'%(Filename)' == 'libSkiaSharp' And ('%(Extension)' == '.pdb' Or $([System.String]::Copy('%(RelativePath)').Contains('osx')) Or $([System.String]::Copy('%(RelativePath)').Contains('win-arm64')))" />
+    </ItemGroup>
+  </Target>
 
 </Project>

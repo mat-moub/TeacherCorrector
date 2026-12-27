@@ -36,6 +36,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
     public FakeReader MainReader { get; } = new();
     public FakeReader SecondReader { get; } = new();
     public FakeSorter Sorter { get; } = new();
+    public FakeZoneFinder ZoneFinder { get; } = new();
     public FakeMathsReader MathsReader { get; } = new();
     public FakeReader MathsSecondReader { get; } = new();
     public FakeClassifier Classifier { get; } = new();
@@ -152,6 +153,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
             services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => MainReader.BilledBy(provider, meter => meter.AddDocumentIntelligencePage()));
             services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => SecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddSingleton<IPageSorter>(Sorter);
+            services.AddTransient<IZoneFinder>(ZoneFinder.BilledBy);
             services.AddTransient<IMathsReader>(MathsReader.BilledBy);
             services.AddKeyedTransient<IPageReader>(ReaderRole.MathsSecond, (provider, _) => MathsSecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddTransient<IMistakeClassifier>(Classifier.BilledBy);
@@ -247,10 +249,38 @@ public sealed class FakeReader : IPageReader
     }
 }
 
+/// <summary>Finds made-up zones instead of asking the chat model.</summary>
+public sealed class FakeZoneFinder : IZoneFinder
+{
+    public PageZones Zones { get; set; } = new(null, []);
+    public Exception? Failure { get; set; }
+    public int Calls { get; private set; }
+    private AiMeter? meter;
+
+    public FakeZoneFinder BilledBy(IServiceProvider provider)
+    {
+        meter = provider.GetRequiredService<AiMeter>();
+        return this;
+    }
+
+    public Task<PageZones> FindAsync(PagePhoto photo, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        Calls++;
+        if (Failure is not null) throw Failure;
+        meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
+        return Task.FromResult(Zones);
+    }
+}
+
 /// <summary>Answers with a made-up page of maths instead of asking the chat model.</summary>
 public sealed class FakeMathsReader : IMathsReader
 {
     public MathsPage Page { get; set; } = new(null, []);
+
+    /// <summary>The answers to give before <see cref="Page"/>, one for each photo.</summary>
+    public Queue<MathsPage> Parts { get; } = [];
+    public int Calls { get; private set; }
     public Exception? Failure { get; set; }
     private AiMeter? meter;
 
@@ -263,9 +293,10 @@ public sealed class FakeMathsReader : IMathsReader
     public Task<MathsPage> ReadAsync(PagePhoto photo, CancellationToken ct)
     {
         ct.ThrowIfCancellationRequested();
+        Calls++;
         if (Failure is not null) throw Failure;
         meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
-        return Task.FromResult(Page);
+        return Task.FromResult(Parts.TryDequeue(out var part) ? part : Page);
     }
 }
 
