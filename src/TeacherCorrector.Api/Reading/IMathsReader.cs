@@ -5,8 +5,7 @@ namespace TeacherCorrector.Api.Reading;
 /// <summary>A line of a maths page.</summary>
 /// <param name="Label">The number of the exercise and the letter of the question ("2a"). Empty when the page gives none.</param>
 /// <param name="IsQuestion">False for what is around the questions: name, date, instructions, example.</param>
-/// <param name="Place">Null when the reader does not tell where the line is.</param>
-public sealed record MathsLine(string Label, string Text, bool IsQuestion, WordPlace? Place = null);
+public sealed record MathsLine(string Label, string Text, bool IsQuestion);
 
 /// <param name="Name">Null when no name is written on the page.</param>
 public sealed record MathsPage(PupilName? Name, IReadOnlyList<MathsLine> Lines);

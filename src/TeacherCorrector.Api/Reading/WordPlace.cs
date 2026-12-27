@@ -6,6 +6,8 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
     /// <summary>Finer than a pixel on a phone's photo, without filling the database with decimals.</summary>
     private const int Decimals = 4;
 
+    public static readonly WordPlace WholePhoto = new(0, 0, 1, 1);
+
     /// <summary>The frame around some points, which may stand slightly outside the photo.</summary>
     public static WordPlace Around(IReadOnlyCollection<(double X, double Y)> points)
     {

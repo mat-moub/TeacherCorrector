@@ -43,7 +43,7 @@ export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn:
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
 /** Where something is on a photo, in fractions of its width and height. */
 export interface Place { left: number; top: number; width: number; height: number }
-/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when only the second reader saw the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. */
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when the reader that tells the places did not see the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. */
 export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean }
 /** `original`: the lines as they were read, before the teacher's corrections; null on the pages read before they were kept. */
 export interface PageReading { status: ReadingStatus; lines: ReadWord[][]; original: ReadWord[][] | null }

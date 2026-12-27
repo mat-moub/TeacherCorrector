@@ -92,12 +92,13 @@ public sealed class MathsRulesTests
     public void AnswerOnSeveralLines_ShowsItsLabelOnce() =>
         Assert.Equal("a) 3 + 4|= 7|b) 5 = 5", Show([Question("a", "3 + 4"), Question("a", "= 7"), Question("b", "5 = 5")], "3 + 4", "= 7", "5 = 5"));
 
+    /// <summary>Every number of a line was once highlighted with the whole line, somewhere else on the page.</summary>
     [Fact]
-    public void Parts_KeepThePlaceOfTheirLine()
+    public void Part_IsWhereTheSecondReaderSawIt()
     {
-        var place = new WordPlace(0.1, 0.2, 0.3, 0.05);
-        var line = Assert.Single(MathsComparison.Compare([new("a", "3 = 3", true, place)], [Parts("3 = 3")]));
-        Assert.All(line, w => Assert.Equal(place, w.Place));
+        WordPlace three = new(0.1, 0.2, 0.05, 0.05), two = new(0.3, 0.2, 0.05, 0.05);
+        var line = Assert.Single(MathsComparison.Compare([new("a", "3 = 5", true)], [[new("3", three), new("2", two)]]));
+        Assert.Equal([("a)", null), ("3", three), ("=", null), ("5", two)], line.Select(w => (w.Text, w.Place)));
     }
 
     [Fact]

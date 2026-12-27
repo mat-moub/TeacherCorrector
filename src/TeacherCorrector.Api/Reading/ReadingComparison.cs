@@ -5,7 +5,7 @@ namespace TeacherCorrector.Api.Reading;
 /// <param name="Alternative">What the second reader saw instead, when it saw something.</param>
 /// <param name="IsDoubtful">The two readers disagree: the teacher has to look at the photo.</param>
 /// <param name="IsSetAside">Not part of the pupil's text (name, date, title, teacher's marks): kept to be put back, but never graded.</param>
-/// <param name="Place">Unknown for a word that only the second reader saw. Left out of the JSON then, so that a page read before places existed keeps the same text.</param>
+/// <param name="Place">Unknown when the reader that tells the places did not see the word. Left out of the JSON then, so that a page read before places existed keeps the same text.</param>
 /// <param name="WasDoubtful">The teacher settled the doubt. Kept, so that they find the word again while grading. Left out of the JSON when false, for the same reason.</param>
 public sealed record ReadWord(string Text, string? Alternative, bool IsDoubtful, bool IsSetAside = false,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] WordPlace? Place = null,
