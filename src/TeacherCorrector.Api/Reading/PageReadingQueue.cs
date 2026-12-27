@@ -10,7 +10,7 @@ namespace TeacherCorrector.Api.Reading;
 /// application and not for a user: this is the one place that reaches pages without <see cref="SchoolAccess"/>.
 /// The pages of a teacher without credit wait, untouched.
 /// </summary>
-public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageReader reader, CreditService credits,
+public sealed class PageReadingQueue(AppDbContext db, IPageStore store, IServiceProvider services, CreditService credits,
     TimeProvider clock, ILogger<PageReadingQueue> logger)
 {
     /// <summary>Accepted when a page is sent, but unknown to Document Intelligence: trying again would not help.</summary>
@@ -71,8 +71,9 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, PageRead
 
     private async Task<PageContent> ReadAsync(SubmissionPage page, CancellationToken ct)
     {
-        var teacherId = await db.Submissions.Where(s => s.Id == page.SubmissionId).Select(s => s.Assignment!.Classroom!.TeacherId).SingleAsync(ct);
-        return await credits.SpendAsync(teacherId, () => reader.ReadAsync(new(() => store.OpenRead(page.StorageKey), page.ContentType), ct), ct);
+        var assignment = await db.Submissions.Where(s => s.Id == page.SubmissionId).Select(s => new { s.Assignment!.Kind, s.Assignment.Classroom!.TeacherId }).SingleAsync(ct);
+        var reader = services.GetRequiredKeyedService<IAssignmentReader>(assignment.Kind);
+        return await credits.SpendAsync(assignment.TeacherId, () => reader.ReadAsync(new(() => store.OpenRead(page.StorageKey), page.ContentType), ct), ct);
     }
 
     private Task SaveAsync(SubmissionPage page, PageContent content, CancellationToken ct) => db.InTransactionAsync(

@@ -1,3 +1,4 @@
+using TeacherCorrector.Api.Data;
 using TeacherCorrector.Api.Foundry;
 
 namespace TeacherCorrector.Api.Reading;
@@ -11,15 +12,17 @@ public enum ReaderRole
 
 public static class ReadingSetup
 {
-    /// <summary>The reading of the pages, and the choice of the two readers.</summary>
+    /// <summary>The reading of the pages, and the choice of the readers.</summary>
     public static IServiceCollection AddPageReading(this IServiceCollection services)
     {
         services.AddFoundryClient<DocumentIntelligenceReader>();
-        services.AddFoundryClient<MistralReader>();
+        services.AddFoundryClient<MistralOcr>();
+        services.AddTransient<MistralReader>();
         services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => provider.GetRequiredService<DocumentIntelligenceReader>());
         services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => provider.GetRequiredService<MistralReader>());
         services.AddTransient<IPageSorter, ChatPageSorter>();
-        services.AddScoped<PageReader>();
+        services.AddKeyedScoped<IAssignmentReader, DictationPageReader>(AssignmentKind.Dictation);
+        services.AddKeyedScoped<IAssignmentReader, DictationPageReader>(AssignmentKind.Maths);
         services.AddScoped<PageReadingQueue>();
         services.AddScoped<PageReadingService>();
         services.AddHostedService<PageReadingWorker>();
