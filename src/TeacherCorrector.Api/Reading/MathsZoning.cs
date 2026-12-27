@@ -45,6 +45,14 @@ public sealed partial class MathsZoning(IZoneFinder finder, IOptions<FoundryOpti
         return ZonedPhoto.Whole(photo);
     }
 
+    /// <summary>Every zone of a photo, those to read first. Empty when the photo cannot be decoded.</summary>
+    /// <exception cref="HttpRequestException">The service did not give a usable answer.</exception>
+    public async Task<IReadOnlyList<PageZone>> FindAsync(PagePhoto photo, CancellationToken ct) =>
+        await DrawWholeAsync(photo, ct) is { } upright ? Arrange((await finder.FindAsync(upright, ct)).Zones) : [];
+
+    /// <summary>What is shown of a zone to its reader.</summary>
+    public static WordPlace WithMargins(PageZone zone) => zone.Place.Widen(SideMargin, EndMargin);
+
     /// <summary>Draws some zones again, framed by the teacher. Null when the photo cannot be cut.</summary>
     /// <param name="photo">The whole page.</param>
     /// <param name="zones">Every zone of the page.</param>
@@ -59,6 +67,8 @@ public sealed partial class MathsZoning(IZoneFinder finder, IOptions<FoundryOpti
     /// <summary>Those to read first, from top to bottom.</summary>
     public static IReadOnlyList<PageZone> Sort(IEnumerable<PageZone> zones) => [.. zones.OrderByDescending(z => z.IsRead).ThenBy(z => z.Place.Top).ThenBy(z => z.Place.Left)];
 
+    private static IReadOnlyList<PageZone> Arrange(IReadOnlyList<PageZone> found) => Sort(found.Select(zone => zone.Kind == ZoneKind.Answers ? Lengthen(zone, found) : zone));
+
     private static async Task<PagePhoto?> DrawWholeAsync(PagePhoto photo, CancellationToken ct)
     {
         using var pixels = await PhotoPixels.OpenAsync(photo, ct);
@@ -68,7 +78,7 @@ public sealed partial class MathsZoning(IZoneFinder finder, IOptions<FoundryOpti
     /// <summary>Null when the zones do not tell where the pupil's work is.</summary>
     private static async Task<ZonedPhoto?> CutAsync(PagePhoto photo, PageZones found, CancellationToken ct)
     {
-        var zones = Sort(found.Zones.Select(zone => zone.Kind == ZoneKind.Answers ? Lengthen(zone, found.Zones) : zone));
+        var zones = Arrange(found.Zones);
         List<PageZone> read = [.. zones.Where(z => z.IsRead)];
         if (!read.Exists(z => z.IsWork) || read.Count > MaxZones) return null;
         using var pixels = await PhotoPixels.OpenAsync(photo, ct);
@@ -77,7 +87,7 @@ public sealed partial class MathsZoning(IZoneFinder finder, IOptions<FoundryOpti
         var page = misleading.Count == 0
             ? photo
             : pixels.Draw(WordPlace.WholePhoto, Places(misleading), Places(read.Where(z => z.IsWork)), pixels.LongestSide(PageSide));
-        return new(found.Name, page, [.. read.Select(zone => Draw(pixels, zone, zone.Place.Widen(SideMargin, EndMargin), zones))], zones);
+        return new(found.Name, page, [.. read.Select(zone => Draw(pixels, zone, WithMargins(zone), zones))], zones);
     }
 
     /// <summary>What another zone holds is hidden: it would be read twice, or in the place of the pupil's answer.</summary>

@@ -40,6 +40,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
     public FakeMathsReader MathsReader { get; } = new();
     public FakeReader MathsSecondReader { get; } = new();
     public FakeClassifier Classifier { get; } = new();
+    public FakeTextFinder TextFinder { get; } = new();
     public FakeDeducer Deducer { get; } = new();
     public FakeExerciseReader ExerciseReader { get; } = new();
     public TestClock Clock { get; } = new();
@@ -157,6 +158,8 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
             services.AddTransient<IMathsReader>(MathsReader.BilledBy);
             services.AddKeyedTransient<IPageReader>(ReaderRole.MathsSecond, (provider, _) => MathsSecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddTransient<IMistakeClassifier>(Classifier.BilledBy);
+            services.AddTransient<ITextReader>(provider => new FakeTextReader(SecondReader.BilledBy(provider, meter => meter.AddMistralPage())));
+            services.AddTransient<ITextFinder>(TextFinder.BilledBy);
             services.AddTransient<ITextDeducer>(Deducer.BilledBy);
             services.AddTransient<IExerciseReader>(ExerciseReader.BilledBy);
         });
@@ -317,6 +320,33 @@ public sealed class FakeSorter : IPageSorter
 }
 
 /// <summary>Answers with a made-up text, and keeps the copies received.</summary>
+public sealed class FakeTextReader(FakeReader reader) : ITextReader
+{
+    public async Task<string> ReadAsync(PagePhoto photo, CancellationToken ct) =>
+        string.Join('\n', (await reader.ReadAsync(photo, ct)).Select(line => string.Join(' ', line.Select(w => w.Text))));
+}
+
+public sealed class FakeTextFinder : ITextFinder
+{
+    public IReadOnlyList<WordPlace> Places { get; set; } = [];
+    public Exception? Failure { get; set; }
+    private AiMeter? meter;
+
+    public FakeTextFinder BilledBy(IServiceProvider provider)
+    {
+        meter = provider.GetRequiredService<AiMeter>();
+        return this;
+    }
+
+    public Task<IReadOnlyList<WordPlace>> FindAsync(PagePhoto photo, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (Failure is not null) throw Failure;
+        meter?.AddMistralPage();
+        return Task.FromResult(Places);
+    }
+}
+
 public sealed class FakeDeducer : ITextDeducer
 {
     public IReadOnlyList<string> Copies { get; private set; } = [];

@@ -270,6 +270,17 @@ The dictated text can be typed, read on a photo (Mistral OCR alone; the photo is
 already read: the chat model receives the words of ten copies at most, without the names. Both only fill the form in: the
 teacher reads the text over before saving it, because every score rests on it.
 
+What to read on a photo is framed by the application (`Grading/SourceFrameService.cs`), for a dictated text and for an answer
+key. The browser sends the whole photo, reduced; the teacher sees the frames, changes them if needed, and only what is in them
+is then sent to be read, on a single photo whose remainder is hidden. When nothing is found, the teacher frames it by hand.
+
+- A dictated text (`Grading/BlockTextFinder.cs`): Mistral OCR tells where each paragraph is, and the chat model which ones make
+  the text, without its title, its signature or the articles around it. Each column gets a frame. Asked for the places too,
+  the chat model lost a column of a newspaper.
+- An answer key: the zones of a page of maths (`Reading/MathsZoning.cs`), questions and answers.
+
+Each photo is therefore charged twice, once to find the frames and once to read them.
+
 - Score: (words asked − counted mistakes + 1 for care) ÷ words asked. The whole text is asked by default; the teacher can
   ask a pupil for its beginning only, and mistakes after it do not count.
 - Forgotten words, punctuation and anything the teacher unticks are reported without counting.
@@ -311,7 +322,7 @@ Pupils of different levels can have different worksheets in the same assignment:
 there included (`Grading/WorksheetSearch.cs`). When the copy does not tell, the teacher chooses before the score can be
 approved, and can change it at any time.
 
-The answers can also be read on a photo of the blank worksheet, of its answers or of a copy the teacher has marked; the photo
+The answers can also be read on a photo of the blank worksheet, of its answers or of a copy the teacher has marked, framed as said above for a dictated text; the photo
 is not kept. The chat model only copies what is written (`Grading/ChatExerciseReader.cs`), and the code settles the answers
 (`Grading/AnswerKeyDraft.cs`): the one on the photo when it is worth its calculation, otherwise the result it computes, written
 the way the exercise asks. What it cannot compute is left to the teacher, who is told where each answer comes from and reads

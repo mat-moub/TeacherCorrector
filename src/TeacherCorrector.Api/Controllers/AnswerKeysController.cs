@@ -8,11 +8,16 @@ namespace TeacherCorrector.Api.Controllers;
 [ApiController]
 [Authorize]
 [Route("api")]
-public sealed class AnswerKeysController(AnswerKeyService answers, CopiedWorksheetService worksheets) : ControllerBase
+public sealed class AnswerKeysController(AnswerKeyService answers, CopiedWorksheetService worksheets, SourceFrameService frames) : ControllerBase
 {
     [HttpPost("answer-key/photo")]
     [RequestSizeLimit(30 * 1024 * 1024)]
     public async Task<AnswerKeyDraft> ReadAsync(IFormFile file, CancellationToken ct) => await answers.ReadAsync(file.OpenReadStream, ct);
+
+    /// <summary>Where the questions and their answers are on a photo, before they are read. The photo is not kept.</summary>
+    [HttpPost("answer-key/frames")]
+    [RequestSizeLimit(30 * 1024 * 1024)]
+    public Task<IReadOnlyList<SourceFrame>> FindAsync(IFormFile file, CancellationToken ct) => frames.FindExercisesAsync(file.OpenReadStream, ct);
 
     /// <summary>One draft for each worksheet found on the copies. A POST because every call reads them again.</summary>
     [HttpPost("assignments/{assignmentId:int}/answer-key")]

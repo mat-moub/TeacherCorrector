@@ -64,7 +64,10 @@ public sealed record AnswerKeyDraft(string Text, IReadOnlyList<DraftedQuestion> 
         line.Kind == ExerciseLineKind.Wording ? line.Text : $"ex : {line.Text}{(line.Answer is { Length: > 0 } answer ? $" = {answer}" : "")}";
 
     private static ExerciseLine OnOneLine(ExerciseLine line) =>
-        line with { Text = Clean(line.Text) ?? "", Answer = Clean(line.Answer), Correction = Clean(line.Correction) };
+        line with { Text = Clean(line.Text) ?? "", Answer = WithoutBlanks(Clean(line.Answer)), Correction = Clean(line.Correction) };
+
+    /// <summary>The dots of a blank worksheet are sometimes read as an answer.</summary>
+    private static string? WithoutBlanks(string? answer) => answer is null || answer.Contains('…', StringComparison.Ordinal) || answer.Contains("...", StringComparison.Ordinal) ? null : answer;
 
     private static string? Clean(string? text) => text is null ? null : string.Join(' ', text.Split(default(char[]), StringSplitOptions.RemoveEmptyEntries));
 }

@@ -50,6 +50,17 @@ public sealed class AnswerKeyRulesTests
         Assert.Empty(AnswerKey.Parse($"1a) {equality}"));
     }
 
+    /// <summary>The dots of a blank worksheet were read as an answer, and the question was left out of the grading.</summary>
+    [Theory]
+    [InlineData("… u + …/5")]
+    [InlineData("... u + .../5")]
+    public void BlanksOfTheWorksheet_AreNotAnAnswer(string answer)
+    {
+        var draft = AnswerKeyDraft.Write([Question("1a", "17/5", answer), Question("1b", "18/3", answer)]);
+        Assert.Equal("1a) 17/5 = …\n1b) 18/3 = 6", draft.Text);
+        Assert.Equal([AnswerSource.Missing, AnswerSource.Computed], draft.Questions.Select(q => q.Source));
+    }
+
     [Fact]
     public void AnswerThatCannotBeComputed_IsKeptToBeVerified_UnlessTheTeacherMarkedItWrong()
     {
