@@ -24,7 +24,7 @@ public static class MathsComparison
     /// <param name="second">The parts seen by the second reader, as <see cref="MathsText"/> cuts them.</param>
     public static IReadOnlyList<IReadOnlyList<ReadWord>> Compare(IReadOnlyList<MathsLine> main, IReadOnlyList<IReadOnlyList<SeenWord>> second)
     {
-        List<LineWord> seen = [.. second.SelectMany((line, number) => line.Select(part => new LineWord(part, number)))];
+        List<LineWord> seen = [.. RunawayReading.Cut(main, second).SelectMany((line, number) => line.Select(part => new LineWord(part, number)))];
         var owners = new ComparedLine?[seen.Count];
         List<ComparedLine> lines = [.. FindAll(main, seen, owners).Where(line => line.Parts.Count > 0)];
         AddMissed(lines, seen, owners);
