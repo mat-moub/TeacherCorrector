@@ -40,6 +40,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
     public FakeReader MathsSecondReader { get; } = new();
     public FakeClassifier Classifier { get; } = new();
     public FakeDeducer Deducer { get; } = new();
+    public FakeExerciseReader ExerciseReader { get; } = new();
     public TestClock Clock { get; } = new();
     public UnsavedReadings UnsavedReadings { get; } = new();
 
@@ -155,6 +156,7 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
             services.AddKeyedTransient<IPageReader>(ReaderRole.MathsSecond, (provider, _) => MathsSecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddTransient<IMistakeClassifier>(Classifier.BilledBy);
             services.AddTransient<ITextDeducer>(Deducer.BilledBy);
+            services.AddTransient<IExerciseReader>(ExerciseReader.BilledBy);
         });
     }
 
@@ -302,6 +304,28 @@ public sealed class FakeDeducer : ITextDeducer
         Copies = copies;
         meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
         return Failure is null ? Task.FromResult("Le chat dort.") : throw Failure;
+    }
+}
+
+/// <summary>Answers with a made-up exercise instead of asking the chat model.</summary>
+public sealed class FakeExerciseReader : IExerciseReader
+{
+    public IReadOnlyList<ExerciseLine> Lines { get; set; } = [];
+    public Exception? Failure { get; set; }
+    private AiMeter? meter;
+
+    public FakeExerciseReader BilledBy(IServiceProvider provider)
+    {
+        meter = provider.GetRequiredService<AiMeter>();
+        return this;
+    }
+
+    public Task<IReadOnlyList<ExerciseLine>> ReadAsync(PagePhoto photo, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (Failure is not null) throw Failure;
+        meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
+        return Task.FromResult(Lines);
     }
 }
 

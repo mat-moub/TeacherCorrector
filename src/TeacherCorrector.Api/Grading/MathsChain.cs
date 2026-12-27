@@ -11,6 +11,9 @@ public sealed record MathsChain(IReadOnlyList<MathsExpression> Sides)
     /// <summary>The words that start another calculation, most often the check of the first one: "= 6 car 3 x 6 = 18".</summary>
     private static readonly HashSet<string> Links = new(StringComparer.OrdinalIgnoreCase) { "car", "donc", "parce" };
 
+    /// <summary>What is written before a word that starts another calculation: "6 u" in "6 u car 3 x 6 = 18".</summary>
+    public static string BeforeLink(string text) => string.Join(' ', text.Split(' ').TakeWhile(word => !Links.Contains(word)));
+
     /// <summary>The chains of what a pupil wrote for a question. A line goes on with the one above when a sign joins them.</summary>
     public static IReadOnlyList<MathsChain> Split(string text)
     {

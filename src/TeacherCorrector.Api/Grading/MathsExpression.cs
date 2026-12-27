@@ -7,30 +7,42 @@ public sealed class MathsExpression
 {
     private static readonly Dictionary<string, string> SpokenSigns = new(StringComparer.OrdinalIgnoreCase) { ["plus"] = "+", ["moins"] = "-", ["fois"] = "x" };
 
-    private readonly IReadOnlyList<string> parts;
-
     /// <param name="parts">Cut by <see cref="MathsText.Split"/>.</param>
     public MathsExpression(IEnumerable<string> parts)
     {
         var kept = new List<string>();
-        foreach (var part in parts.Select(p => SpokenSigns.GetValueOrDefault(p, p)).Where(p => MathsText.IsNumber(p) || MathsText.IsSign(p)))
+        foreach (var part in parts.Select(p => SpokenSigns.GetValueOrDefault(p, p)))
         {
+            if (!MathsText.IsNumber(part) && !MathsText.IsSign(part))
+            {
+                HasWords = true;
+                continue;
+            }
+
             // "2 1/4" is 2 + 1/4, unless another operation comes first.
             if (IsFraction(part) && kept.Count > 0 && IsWhole(kept[^1]) && (kept.Count == 1 || kept[^2] == "+")) kept.Add("+");
             kept.Add(part);
         }
 
-        this.parts = kept;
+        Parts = kept;
         Value = new Calculation(kept).Run();
     }
+
+    /// <summary>The numbers and the signs.</summary>
+    public IReadOnlyList<string> Parts { get; }
+
+    /// <summary>Whether words were left out: they may change what is asked, as in "le double de 14".</summary>
+    public bool HasWords { get; }
 
     /// <summary>Null when it is not a calculation that can be done, such as "7 reste 2".</summary>
     public Fraction? Value { get; }
 
-    public bool IsEmpty => parts.Count == 0;
+    public bool IsEmpty => Parts.Count == 0;
+
+    public static MathsExpression Parse(string text) => new(MathsText.Split(text));
 
     /// <summary>Whether two sides are written the same, and not only worth the same.</summary>
-    public bool IsWrittenAs(MathsExpression other) => parts.Count == other.parts.Count && parts.Zip(other.parts).All(p => IsSamePart(p.First, p.Second));
+    public bool IsWrittenAs(MathsExpression other) => Parts.Count == other.Parts.Count && Parts.Zip(other.Parts).All(p => IsSamePart(p.First, p.Second));
 
     private static bool IsSamePart(string part, string other) =>
         MathsText.IsSame(part, other) || (MathsText.IsNumber(part) && MathsText.IsNumber(other) && !IsFraction(part) && !IsFraction(other) && Fraction.Parse(part) == Fraction.Parse(other));

@@ -15,6 +15,9 @@ public readonly record struct Fraction
     public BigInteger Top { get; }
     public BigInteger Bottom { get; }
 
+    /// <param name="bottom">Not zero.</param>
+    public static Fraction Of(BigInteger top, BigInteger bottom) => new(top, bottom);
+
     /// <summary>Reads "12", "3,5" or "13/6". Null for a division by zero.</summary>
     public static Fraction? Parse(string number)
     {
