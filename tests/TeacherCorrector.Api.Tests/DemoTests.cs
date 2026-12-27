@@ -29,6 +29,7 @@ public sealed class DemoTests
         "POST api/assignments/{assignmentId:int}/students/{studentId:int}/grading/categories",
         "POST api/assignments/{assignmentId:int}/students/{studentId:int}/pages",
         "POST api/assignments/{assignmentId:int}/students/{studentId:int}/reading",
+        "POST api/reference-text/frames",
         "POST api/reference-text/photo",
         "PUT api/assignments/{assignmentId:int}/students/{studentId:int}/grading",
         "PUT api/assignments/{assignmentId:int}/students/{studentId:int}/grading/approval",

@@ -26,7 +26,7 @@ async function read(initial: string, answer: () => Response = () => new Response
   render(<Form initial={initial} />)
   await userEvent.upload(screen.getByLabelText('Photo de l’exercice'), new File(['x'], 'fiche.jpg', { type: 'image/jpeg' }))
   expect(sent).toEqual([])
-  expect(screen.getByText(/sans le nom de l’élève/)).toBeInTheDocument()
+  expect(screen.getByText(/en cachant le nom de l’élève/)).toBeInTheDocument()
   await userEvent.click(screen.getByRole('button', { name: 'Lire ces exercices' }))
   await waitFor(() => expect(sent).toEqual(['/api/answer-key/photo']))
 }

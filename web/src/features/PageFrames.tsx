@@ -5,12 +5,12 @@ import type { PageZone } from '../api'
 import { barItemClass } from '../components/buttonClass'
 import { Dialog, FormDialog } from '../components/dialogs'
 import { Field, Select } from '../components/fields'
-import { placeStyle } from '../components/spot'
 import { Button, ErrorNote, Loading } from '../components/ui'
 import { count } from '../format'
 import { useLoad } from '../useLoad'
-import { MovableFrame } from './MovableFrame'
-import { areSame, countToRead, draftsOf, frameRoles, freshDraft, roleOf, zonesOf } from './zones'
+import { FramedPhoto } from './FramedPhoto'
+import { numbered } from './frames'
+import { areSame, countToRead, frameRoles, roleOf, withFreshZone, zonesOf } from './zones'
 import type { Draft, FrameRole } from './zones'
 
 const looks: Record<FrameRole, { frame: string; label: string }> = {
@@ -53,32 +53,23 @@ interface FormProps {
 }
 
 function FramesForm({ pageId, zones: saved, found, onChanged, onClose }: FormProps) {
-  const [zones, setZones] = useState(() => draftsOf(saved))
+  const [zones, setZones] = useState(() => numbered(saved))
   const [selected, setSelected] = useState<number>()
   const zone = zones.find(z => z.id === selected)
   const change = (edit: Partial<PageZone>) => setZones(all => all.map(z => z.id === selected ? { ...z, ...edit } : z))
   const replaceAll = (next: Draft[]) => { setZones(next); setSelected(undefined) }
   const add = () => {
-    const fresh = freshDraft(zones)
-    setZones([...zones, fresh])
-    setSelected(fresh.id)
+    const next = withFreshZone(zones)
+    setZones(next)
+    setSelected(next.at(-1)!.id)
   }
   const toRead = countToRead(saved, zones)
   return (
     <FormDialog wide title={title} save={toRead > 0 ? 'Relire' : 'Enregistrer'} ready={!areSame(saved, zones)} onClose={onClose}
       onSave={async () => { await api.changeZones(pageId, zonesOf(zones)); await onChanged() }}>
       <div className="grid gap-4 lg:grid-cols-2 lg:gap-6">
-        <div className="relative mx-auto w-fit self-start overflow-hidden rounded-sm border border-rule">
-          <img src={pageUrl(pageId)} alt="Page et ses cadres" draggable={false} className="block max-h-[42dvh] max-w-full select-none lg:max-h-[65dvh]" />
-          <MovableFrame area={zone?.place} onChange={place => change({ place })} className={`outline-3 ${zone ? looks[roleOf(zone)].frame : ''}`}>
-            {zones.map((z, i) => z.id !== selected && (
-              <button key={z.id} type="button" aria-label={`Choisir le cadre ${i + 1} : ${titleOf(z)}`} onClick={() => setSelected(z.id)}
-                className={`absolute outline-2 hover:bg-marker/30 ${looks[roleOf(z)].frame}`} style={placeStyle(z.place)}>
-                <span className={`absolute top-0 left-0 max-w-full truncate px-1 text-xs font-semibold ${looks[roleOf(z)].label}`}>{titleOf(z)}</span>
-              </button>
-            ))}
-          </MovableFrame>
-        </div>
+        <FramedPhoto photo={{ src: pageUrl(pageId), alt: 'Page et ses cadres', className: 'max-h-[42dvh] lg:max-h-[65dvh]' }} selected={selected} onSelect={setSelected}
+          frames={zones.map(z => ({ id: z.id, place: z.place, name: titleOf(z), look: looks[roleOf(z)] }))} onMove={place => change({ place })} />
         <div className="grid content-start gap-4">
           {zone
             ? (
@@ -96,7 +87,7 @@ function FramesForm({ pageId, zones: saved, found, onChanged, onClose }: FormPro
             : <p className="text-pencil">Seul ce qui est dans un cadre « Réponses » est corrigé. Touchez un cadre pour le déplacer, l’agrandir ou changer ce qu’il contient.</p>}
           <div className="flex flex-wrap gap-2">
             <Button onClick={add}><Plus size={20} aria-hidden />Ajouter un cadre</Button>
-            {found && !areSame(found, zones) && <Button onClick={() => replaceAll(draftsOf(found))}><ArrowCounterClockwise size={20} aria-hidden />Revenir aux cadres trouvés</Button>}
+            {found && !areSame(found, zones) && <Button onClick={() => replaceAll(numbered(found))}><ArrowCounterClockwise size={20} aria-hidden />Revenir aux cadres trouvés</Button>}
           </div>
           <p aria-live="polite" className="text-sm text-pencil">
             {toRead > 0 && `${count(toRead, 'cadre')} à relire, avec vos crédits IA : le texte lu y remplacera vos corrections. `}

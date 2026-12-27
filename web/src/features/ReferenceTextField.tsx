@@ -28,8 +28,8 @@ export function ReferenceTextField({ value, onChange, assignmentId, canDeduce }:
           <Button disabled={!!busy} onClick={() => void propose('Comparaison des copies…', () => api.deduceText(assignmentId), show)}><MagicWand size={20} aria-hidden />Déduire des copies</Button>
         )}
       </div>
-      {picked && <PhotoFrame photo={picked} title="Encadrez le texte" hint="Déplacez le cadre et ses coins autour du texte dicté. Seul ce qui est dedans sera lu."
-        action="Lire ce texte" onClose={() => setPicked(undefined)} onFramed={part => {
+      {picked && <PhotoFrame photo={picked} title="Texte à lire" hint="L’application cherche le texte dicté sur la photo. Seul ce qui est dans un cadre sera lu."
+        action="Lire ce texte" find={api.findText} onClose={() => setPicked(undefined)} onFramed={part => {
         setPicked(undefined)
         void propose('Lecture de la photo…', () => api.readText(part), show)
       }} />}

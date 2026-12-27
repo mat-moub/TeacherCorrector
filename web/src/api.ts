@@ -74,6 +74,9 @@ export interface Grading {
 }
 export interface GradingInput { length: number; hasCareBonus: boolean; mistakes: (Mistake & { position: number })[] }
 
+export type SourceFrameKind = 'Text' | 'Questions' | 'AnsweredQuestions' | 'Answers'
+/** What to read on the photo of a dictated text or of an answer key, as found by the application. */
+export interface SourceFrame { kind: SourceFrameKind; place: Place }
 /** Where the answer of a question read on a photo comes from. `Replaced`: computed, because the one on the photo was wrong. `Unverified`: it cannot be computed. `Missing`: left to the teacher. `Ungradable`: not a calculation. */
 export type AnswerSource = 'Photo' | 'Computed' | 'Replaced' | 'Unverified' | 'Missing' | 'Ungradable'
 /** The exercises of a photo and their expected answers, one question per line. Not saved. */
@@ -211,7 +214,9 @@ export const api = {
     request<{ id: number } | undefined>(id ? 'PUT' : 'POST', id ? `assignments/${id}` : 'assignments', input),
   deleteAssignment: (id: number) => request<void>('DELETE', `assignments/${id}`),
 
+  findText: (photo: File) => request<SourceFrame[]>('POST', 'reference-text/frames', photoForm(photo)),
   readText: (photo: File) => request<{ text: string }>('POST', 'reference-text/photo', photoForm(photo)),
+  findExercises: (photo: File) => request<SourceFrame[]>('POST', 'answer-key/frames', photoForm(photo)),
   readAnswerKey: (photo: File) => request<AnswerKeyDraft>('POST', 'answer-key/photo', photoForm(photo)),
   /** One draft for each worksheet found on the copies. */
   findAnswerKeys: (assignmentId: number) => request<AnswerKeyDraft[]>('POST', `assignments/${assignmentId}/answer-key`),

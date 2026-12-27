@@ -6,9 +6,12 @@ public static class GradingSetup
     {
         services.AddTransient<IMistakeClassifier, ChatMistakeClassifier>();
         services.AddTransient<ITextDeducer, ChatTextDeducer>();
+        services.AddTransient<ITextReader, MistralTextReader>();
+        services.AddTransient<ITextFinder, BlockTextFinder>();
         services.AddTransient<IExerciseReader, ChatExerciseReader>();
         services.AddScoped<AnswerKeyService>();
         services.AddScoped<CopiedWorksheetService>();
+        services.AddScoped<SourceFrameService>();
         services.AddScoped<TextProposals>();
         services.AddScoped<ReferenceTextService>();
         services.AddScoped<GradingLock>();

@@ -52,7 +52,7 @@ export function AnswerKeyField({ value, onChange, assignmentId, canFind = false 
       <TextArea label="Énoncé et réponses attendues" maxLength={20000} rows={8} placeholder={'2a) 18/3 = 6\n2b) 17/5 = 3 u + 2/5\n3a*) 3 + 1/4 = 13/4'} disabled={!!busy}
         hint="Une question par ligne : son numéro, le calcul, puis la réponse après « = ». Ajoutez * au numéro d’une question avec une étoile. Les autres lignes ne sont pas corrigées. Si des élèves ont une autre fiche, écrivez « Fiche B » sur une ligne, puis ses questions."
         value={value} onChange={e => { onChange(e.target.value); setBefore(undefined) }} />
-      <p className="text-pencil">Ou photographiez la fiche vierge, son corrigé ou une copie déjà corrigée : l’application remplit les questions et leurs réponses.</p>
+      <p className="text-pencil">Ou photographiez la fiche vierge, son corrigé ou une copie déjà corrigée, en cachant le nom de l’élève : l’application remplit les questions et leurs réponses.</p>
       <div className="flex flex-wrap gap-2">
         <PhotoButtons label="Photo de l’exercice" disabled={!!busy} onAdd={files => { if (files?.[0]) setPicked(files[0]) }} />
         {canFind && assignmentId !== undefined && (
@@ -60,8 +60,8 @@ export function AnswerKeyField({ value, onChange, assignmentId, canFind = false 
         )}
         {before !== undefined && !busy && <Button onClick={undo}><ArrowCounterClockwise size={20} aria-hidden />Retirer ce qui a été lu</Button>}
       </div>
-      {picked && <PhotoFrame photo={picked} title="Encadrez les exercices" hint="Déplacez le cadre et ses coins autour des exercices, sans le nom de l’élève. Seul ce qui est dedans sera lu."
-        action="Lire ces exercices" onClose={() => setPicked(undefined)} onFramed={part => {
+      {picked && <PhotoFrame photo={picked} title="Exercices à lire" hint="L’application cherche les énoncés et les réponses sur la photo. Seul ce qui est dans un cadre sera lu."
+        action="Lire ces exercices" find={api.findExercises} onClose={() => setPicked(undefined)} onFramed={part => {
           setPicked(undefined)
           void propose('Lecture de la photo…', () => api.readAnswerKey(part), draft => add([draft]))
         }} />}

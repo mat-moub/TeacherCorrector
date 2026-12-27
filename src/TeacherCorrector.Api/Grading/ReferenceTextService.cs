@@ -9,22 +9,22 @@ using TeacherCorrector.Api.Services;
 namespace TeacherCorrector.Api.Grading;
 
 /// <summary>Proposes the dictated text of an assignment. Every score rests on it, so the teacher reads it over before it is saved.</summary>
-public sealed class ReferenceTextService(SchoolAccess access, TextProposals proposals, [FromKeyedServices(ReaderRole.Second)] IPageReader reader,
+public sealed class ReferenceTextService(SchoolAccess access, TextProposals proposals, ITextReader reader,
     ITextDeducer deducer, ICurrentUser user, IOptions<FoundryOptions> options)
 {
     /// <summary>Enough to tell the text from the mistakes, without sending the whole class.</summary>
     private const int MaxCopies = 10;
 
-    /// <summary>The text of a photographed page. The second reader is used alone: here, its habit of correcting mistakes helps.</summary>
+    /// <summary>The text of a photographed page.</summary>
     /// <param name="openPhoto">Opens the photo at its start, as a seekable stream. The photo is not kept.</param>
     public async Task<string> ReadAsync(Func<Stream> openPhoto, CancellationToken ct)
     {
         proposals.CheckConfigured();
         var photo = await proposals.CheckAsync(openPhoto, ct);
         // No assignment here: the person asking pays.
-        var lines = await proposals.AskAsync(user.Id, limit => reader.ReadAsync(photo, limit), options.Value.ReadingTimeoutSeconds, ct);
-        return lines.Count > 0
-            ? string.Join('\n', lines.Select(line => string.Join(' ', line.Select(w => w.Text))))
+        var text = await proposals.AskAsync(user.Id, limit => reader.ReadAsync(photo, limit), options.Value.ReadingTimeoutSeconds, ct);
+        return text.Length > 0
+            ? text
             : throw SchoolException.Invalid("Aucun texte n'a été lu sur cette photo. Reprenez-la de plus près, bien à plat.");
     }
 

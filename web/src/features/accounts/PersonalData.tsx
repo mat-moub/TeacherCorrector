@@ -32,7 +32,7 @@ export function PersonalData() {
       <Part title="Où elles sont envoyées">
         <ul className="grid list-disc gap-1 pl-5">
           <li>Les photos et les textes des copies sont envoyés à des services d’intelligence artificielle hébergés par Microsoft Azure, qui lisent l’écriture et proposent le type de chaque erreur. En maths, la photo est aussi envoyée découpée, un exercice à la fois ; ces morceaux ne sont pas gardés. Un cadre que vous changez est envoyé à nouveau. Vous validez toujours la note.</li>
-          <li>Quand vous photographiez le texte d’une dictée, ou un exercice de maths pour en tirer le corrigé, seule la partie encadrée est envoyée aux mêmes services. Cette photo n’est pas gardée. Si c’est la copie d’un élève, laissez son nom hors du cadre. Vous pouvez aussi faire chercher la fiche de maths sur les copies : une ou deux copies par fiche sont alors envoyées à nouveau aux mêmes services.</li>
+          <li>Quand vous photographiez le texte d’une dictée, ou un exercice de maths pour en tirer le corrigé, la photo entière est envoyée aux mêmes services, qui y cherchent ce qu’il faut lire ; puis seuls les cadres que vous gardez sont lus. Cette photo n’est pas gardée. Si c’est la copie d’un élève, cachez son nom avant de la photographier. Vous pouvez aussi faire chercher la fiche de maths sur les copies : une ou deux copies par fiche sont alors envoyées à nouveau aux mêmes services.</li>
           <li>Votre adresse e-mail est envoyée à Brevo, qui achemine nos messages.</li>
         </ul>
       </Part>

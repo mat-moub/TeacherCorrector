@@ -5,7 +5,8 @@ import { describe, expect, it, vi } from 'vitest'
 import App from '../App'
 import type { AssignmentDetail, AssignmentKind, MathsGrading, PageReading, PageZone } from '../api'
 import { numberWords, replaceWord } from '../features/checking/words'
-import { areSame, countToRead, draftsOf, freshDraft, roleOf, zonesOf } from '../features/zones'
+import { numbered } from '../features/frames'
+import { areSame, countToRead, roleOf, withFreshZone, zonesOf } from '../features/zones'
 
 const zone = (kind: PageZone['kind'], exercise: string | null, top: number): PageZone => ({ kind, exercise, place: { left: 0.1, top, width: 0.5, height: 0.2 } })
 const sheet = zone('BlankSheet', null, 0.1)
@@ -22,9 +23,9 @@ describe('the zones of a page', () => {
     expect(areSame([sheet, second], [sheet, moved])).toBe(false)
   })
   it('keep their number while others come and go', () => {
-    const drafts = draftsOf([sheet, second, third]).filter(d => d.id !== 1)
-    expect(freshDraft(drafts).id).toBe(3)
-    expect(freshDraft([]).id).toBe(0)
+    const drafts = numbered([sheet, second, third]).filter(d => d.id !== 1)
+    expect(withFreshZone(drafts).at(-1)!.id).toBe(3)
+    expect(withFreshZone([])[0].id).toBe(0)
     expect(zonesOf(drafts)).toEqual([sheet, third])
   })
   it('are told apart as the teacher does', () => {
