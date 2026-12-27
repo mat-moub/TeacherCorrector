@@ -30,7 +30,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var withoutCopy = students.Where(s => !received.ContainsKey(s.Id)).ToList();
         return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
             [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))],
-            await results.OfDictationAsync(assignment, ct), await IsReadingPausedAsync(assignment, submissions, ct));
+            await results.OfAssignmentAsync(assignment, ct), await IsReadingPausedAsync(assignment, submissions, ct));
     }
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)

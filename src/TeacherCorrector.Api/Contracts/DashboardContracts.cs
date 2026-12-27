@@ -13,7 +13,7 @@ public sealed record MistakeCountDto(MistakeCategory Category, int Count);
 /// <param name="Average">On the scale of the dictation, like the scores beside it.</param>
 /// <param name="Copies">The approved scores it rests on.</param>
 /// <param name="Mistakes">The counted ones by kind, the most frequent first.</param>
-public sealed record DictationResultsDto(decimal Average, int Copies, IReadOnlyList<MistakeCountDto> Mistakes);
+public sealed record AssignmentResultsDto(decimal Average, int Copies, IReadOnlyList<MistakeCountDto> Mistakes);
 
 /// <summary>A pupil in the last dictations graded. Scores are out of 20.</summary>
 /// <param name="Latest">Their score in the last one. Null without an approved score there.</param>

@@ -25,7 +25,7 @@ public sealed record UnassignedCopyDto(int CopyId, string? FirstName, string? La
 /// <param name="Results">Null until a first score is approved.</param>
 /// <param name="IsReadingPaused">Pages wait to be read until the teacher of the class has credits again.</param>
 public sealed record AssignmentDetailDto(AssignmentDto Assignment, string ReferenceText, IReadOnlyList<CopyDto> Copies, IReadOnlyList<UnassignedCopyDto> Unassigned,
-    DictationResultsDto? Results, bool IsReadingPaused);
+    AssignmentResultsDto? Results, bool IsReadingPaused);
 
 /// <summary>The pupil a copy belongs to.</summary>
 /// <param name="StudentId">A pupil of the class. Null to add one, whose first name is then required.</param>

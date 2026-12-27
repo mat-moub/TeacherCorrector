@@ -1,37 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../../api'
 import type { GradedWord, Grading, GradingInput, Mistake } from '../../api'
+import { useSaves } from './useSaves'
 
 const hasUnknown = (grading: Grading) => grading.words.some(w => w.mistake?.category === null)
 
 /** A grading and the teacher's changes. The server computes the score, so that there is a single scale. */
 export function useGrading(assignmentId: number, studentId: number, proposed: Grading) {
-  const [grading, setGrading] = useState(proposed)
+  const { current: grading, latest, saves, error, setError, show, send } = useSaves(proposed)
   const [classifying, setClassifying] = useState(() => hasUnknown(proposed))
-  const [error, setError] = useState<string>()
-  const latest = useRef(proposed)
-  // One change after the other: each starts from what the server answered to the one before.
-  const saves = useRef<Promise<unknown>>(Promise.resolve())
-
-  const show = useCallback((next: Grading) => {
-    latest.current = next
-    setGrading(next)
-  }, [])
-
-  const send = (request: () => Promise<Grading>) => {
-    const sent = saves.current.then(async () => {
-      try {
-        show(await request())
-        setError(undefined)
-        return true
-      } catch (e) {
-        setError(`Ce changement n'est pas enregistré. ${(e as Error).message}`)
-        return false
-      }
-    })
-    saves.current = sent
-    return sent
-  }
 
   const change = (edit: Partial<GradingInput>) => {
     void send(() => {
@@ -58,7 +35,7 @@ export function useGrading(assignmentId: number, studentId: number, proposed: Gr
     } finally {
       setClassifying(false)
     }
-  }, [assignmentId, studentId, show])
+  }, [assignmentId, studentId, latest, saves, setError, show])
 
   const started = useRef(false)
   useEffect(() => {

@@ -54,7 +54,7 @@ export interface Copy { copyId: number | null; studentId: number; firstName: str
 /** A copy whose pupil is not known yet, with the name read on it when there is one. */
 export interface UnassignedCopy { copyId: number; firstName: string | null; lastName: string | null; suggestedStudentId: number | null; reading: ReadingStatus | null; pageIds: number[] }
 /** `results` is null until a first score is approved. `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
-export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; results: DictationResults | null; isReadingPaused: boolean }
+export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; results: AssignmentResults | null; isReadingPaused: boolean }
 
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
@@ -91,7 +91,7 @@ export interface Guides {
 
 export interface MistakeCount { category: MistakeCategory; count: number }
 /** What the scores approved so far, `copies` of them, say about a dictation. `average` is on its own scale. */
-export interface DictationResults { average: number; copies: number; mistakes: MistakeCount[] }
+export interface AssignmentResults { average: number; copies: number; mistakes: MistakeCount[] }
 /** A pupil in the last dictations graded. `latest` is null without an approved score in the last one. */
 export interface StudentResult { id: number; firstName: string; lastName: string; latest: number | null; average: number | null; frequentMistake: MistakeCategory | null }
 /** What the approved scores say about a class. The mistakes and the pupils' results come from `dictations`, the last ones graded. */

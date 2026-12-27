@@ -21,7 +21,7 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
             .ToLookup(a => a.Key, a => a.Average);
 
     /// <summary>What the scores approved so far say about a dictation. Null until a first one is.</summary>
-    public async Task<DictationResultsDto?> OfDictationAsync(Assignment assignment, CancellationToken ct)
+    public async Task<AssignmentResultsDto?> OfAssignmentAsync(Assignment assignment, CancellationToken ct)
     {
         var copies = await Approved.Where(s => s.AssignmentId == assignment.Id).Select(s => new { s.Id, s.Grading!.Points, s.Grading.Length }).ToListAsync(ct);
         if (Average(copies.Select(c => DictationScore.Score(c.Points, c.Length, assignment.MaxScore))) is not { } average) return null;

@@ -12,7 +12,7 @@ import { AssignmentForm } from './AssignmentForm'
 import { CopyGrade } from './CopyGrade'
 import { CopyReading } from './CopyReading'
 import { useDemo } from './demo/demoContext'
-import { DictationResults } from './DictationResults'
+import { AssignmentResults } from './AssignmentResults'
 import { PageActions } from './PageActions'
 import { PageThumbs } from './PageThumbs'
 import { UnassignedCopies } from './UnassignedCopies'
@@ -68,7 +68,7 @@ export function AssignmentPage() {
         </div>
       )}
       <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onChanged={reload} onView={(c, page) => setViewing({ copyId: c.copyId, name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
-      {results && <DictationResults assignment={assignment} results={results} />}
+      {results && <AssignmentResults assignment={assignment} results={results} />}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
         <Received received={assignment.received} students={assignment.students} />

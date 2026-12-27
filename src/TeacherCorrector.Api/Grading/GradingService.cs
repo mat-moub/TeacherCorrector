@@ -11,14 +11,14 @@ using TeacherCorrector.Api.Services;
 namespace TeacherCorrector.Api.Grading;
 
 /// <summary>Proposes the grading of a dictation, then keeps what the teacher changes in it.</summary>
-public sealed partial class GradingService(AppDbContext db, SchoolAccess access, IMistakeClassifier classifier, IOptions<FoundryOptions> options,
+public sealed partial class GradingService(AppDbContext db, CopyGradings gradings, IMistakeClassifier classifier, IOptions<FoundryOptions> options,
     CreditService credits, GradingLock approved, ILogger<GradingService> logger)
 {
     /// <summary>The grading of a copy, prepared the first time.</summary>
     public async Task<GradingDto> ProposeAsync(int assignmentId, int studentId, CancellationToken ct)
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
-        var grading = await db.CopyGradings.SingleOrDefaultAsync(g => g.SubmissionId == copy.Id, ct) ?? await StartAsync(copy, ct);
+        var grading = await gradings.FindOrStartAsync(copy, pages => Prepare(copy, pages), ct);
         return ToDto(grading, copy.Assignment!.MaxScore);
     }
 
@@ -26,11 +26,11 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     public async Task<GradingDto> ClassifyAsync(int assignmentId, int studentId, CancellationToken ct)
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
-        var grading = await FindGradingAsync(copy, ct);
+        var grading = await gradings.FindAsync(copy, ct);
         var classified = await AskCategoriesAsync(copy.Assignment!.Classroom!, Read(grading).Words, ct);
 
         db.Entry(grading).State = EntityState.Detached;
-        grading = await FindGradingAsync(copy, ct);
+        grading = await gradings.FindAsync(copy, ct);
         var current = Read(grading);
         Write(grading, current with { Words = [.. current.Words.Select((word, i) => WithCategory(word, classified.ElementAtOrDefault(i)))] });
         await db.SaveChangesAsync(ct);
@@ -40,8 +40,7 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     public async Task<GradingDto> SaveAsync(int assignmentId, int studentId, GradingRequest request, CancellationToken ct)
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
-        var grading = await FindGradingAsync(copy, ct);
-        if (grading.IsApproved) throw SchoolException.Conflict("Cette note est validée. Choisissez « Modifier la note » pour la changer.");
+        var grading = await gradings.FindOpenAsync(copy, ct);
         var dictation = Read(grading);
         if (request.Length > TextWords(dictation)) throw SchoolException.Invalid("La longueur demandée dépasse celle du texte dicté.");
 
@@ -68,12 +67,12 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
         await approved.CheckAsync(g => g.SubmissionId == copy.Id, ct);
-        var grading = await FindGradingAsync(copy, ct);
+        var grading = await gradings.FindAsync(copy, ct);
         var former = Read(grading);
         // A correction moves the words after it: a position alone could name another word by now.
-        if (former.Words.ElementAtOrDefault(position) is not { Spot: { } spot, Reading: { } reading } || reading.Text != request.FormerText) throw TextChanged();
+        if (former.Words.ElementAtOrDefault(position) is not { Spot: { } spot, Reading: { } reading } || reading.Text != request.FormerText) throw CopyGradings.TextChanged();
 
-        var pages = await PagesAsync(copy, ct);
+        var pages = await gradings.PagesAsync(copy, ct);
         var pageReading = pages.Single(p => p.Id == spot.PageId).Reading!;
         pageReading.Lines = ReadingText.Rewrite(pageReading.Lines, reading.Numbers, request.Text);
         Write(grading, Compare(pages, copy.Assignment!.ReferenceText).WithChoicesOf(former));
@@ -85,64 +84,30 @@ public sealed partial class GradingService(AppDbContext db, SchoolAccess access,
     public async Task RestartAsync(int assignmentId, int studentId, CancellationToken ct)
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
-        await approved.RemoveAsync(g => g.SubmissionId == copy.Id, ct);
-        await db.SaveChangesAsync(ct);
+        await gradings.RestartAsync(copy, ct);
     }
 
     /// <summary>Makes the score final, or opens it again.</summary>
     public async Task<GradingDto> SetApprovalAsync(int assignmentId, int studentId, bool isApproved, CancellationToken ct)
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
-        var grading = await FindGradingAsync(copy, ct);
+        var grading = await gradings.FindAsync(copy, ct);
         grading.IsApproved = isApproved;
         await db.SaveChangesAsync(ct);
         return ToDto(grading, copy.Assignment!.MaxScore);
     }
 
-    /// <summary>A dictation whose every page was approved: a score must not rest on a text nobody checked.</summary>
-    private async Task<Submission> FindCopyAsync(int assignmentId, int studentId, CancellationToken ct)
-    {
-        var copy = await access.Submissions.Include(s => s.Assignment!.Classroom).Include(s => s.Pages)
-            .SingleOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId, ct) ?? throw SchoolException.NotFound();
-        if (copy.Assignment!.Kind != AssignmentKind.Dictation) throw SchoolException.Conflict("Seules les dictées peuvent être corrigées pour l'instant.");
-        if (copy.Pages.Exists(p => p.ReadingStatus != ReadingStatus.Checked)) throw SchoolException.Conflict("Vérifiez d'abord la lecture de toutes les pages de cette copie.");
-        return copy;
-    }
+    private Task<Submission> FindCopyAsync(int assignmentId, int studentId, CancellationToken ct) =>
+        gradings.FindCopyAsync(assignmentId, studentId, AssignmentKind.Dictation, ct);
 
-    private async Task<CopyGrading> FindGradingAsync(Submission copy, CancellationToken ct) =>
-        await db.CopyGradings.SingleOrDefaultAsync(g => g.SubmissionId == copy.Id, ct)
-            ?? throw TextChanged();
-
-    private static SchoolException TextChanged() => SchoolException.Conflict("Le texte a changé depuis cette correction. Rechargez la page.");
-
-    private async Task<CopyGrading> StartAsync(Submission copy, CancellationToken ct)
-    {
-        var grading = await CompareAsync(copy, ct);
-        db.CopyGradings.Add(grading);
-        try
-        {
-            await db.SaveChangesAsync(ct);
-            return grading;
-        }
-        catch (DbUpdateException)
-        {
-            // Asked twice at the same moment: the first grading saved is the good one.
-            db.Entry(grading).State = EntityState.Detached;
-            return await FindGradingAsync(copy, ct);
-        }
-    }
-
-    private async Task<CopyGrading> CompareAsync(Submission copy, CancellationToken ct)
+    private static CopyGrading Prepare(Submission copy, List<SubmissionPage> pages)
     {
         var length = DictationText.CountWords(copy.Assignment!.ReferenceText);
         if (length == 0) throw SchoolException.Conflict("Ajoutez d'abord le texte dicté au devoir.");
         var grading = new CopyGrading { SubmissionId = copy.Id, Dictation = "", Length = length };
-        Write(grading, Compare(await PagesAsync(copy, ct), copy.Assignment.ReferenceText));
+        Write(grading, Compare(pages, copy.Assignment.ReferenceText));
         return grading;
     }
-
-    private Task<List<SubmissionPage>> PagesAsync(Submission copy, CancellationToken ct) =>
-        db.SubmissionPages.Include(p => p.Reading).Where(p => p.SubmissionId == copy.Id).OrderBy(p => p.Number).ToListAsync(ct);
 
     private static ComparedDictation Compare(IEnumerable<SubmissionPage> pages, string referenceText)
     {

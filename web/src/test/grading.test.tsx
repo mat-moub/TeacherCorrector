@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import App from '../App'
-import type { Copy, CopyScore, DictationResults, GradedWord, Grading, GradingInput, MistakeCategory } from '../api'
+import type { Copy, CopyScore, AssignmentResults, GradedWord, Grading, GradingInput, MistakeCategory } from '../api'
 import { findSpot } from '../features/grading/findSpot'
 import { nextUncertain, uncertainWords } from '../features/grading/uncertainWords'
 
@@ -11,7 +11,7 @@ const json = (body: unknown) => new Response(JSON.stringify(body))
 const copy = (studentId: number, score: CopyScore | null): Copy => ({ copyId: studentId * 100, studentId, firstName: `E${studentId}`, lastName: 'Test', status: 'Received', reading: 'Checked', score, pageIds: [studentId * 10] })
 
 /** The results of the class by number of approved scores. */
-const resultsOf: (DictationResults | null)[] = [
+const resultsOf: (AssignmentResults | null)[] = [
   null,
   { average: 16.9, copies: 1, mistakes: [{ category: 'Spelling', count: 4 }, { category: 'Agreement', count: 3 }, { category: 'Homophone', count: 2 }, { category: 'Capital', count: 1 }] },
   { average: 15.1, copies: 2, mistakes: [{ category: 'Spelling', count: 5 }] },

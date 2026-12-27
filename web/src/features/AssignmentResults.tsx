@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Assignment, DictationResults as Results } from '../api'
+import type { Assignment, AssignmentResults as Results } from '../api'
 import { MistakeKinds } from '../components/charts'
 import { formatScore } from '../format'
 import { ApprovedScores } from './ApprovedScores'
@@ -8,7 +8,7 @@ import { ApprovedScores } from './ApprovedScores'
 const MAIN_KINDS = 3
 
 /** What the scores approved so far say about a dictation. It fills up as the teacher approves them. */
-export function DictationResults({ assignment, results }: { assignment: Assignment; results: Results }) {
+export function AssignmentResults({ assignment, results }: { assignment: Assignment; results: Results }) {
   const [showsAll, setShowsAll] = useState(false)
   const { average, copies, mistakes } = results
   return (
