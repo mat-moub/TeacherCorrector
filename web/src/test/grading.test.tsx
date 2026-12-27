@@ -55,7 +55,7 @@ function open(classify: () => Promise<Response>, path = '/devoirs/7/copies/1/cor
     }
     if (first && url.endsWith('/1/grading')) return json(first.proposed)
     if (url.endsWith('/grading')) return json(proposal(url.includes('/2/') ? 'Spelling' : null, { isApproved: url.includes('/2/') }))
-    return json({ assignment, referenceText: 'Le chat dort', copies: [{ ...copy(1, null), ...(first && { pageIds: first.pageIds }) }, copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })], unassigned: [], results: resultsOf[approved.size] })
+    return json({ assignment, referenceText: 'Le chat dort', copies: [{ ...copy(1, null), ...(first && { pageIds: first.pageIds }) }, copy(2, { value: 16.9, isApproved: true }), copy(3, { value: 12, isApproved: false })], unassigned: [], results: resultsOf[approved.size], areStarsOptional: false, questions: [] })
   }))
   render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
   return saved

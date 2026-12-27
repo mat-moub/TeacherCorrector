@@ -12,7 +12,7 @@ public sealed class CopyGradings(AppDbContext db, SchoolAccess access, GradingLo
     {
         var copy = await access.Submissions.Include(s => s.Assignment!.Classroom).Include(s => s.Pages)
             .SingleOrDefaultAsync(s => s.AssignmentId == assignmentId && s.StudentId == studentId, ct) ?? throw SchoolException.NotFound();
-        if (copy.Assignment!.Kind != kind) throw SchoolException.Conflict("Seules les dictées peuvent être corrigées pour l'instant.");
+        if (copy.Assignment!.Kind != kind) throw SchoolException.Conflict("Le type de ce devoir a changé. Rechargez la page.");
         if (copy.Pages.Exists(p => p.ReadingStatus != ReadingStatus.Checked)) throw SchoolException.Conflict("Vérifiez d'abord la lecture de toutes les pages de cette copie.");
         return copy;
     }
@@ -56,6 +56,14 @@ public sealed class CopyGradings(AppDbContext db, SchoolAccess access, GradingLo
         await approved.RemoveAsync(g => g.SubmissionId == copy.Id, ct);
         await db.SaveChangesAsync(ct);
     }
+
+    /// <summary>The score of a copy, on the scale of its assignment, from the few values that do not require reading its text.</summary>
+    public static decimal Score(Assignment assignment, int points, int length, bool hasCareBonus) => assignment.Kind switch
+    {
+        AssignmentKind.Maths => MathsScore.Score(points, length, hasCareBonus, assignment.MaxScore),
+        // The care is already among the words earned.
+        _ => DictationScore.Score(points, length, assignment.MaxScore)
+    };
 
     public static SchoolException TextChanged() => SchoolException.Conflict("Le texte a changé depuis cette correction. Rechargez la page.");
 }

@@ -169,6 +169,9 @@ public sealed class Assignment
 
     /// <summary>The dictated text, or the expected answers of a maths assignment.</summary>
     public string ReferenceText { get; set; } = string.Empty;
+
+    /// <summary>In maths, the questions marked with a star do not count in the score.</summary>
+    public bool AreStarsOptional { get; set; }
     public int MaxScore { get; set; } = 20;
     public int ClassroomId { get; set; }
     public Classroom? Classroom { get; set; }
@@ -195,20 +198,20 @@ public sealed class Submission
     public CopyGrading? Grading { get; set; }
 }
 
-/// <summary>The grading proposed for a dictation, as the teacher left it. Removed when the text it compares changes, unless the change is made in it.</summary>
+/// <summary>The grading proposed for a copy, as the teacher left it. Removed when the text it compares changes, unless the change is made in it.</summary>
 public sealed class CopyGrading
 {
     public int SubmissionId { get; set; }
     public Submission? Submission { get; set; }
 
-    /// <summary>The words of the copy next to the dictated ones, with their mistakes, as JSON.</summary>
-    public required string Dictation { get; set; }
+    /// <summary>The words of a dictation next to the dictated ones, or the answers of a maths copy next to the expected ones, as JSON.</summary>
+    public required string Details { get; set; }
 
-    /// <summary>The number of words asked of the pupil.</summary>
+    /// <summary>The number of words asked of the pupil, or of questions that count.</summary>
     public int Length { get; set; }
     public bool HasCareBonus { get; set; }
 
-    /// <summary>The words earned out of <see cref="Length"/>, kept to list the scores without reading the copies.</summary>
+    /// <summary>The words, or the questions, earned out of <see cref="Length"/>, kept to list the scores without reading the copies.</summary>
     public int Points { get; set; }
 
     /// <summary>The teacher made this score final. It no longer changes unless they reopen it.</summary>

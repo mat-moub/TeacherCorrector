@@ -89,7 +89,7 @@ function CopyToDo({ detail }: { detail: AssignmentDetail }) {
     : <NextCopy assignmentId={id} studentId={next.studentId} suffix="/correction" icon={<PencilSimple size={20} aria-hidden />} action="Corriger une copie" />
 }
 
-function DictatedText({ detail: { assignment, referenceText }, onSaved }: { detail: AssignmentDetail; onSaved: () => Promise<void> }) {
+function DictatedText({ detail: { assignment, referenceText, areStarsOptional }, onSaved }: { detail: AssignmentDetail; onSaved: () => Promise<void> }) {
   const [text, setText] = useState(referenceText)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -98,7 +98,7 @@ function DictatedText({ detail: { assignment, referenceText }, onSaved }: { deta
     setError('')
     try {
       const { title, kind, givenOn, maxScore, classroomId } = assignment
-      await api.saveAssignment({ title, kind, givenOn, maxScore, classroomId, referenceText: text }, assignment.id)
+      await api.saveAssignment({ title, kind, givenOn, maxScore, classroomId, areStarsOptional, referenceText: text }, assignment.id)
       await onSaved()
     } catch (e) {
       setError((e as Error).message)

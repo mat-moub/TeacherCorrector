@@ -13,8 +13,9 @@ import { PageActions } from '../PageActions'
 import { ClassProgress } from './ClassProgress'
 import type { PageSpot } from './findSpot'
 import { GradingPanel } from './GradingPanel'
+import { MathsGradingPanel } from './MathsGradingPanel'
 
-/** Where the teacher goes over the mistakes of a dictation and its score. */
+/** Where the teacher goes over the mistakes of a copy and its score. */
 export function GradeCopy() {
   const params = useParams()
   const id = Number(params.id)
@@ -46,8 +47,6 @@ export function GradeCopy() {
 
 function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }: { assignment: Assignment; copy: Copy; onApproved: () => Promise<void>; onReopened: () => Promise<void>; onPageDeleted: () => Promise<void> }) {
   const navigate = useNavigate()
-  const [restarts, setRestarts] = useState(0)
-  const { data, error } = useLoad(() => api.grading(assignment.id, copy.studentId), String(restarts))
   const [page, setPage] = useState(0)
   const [target, setTarget] = useState<PageSpot>()
   const pageId = copy.pageIds[page]
@@ -55,11 +54,7 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
     setTarget(next)
     if (next) setPage(Math.max(0, copy.pageIds.indexOf(next.pageId)))
   }
-  const restart = async () => {
-    await api.restartGrading(assignment.id, copy.studentId)
-    setTarget(undefined)
-    setRestarts(n => n + 1)
-  }
+  const Panel = assignment.kind === 'Maths' ? MathsPanel : DictationPanel
   const back = `/devoirs/${assignment.id}`
   return (
     <div className="grid gap-3 lg:grid-cols-2 lg:gap-8">
@@ -76,9 +71,34 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
             </PageActions>
           </div>
         )}
-        {!data && (error ? <ErrorNote>{error}</ErrorNote> : <Loading />)}
-        {data && <GradingPanel assignmentId={assignment.id} studentId={copy.studentId} proposed={data} onLook={look} onRestart={restart} onApproved={onApproved} onReopened={onReopened} />}
+        <Panel assignmentId={assignment.id} studentId={copy.studentId} onLook={look} onApproved={onApproved} onReopened={onReopened} />
       </div>
     </div>
   )
+}
+
+interface PanelProps { assignmentId: number; studentId: number; onLook: (target?: PageSpot) => void; onApproved: () => Promise<void>; onReopened: () => Promise<void> }
+
+function DictationPanel(props: PanelProps) {
+  const { data, waiting, restart } = useProposal(api.grading, api.restartGrading, props)
+  return data ? <GradingPanel {...props} proposed={data} onRestart={restart} /> : waiting
+}
+
+function MathsPanel(props: PanelProps) {
+  const { data, waiting, restart } = useProposal(api.mathsGrading, api.restartMathsGrading, props)
+  return data ? <MathsGradingPanel {...props} proposed={data} onRestart={restart} /> : waiting
+}
+
+type OfCopy<T> = (assignmentId: number, studentId: number) => Promise<T>
+
+/** The grading proposed for a copy, prepared anew after each restart. `waiting` is what to show without it. */
+function useProposal<T>(propose: OfCopy<T>, forget: OfCopy<void>, { assignmentId, studentId, onLook }: PanelProps) {
+  const [restarts, setRestarts] = useState(0)
+  const { data, error } = useLoad(() => propose(assignmentId, studentId), String(restarts))
+  const restart = async () => {
+    await forget(assignmentId, studentId)
+    onLook()
+    setRestarts(n => n + 1)
+  }
+  return { data, restart, waiting: error ? <ErrorNote>{error}</ErrorNote> : <Loading /> }
 }

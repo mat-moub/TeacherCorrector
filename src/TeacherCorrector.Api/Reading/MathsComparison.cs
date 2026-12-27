@@ -112,7 +112,7 @@ public static class MathsComparison
     {
         var isSetAside = line.Line is { IsQuestion: false };
         var words = line.Parts.Select(part => Judge(part, line.Line?.Place)).OfType<ReadWord>().Select(w => isSetAside ? w with { IsSetAside = true } : w).ToList();
-        if (words.Count > 0 && line.Line is { IsQuestion: true, Label: { Length: > 0 } label } && label != formerLabel) words.Insert(0, new($"{label})", null, false, Place: line.Line.Place));
+        if (words.Count > 0 && line.Line is { IsQuestion: true, Label: { Length: > 0 } label } && label != formerLabel) words.Insert(0, new(MathsLabel.Format(label), null, false, Place: line.Line.Place));
         return words;
     }
 

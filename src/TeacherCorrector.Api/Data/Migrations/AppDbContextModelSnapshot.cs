@@ -306,6 +306,9 @@ namespace TeacherCorrector.Api.Data.Migrations
 
                     SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
 
+                    b.Property<bool>("AreStarsOptional")
+                        .HasColumnType("bit");
+
                     b.Property<int>("ClassroomId")
                         .HasColumnType("int");
 
@@ -371,7 +374,7 @@ namespace TeacherCorrector.Api.Data.Migrations
                     b.Property<int>("SubmissionId")
                         .HasColumnType("int");
 
-                    b.Property<string>("Dictation")
+                    b.Property<string>("Details")
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 

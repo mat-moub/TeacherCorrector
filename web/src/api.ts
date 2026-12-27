@@ -39,7 +39,7 @@ export interface Assignment {
   id: number; title: string; kind: AssignmentKind; givenOn: string; maxScore: number
   classroomId: number; classroomName: string; students: number; received: number; isExample: boolean
 }
-export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number }
+export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn: string; referenceText: string; maxScore: number; classroomId: number; areStarsOptional: boolean }
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
 /** Where something is on a photo, in fractions of its width and height. */
 export interface Place { left: number; top: number; width: number; height: number }
@@ -53,8 +53,10 @@ export interface CopyScore { value: number; isApproved: boolean }
 export interface Copy { copyId: number | null; studentId: number; firstName: string; lastName: string; status: 'Received' | null; reading: ReadingStatus | null; score: CopyScore | null; pageIds: number[] }
 /** A copy whose pupil is not known yet, with the name read on it when there is one. */
 export interface UnassignedCopy { copyId: number; firstName: string | null; lastName: string | null; suggestedStudentId: number | null; reading: ReadingStatus | null; pageIds: number[] }
-/** `results` is null until a first score is approved. `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
-export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; results: AssignmentResults | null; isReadingPaused: boolean }
+/** A question found in the expected answers of a maths assignment. `isDoubtful`: the answer typed is not worth its own calculation. */
+export interface Question { label: string; isStarred: boolean; isDoubtful: boolean }
+/** `questions` is empty for a dictation. `areStarsOptional`: in maths, the questions marked with a star do not count. `results` is null until a first score is approved. `isReadingPaused`: pages wait to be read until the teacher of the class has credits again. */
+export interface AssignmentDetail { assignment: Assignment; referenceText: string; copies: Copy[]; unassigned: UnassignedCopy[]; results: AssignmentResults | null; isReadingPaused: boolean; areStarsOptional: boolean; questions: Question[] }
 
 export const mistakeCategories = ['Homophone', 'Spelling', 'Agreement', 'Conjugation', 'Capital', 'Punctuation', 'Participle', 'Missing'] as const
 export type MistakeCategory = (typeof mistakeCategories)[number]
@@ -68,6 +70,20 @@ export interface Grading {
   countedMistakes: number; score: number; maxScore: number; percent: number; isApproved: boolean
 }
 export interface GradingInput { length: number; hasCareBonus: boolean; mistakes: (Mistake & { position: number })[] }
+
+/** `OtherForm`: worth the answer, but written otherwise. `WrongStep`: the answer, after or before a wrong calculation. `Unclear`: it cannot be computed. */
+export type AnswerFinding = 'Expected' | 'OtherResult' | 'NoAnswer' | 'NotFound' | 'OtherForm' | 'WrongStep' | 'Unclear'
+/** `written` and `spot` are null when nothing on the copy answers. `isRight` is null while the teacher has to decide. `isOptional`: it does not count in the score. */
+export interface GradedQuestion {
+  label: string; isStarred: boolean; isOptional: boolean; expected: string; written: string | null
+  finding: AnswerFinding; isRight: boolean | null; spot: { pageId: number; place: Place | null } | null
+}
+/** `outside`: the lines that answer no question. `right`: the right answers, out of the `counted` questions. */
+export interface MathsGrading {
+  questions: GradedQuestion[]; outside: string[]; right: number; counted: number; hasCareBonus: boolean; score: number; maxScore: number; isApproved: boolean
+}
+/** Only the questions that change. */
+export interface MathsGradingInput { hasCareBonus: boolean; questions: { label: string; isRight: boolean }[] }
 
 /** What copies can be waiting for, in the order of the work. */
 export type HomeTaskKind = 'Assign' | 'Check' | 'Grade' | 'Retry' | 'Send'
@@ -90,7 +106,7 @@ export interface Guides {
 }
 
 export interface MistakeCount { category: MistakeCategory; count: number }
-/** What the scores approved so far, `copies` of them, say about a dictation. `average` is on its own scale. */
+/** What the scores approved so far, `copies` of them, say about an assignment. `average` is on its own scale. `mistakes` is empty in maths. */
 export interface AssignmentResults { average: number; copies: number; mistakes: MistakeCount[] }
 /** A pupil in the last dictations graded. `latest` is null without an approved score in the last one. */
 export interface StudentResult { id: number; firstName: string; lastName: string; latest: number | null; average: number | null; frequentMistake: MistakeCategory | null }
@@ -212,6 +228,12 @@ export const api = {
   restartGrading: (assignmentId: number, studentId: number) => request<void>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading`),
   approveGrading: (assignmentId: number, studentId: number) => request<Grading>('PUT', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
   reopenGrading: (assignmentId: number, studentId: number) => request<Grading>('DELETE', `assignments/${assignmentId}/students/${studentId}/grading/approval`),
+  mathsGrading: (assignmentId: number, studentId: number) => request<MathsGrading>('POST', `assignments/${assignmentId}/students/${studentId}/maths-grading`),
+  saveMathsGrading: (assignmentId: number, studentId: number, input: MathsGradingInput) =>
+    request<MathsGrading>('PUT', `assignments/${assignmentId}/students/${studentId}/maths-grading`, input),
+  restartMathsGrading: (assignmentId: number, studentId: number) => request<void>('DELETE', `assignments/${assignmentId}/students/${studentId}/maths-grading`),
+  approveMathsGrading: (assignmentId: number, studentId: number) => request<MathsGrading>('PUT', `assignments/${assignmentId}/students/${studentId}/maths-grading/approval`),
+  reopenMathsGrading: (assignmentId: number, studentId: number) => request<MathsGrading>('DELETE', `assignments/${assignmentId}/students/${studentId}/maths-grading/approval`),
   /** Stops waiting for the pages not read yet: the copy then shows as failed, and can be read again. */
   cancelReading: (copyId: number) => request<void>('DELETE', `copies/${copyId}/reading`),
   retryReading: (assignmentId: number, studentId: number) => request<void>('POST', `assignments/${assignmentId}/students/${studentId}/reading`),

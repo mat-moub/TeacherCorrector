@@ -127,7 +127,7 @@ describe('the checking screen', () => {
       if (url.endsWith('/grading')) return json(grading)
       if (url === '/api/pages/10/reading') return json({ status: 'Done', lines: page, original })
       if (url === '/api/pages/20/reading') return json({ status: 'Done', lines: read('Bonjour'), original: null })
-      return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [] })
+      return json({ assignment, referenceText: '', copies: [copy(1, 'Done'), copy(2, 'Done')], unassigned: [], areStarsOptional: false, questions: [] })
     }))
     render(<MemoryRouter initialEntries={[path]}><App /></MemoryRouter>)
     return saved

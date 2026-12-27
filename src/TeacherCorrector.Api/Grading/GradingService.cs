@@ -104,7 +104,7 @@ public sealed partial class GradingService(AppDbContext db, CopyGradings grading
     {
         var length = DictationText.CountWords(copy.Assignment!.ReferenceText);
         if (length == 0) throw SchoolException.Conflict("Ajoutez d'abord le texte dicté au devoir.");
-        var grading = new CopyGrading { SubmissionId = copy.Id, Dictation = "", Length = length };
+        var grading = new CopyGrading { SubmissionId = copy.Id, Details = "", Length = length };
         Write(grading, Compare(pages, copy.Assignment.ReferenceText));
         return grading;
     }
@@ -144,11 +144,11 @@ public sealed partial class GradingService(AppDbContext db, CopyGradings grading
 
     private static void Write(CopyGrading grading, ComparedDictation dictation)
     {
-        grading.Dictation = dictation.Format();
+        grading.Details = dictation.Format();
         grading.Points = DictationScore.Points(grading.Length, DictationScore.CountedMistakes(dictation.Words, grading.Length), grading.HasCareBonus);
     }
 
-    private static ComparedDictation Read(CopyGrading grading) => ComparedDictation.Parse(grading.Dictation);
+    private static ComparedDictation Read(CopyGrading grading) => ComparedDictation.Parse(grading.Details);
 
     private static int TextWords(ComparedDictation dictation) => dictation.Words.Sum(w => w.Expected is null ? 0 : DictationText.CountWords(w.Expected));
 
