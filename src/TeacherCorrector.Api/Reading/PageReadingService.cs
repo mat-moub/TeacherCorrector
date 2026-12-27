@@ -47,9 +47,23 @@ public sealed class PageReadingService(AppDbContext db, SchoolAccess access, Gra
     public async Task RetryAsync(int assignmentId, int studentId, CancellationToken ct)
     {
         await access.AssignmentAsync(assignmentId, ct);
-        await access.Pages
-            .Where(p => p.Submission!.AssignmentId == assignmentId && p.Submission.StudentId == studentId && p.ReadingStatus == ReadingStatus.Failed)
-            .ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingStatus, ReadingStatus.Pending)
-                .SetProperty(p => p.ReadingAttempts, 0).SetProperty(p => p.ReadAfterUtc, (DateTime?)null), ct);
+        await AskAgainAsync(
+            access.Pages.Where(p => p.Submission!.AssignmentId == assignmentId && p.Submission.StudentId == studentId && p.ReadingStatus == ReadingStatus.Failed),
+            ct);
     }
+
+    /// <summary>
+    /// Forgets what was read on every page of an assignment, with the teacher's corrections, and reads it all again. A page
+    /// being read at this moment starts over too. The caller saves it together with the change that asks for it.
+    /// </summary>
+    public async Task RestartAsync(int assignmentId, CancellationToken ct)
+    {
+        var pages = access.Pages.Where(p => p.Submission!.AssignmentId == assignmentId);
+        await db.PageReadings.Where(r => pages.Any(p => p.Id == r.PageId)).ExecuteDeleteAsync(ct);
+        await AskAgainAsync(pages, ct);
+    }
+
+    private static Task<int> AskAgainAsync(IQueryable<SubmissionPage> pages, CancellationToken ct) =>
+        pages.ExecuteUpdateAsync(set => set.SetProperty(p => p.ReadingStatus, ReadingStatus.Pending)
+            .SetProperty(p => p.ReadingAttempts, 0).SetProperty(p => p.ReadAfterUtc, (DateTime?)null), ct);
 }

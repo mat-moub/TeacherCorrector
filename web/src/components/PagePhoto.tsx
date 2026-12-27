@@ -7,8 +7,8 @@ import type { Spot } from './spot'
 import { IconButton } from './ui'
 
 const zooms = [100, 150, 200, 300]
-/** Close enough to tell the letters of a word, with its neighbours in sight. */
-const wordZoom = zooms.indexOf(300)
+/** The closest one that shows the whole spot: three times for a word, with its neighbours in sight, less for a whole line. */
+const zoomOn = ({ place }: Spot) => Math.max(0, zooms.findLastIndex(zoom => place.width * zoom <= 100))
 
 const percent = (fraction: number) => `${fraction * 100}%`
 
@@ -16,7 +16,7 @@ const percent = (fraction: number) => `${fraction * 100}%`
 export function PagePhoto({ pageId, label, spot, pages }: { pageId: number; label: string; spot?: Spot; pages: Pages }) {
   // Once the teacher has chosen a zoom, moving to another word keeps it.
   const [chosenZoom, setChosenZoom] = useState<number>()
-  const zoom = chosenZoom ?? (spot ? wordZoom : 0)
+  const zoom = chosenZoom ?? (spot ? zoomOn(spot) : 0)
   const view = useRef<HTMLElement>(null)
   const mark = useRef<HTMLElement>(null)
 

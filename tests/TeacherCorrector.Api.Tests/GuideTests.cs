@@ -150,6 +150,7 @@ public sealed class GuideTests
             await anne.DeleteAsync($"/api/classrooms/{id}"),
             await anne.PostAsJsonAsync($"/api/classrooms/{id}/students", new[] { new { firstName = "Zoé", lastName = "Roux" } }),
             await anne.PostAsJsonAsync("/api/assignments", new { title = "Dictée 1", kind = "Dictation", givenOn = "2026-12-01", maxScore = 20, classroomId = id }),
+            await anne.PutAsJsonAsync($"/api/assignments/{assignment}", new { title = "Maths", kind = "Maths", givenOn = "2026-12-01", maxScore = 20, classroomId = id }),
             await anne.SendPageAsync(assignment, student, SchoolRequests.Jpeg),
             await anne.SendPhotoAsync($"/api/assignments/{assignment}/pages")
         ];

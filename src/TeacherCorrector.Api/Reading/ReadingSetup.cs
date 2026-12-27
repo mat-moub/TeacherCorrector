@@ -7,7 +7,10 @@ namespace TeacherCorrector.Api.Reading;
 public enum ReaderRole
 {
     Main,
-    Second
+    Second,
+
+    /// <summary>The second reader of a page of maths, which also needs the signs and the fractions.</summary>
+    MathsSecond
 }
 
 public static class ReadingSetup
@@ -20,9 +23,11 @@ public static class ReadingSetup
         services.AddTransient<MistralReader>();
         services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => provider.GetRequiredService<DocumentIntelligenceReader>());
         services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => provider.GetRequiredService<MistralReader>());
+        services.AddKeyedTransient<IPageReader, MathsOcrReader>(ReaderRole.MathsSecond);
+        services.AddTransient<IMathsReader, ChatMathsReader>();
         services.AddTransient<IPageSorter, ChatPageSorter>();
         services.AddKeyedScoped<IAssignmentReader, DictationPageReader>(AssignmentKind.Dictation);
-        services.AddKeyedScoped<IAssignmentReader, DictationPageReader>(AssignmentKind.Maths);
+        services.AddKeyedScoped<IAssignmentReader, MathsPageReader>(AssignmentKind.Maths);
         services.AddScoped<PageReadingQueue>();
         services.AddScoped<PageReadingService>();
         services.AddHostedService<PageReadingWorker>();

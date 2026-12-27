@@ -36,6 +36,8 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
     public FakeReader MainReader { get; } = new();
     public FakeReader SecondReader { get; } = new();
     public FakeSorter Sorter { get; } = new();
+    public FakeMathsReader MathsReader { get; } = new();
+    public FakeReader MathsSecondReader { get; } = new();
     public FakeClassifier Classifier { get; } = new();
     public FakeDeducer Deducer { get; } = new();
     public TestClock Clock { get; } = new();
@@ -149,6 +151,8 @@ public sealed class SchoolApp : WebApplicationFactory<Program>
             services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => MainReader.BilledBy(provider, meter => meter.AddDocumentIntelligencePage()));
             services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => SecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddSingleton<IPageSorter>(Sorter);
+            services.AddTransient<IMathsReader>(MathsReader.BilledBy);
+            services.AddKeyedTransient<IPageReader>(ReaderRole.MathsSecond, (provider, _) => MathsSecondReader.BilledBy(provider, meter => meter.AddMistralPage()));
             services.AddTransient<IMistakeClassifier>(Classifier.BilledBy);
             services.AddTransient<ITextDeducer>(Deducer.BilledBy);
         });
@@ -238,6 +242,28 @@ public sealed class FakeReader : IPageReader
         if (Failure is not null) throw Failure;
         bill?.Invoke();
         return [.. Lines.Select(l => l.Split(' ').Select(w => new SeenWord(w, Place)).ToList())];
+    }
+}
+
+/// <summary>Answers with a made-up page of maths instead of asking the chat model.</summary>
+public sealed class FakeMathsReader : IMathsReader
+{
+    public MathsPage Page { get; set; } = new(null, []);
+    public Exception? Failure { get; set; }
+    private AiMeter? meter;
+
+    public FakeMathsReader BilledBy(IServiceProvider provider)
+    {
+        meter = provider.GetRequiredService<AiMeter>();
+        return this;
+    }
+
+    public Task<MathsPage> ReadAsync(PagePhoto photo, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (Failure is not null) throw Failure;
+        meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
+        return Task.FromResult(Page);
     }
 }
 
