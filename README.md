@@ -4,10 +4,10 @@ Helps primary school teachers grade their pupils' copies.
 
 **Current state: proof of concept of the user workflow.** You can create an account, join a school, manage teachers, classes,
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
-whose name they carry, then you check the text next to the photo, one doubtful word after the other. Dictations are then
+whose name they carry, then you check what was read next to the photo, one doubtful word or number after the other. Dictations are then
 graded: you adjust the mistakes found, the score follows, and you approve it. The pages of a dictation and of a class
-show what the scores approved so far say about it. A dictation can also be tried without an account. Grading maths is
-not built yet.
+show what the scores approved so far say about it. A dictation can also be tried without an account. Copies of maths are
+read and checked, but grading them is not built yet.
 
 ## Layout
 
@@ -187,17 +187,31 @@ The host gives the application 512 MB and stops it beyond (error 503). A photo i
 goes from the disk to Azure piece by piece (`Foundry/PhotoJsonContent.cs`), and the runtime keeps its own data under
 200 MB (`System.GC.HeapHardLimit`, in the project file).
 
-Two readers hosted by Foundry are compared:
+Two readers hosted by Foundry are compared. For a dictation:
 
 - **Azure Document Intelligence** is the main reader: it keeps most of the pupils' mistakes.
 - **Mistral OCR** is the second one. Wherever it disagrees, the word is marked as doubtful, for the teacher to check.
   It does not tell where a word is: a word that it alone saw goes to the line where it found it, or where a line starts
   with a hole. The teacher's marks between two lines do not count. The photo shows an estimated place, in a dashed frame.
 
-The chat model (`OpenAI:ChatModel`) then receives the photo and the numbered words. It says which lines and words are not
+The chat model (`OpenAI:ChatModel`) then receives the photo and the numbered words of a dictation. It says which lines and words are not
 the pupil's text (name, date, title, teacher's marks) and what name is written on the copy. It answers with numbers, so it
 cannot correct a mistake. The words it sets aside are neither checked nor graded; the teacher can show them and put them
 back. Without an answer, the whole page is kept.
+
+Maths have their own readers, because Document Intelligence loses the fractions:
+
+- the **chat model** is the main reader: it gives the questions one by one, with their number and their place on the photo,
+  the name written on the copy, and what is not a question (date, instructions, example), which is set aside;
+- **Mistral OCR** is the second one, without the first one's answer. Each question is looked for anywhere in what it read,
+  since it does not follow the same order.
+
+A chat model may silently correct a calculation, and Mistral OCR reads some 1 as 7. So only the numbers and the signs are
+compared (`Reading/MathsComparison.cs`): any that differ, or that a single reader saw, are doubtful, and the teacher checks
+them. The words around them are not. No reader ever receives the expected answers: it would then read them on the copy.
+
+An assignment whose kind changes has its copies read again by the other readers. What was read or corrected before is lost,
+and the form says so.
 
 A copy sent without its pupil is filed by code, from the name read on it, among the pupils of the class:
 
@@ -249,7 +263,7 @@ The page of a class shows the average of its last five dictations, the kinds of 
 each pupil. Everything there is out of 20, whatever the scale of the dictation, and rests on approved scores only: a proposed
 score, and a mistake that does not count, say nothing yet.
 
-Chat models were tried and rejected for reading the copies: they silently correct the mistakes. The result is deleted from
+Chat models were tried and rejected for reading the dictations: they silently correct the mistakes. The result is deleted from
 Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone
 Standard**, so that pupils' copies are processed in the European Union.
 

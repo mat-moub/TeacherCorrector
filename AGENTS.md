@@ -6,7 +6,8 @@ them, files them by student and suggests a grading. See [README.md](README.md) t
 **State: proof of concept of the user workflow.** Copies are read in the background after they are sent
 (`Reading/`), then checked by the teacher (`features/checking/`). Dictations are then graded (`Grading/`):
 the code finds the mistakes and computes the score, AI only proposes the kind of each mistake, and the teacher
-approves the score. The grading of maths is planned, not started. Do not add it without an explicit request.
+approves the score. Copies of maths are read and checked too, by their own readers. Their grading is planned, not
+started: do not add it without an explicit request.
 
 ## Where code belongs
 
@@ -17,7 +18,7 @@ src/TeacherCorrector.Api/
   Contracts/       API requests and responses (records), with field validation
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
-  Reading/         OCR of the pages: the two readers, their comparison, the words set aside, the pupil's name, the queue
+  Reading/         OCR of the pages: the two readers of each kind of assignment, their comparison, the words set aside, the pupil's name, the queue
   Grading/         Dictated text (typed, read or deduced), comparison with it, scale, kinds of mistakes, results of a class
   Guides/          Guided discovery of the features, example to practice on
   Foundry/         Settings, clients and time limit of the Azure resource shared by the readers and the chat model

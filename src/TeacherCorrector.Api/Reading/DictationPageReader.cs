@@ -3,16 +3,13 @@ using TeacherCorrector.Api.Foundry;
 
 namespace TeacherCorrector.Api.Reading;
 
-/// <param name="Name">The pupil's name, when it was found on the page.</param>
-public sealed record PageContent(IReadOnlyList<IReadOnlyList<ReadWord>> Lines, PupilName? Name);
-
-/// <summary>Reads a photo with two readers, points out the words to check and sets aside those that are not the pupil's text.</summary>
-public sealed partial class PageReader(
+/// <summary>Reads a page of a dictation with two readers, points out the words to check and sets aside those that are not the pupil's text.</summary>
+public sealed partial class DictationPageReader(
     [FromKeyedServices(ReaderRole.Main)] IPageReader mainReader,
     [FromKeyedServices(ReaderRole.Second)] IPageReader secondReader,
     IPageSorter sorter,
     IOptions<FoundryOptions> options,
-    ILogger<PageReader> logger)
+    ILogger<DictationPageReader> logger) : IAssignmentReader
 {
     public async Task<PageContent> ReadAsync(PagePhoto photo, CancellationToken ct)
     {

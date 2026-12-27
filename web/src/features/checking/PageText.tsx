@@ -63,7 +63,7 @@ export function PageText({ pageId, read, original, onLook, onApproved }: Props) 
       {doubts === 0 && lines.flat().some(w => w.wasDoubtful) && <p className="mt-4 text-pencil">Les mots soulignés en pointillé étaient incertains. Touchez un mot pour le reprendre.</p>}
       {setAside > 0 && (
         <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 text-pencil">
-          <p>{count(setAside, 'mot écarté', 'mots écartés')} : nom, date, titre ou annotations.{showAll ? ' Touchez un mot barré pour le remettre dans le texte.' : ''}</p>
+          <p>{count(setAside, 'mot écarté', 'mots écartés')} : nom, date, titre, consigne ou annotations.{showAll ? ' Touchez un mot barré pour le remettre dans le texte.' : ''}</p>
           <Button aria-pressed={showAll} onClick={() => setShowAll(s => !s)}>{showAll ? <><EyeSlash size={20} aria-hidden />Masquer</> : <><Eye size={20} aria-hidden />Afficher</>}</Button>
         </div>
       )}

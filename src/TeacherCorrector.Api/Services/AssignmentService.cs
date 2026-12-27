@@ -10,7 +10,7 @@ using TeacherCorrector.Api.Reading;
 namespace TeacherCorrector.Api.Services;
 
 public sealed class AssignmentService(AppDbContext db, SchoolAccess access, SubmissionService copies, GradingLock gradings, ClassResultService results,
-    CreditService credits, IOptions<FoundryOptions> foundry)
+    PageReadingService readings, CreditService credits, IOptions<FoundryOptions> foundry)
 {
     public Task<List<AssignmentDto>> ListAsync(CancellationToken ct) =>
         Summarize(access.Assignments.OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)).ToListAsync(ct);
@@ -43,19 +43,26 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         return assignment.Id;
     }
 
-    public async Task UpdateAsync(int id, AssignmentRequest request, CancellationToken ct)
-    {
-        var assignment = await access.AssignmentAsync(id, ct);
-        var (kind, referenceText, maxScore) = (assignment.Kind, assignment.ReferenceText, assignment.MaxScore);
-        Apply(assignment, request);
+    /// <summary>Changes the assignment. Another kind is read by other readers: the copies are then read again from the start.</summary>
+    public Task UpdateAsync(int id, AssignmentRequest request, CancellationToken ct) => db.InTransactionAsync(
+        async () =>
+        {
+            var assignment = await access.AssignmentAsync(id, ct);
+            var (kind, referenceText, maxScore) = (assignment.Kind, assignment.ReferenceText, assignment.MaxScore);
 
-        // The copies were compared with another text.
-        if (assignment.Kind != kind || assignment.ReferenceText != referenceText)
-            await gradings.RemoveAsync(g => g.Submission!.AssignmentId == id, ct);
-        else if (assignment.MaxScore != maxScore)
-            await gradings.CheckAsync(g => g.Submission!.AssignmentId == id, ct);
-        await db.SaveChangesAsync(ct);
-    }
+            // The copies of the example were never read: their text comes with them.
+            if (request.Kind != kind) await access.OwnClassroomAsync(assignment.ClassroomId, ct);
+            Apply(assignment, request);
+
+            // The copies were compared with another text.
+            if (assignment.Kind != kind || assignment.ReferenceText != referenceText)
+                await gradings.RemoveAsync(g => g.Submission!.AssignmentId == id, ct);
+            else if (assignment.MaxScore != maxScore)
+                await gradings.CheckAsync(g => g.Submission!.AssignmentId == id, ct);
+            await db.SaveChangesAsync(ct);
+            if (assignment.Kind != kind) await readings.RestartAsync(id, ct);
+        },
+        ct);
 
     /// <summary>Removes the assignment with its copies and photos.</summary>
     public async Task DeleteAsync(int id, CancellationToken ct)

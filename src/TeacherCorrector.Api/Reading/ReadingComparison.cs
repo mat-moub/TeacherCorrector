@@ -22,8 +22,6 @@ public sealed record ReadWord(string Text, string? Alternative, bool IsDoubtful,
 /// </summary>
 public static class ReadingComparison
 {
-    private const double SkippedWordCost = 1;
-
     /// <summary>
     /// Above it, two words share less than a third of their letters: the readers did not look at the same one. A mark "O"
     /// of the teacher must not take the place of a "Pour" that the main reader missed.
@@ -34,7 +32,8 @@ public static class ReadingComparison
     public static IReadOnlyList<IReadOnlyList<ReadWord>> Compare(IReadOnlyList<IReadOnlyList<SeenWord>> main, IReadOnlyList<IReadOnlyList<SeenWord>> second)
     {
         var (mainWords, secondWords) = (Flatten(main), Flatten(second));
-        var pairs = Align([.. mainWords.Select(Letters)], [.. secondWords.Select(Letters)])
+        string[] mainLetters = [.. mainWords.Select(Letters)], secondLetters = [.. secondWords.Select(Letters)];
+        var pairs = SequenceAlignment.Align(mainLetters.Length, secondLetters.Length, (m, s) => PairCost(mainLetters[m], secondLetters[s]))
             .Select(p => new WordPair(p.Main is { } m ? mainWords[m] : null, p.Second is { } s ? secondWords[s] : null)).ToList();
         var missedWords = new MissedWordLine(main);
         var lines = main.Select(_ => new List<ReadWord>()).ToList();
@@ -74,42 +73,9 @@ public static class ReadingComparison
         return WordDistance.Letters(main.Text) == WordDistance.Letters(second) ? new(main.Text, null, false, Place: main.Place) : new(main.Text, second, true, Place: main.Place);
     }
 
-    /// <summary>Pairs the words of the two readings in order, at the lowest total cost.</summary>
-    private static List<(int? Main, int? Second)> Align(string[] main, string[] second)
-    {
-        var costs = new double[main.Length + 1, second.Length + 1];
-        for (var i = 0; i <= main.Length; i++)
-        {
-            for (var j = 0; j <= second.Length; j++)
-            {
-                if (i == 0 || j == 0) costs[i, j] = (i + j) * SkippedWordCost;
-                else costs[i, j] = Math.Min(costs[i - 1, j - 1] + PairCost(main[i - 1], second[j - 1]), Math.Min(costs[i - 1, j], costs[i, j - 1]) + SkippedWordCost);
-            }
-        }
-
-        return WalkBack(costs, main, second);
-    }
-
     private static double PairCost(string main, string second)
     {
         var cost = WordDistance.Cost(main, second);
         return cost > MaxPairCost ? double.PositiveInfinity : cost;
-    }
-
-    private static List<(int? Main, int? Second)> WalkBack(double[,] costs, string[] main, string[] second)
-    {
-        var pairs = new List<(int? Main, int? Second)>();
-        var (i, j) = (main.Length, second.Length);
-        while (i > 0 || j > 0)
-        {
-            var skipMain = i > 0 ? costs[i - 1, j] + SkippedWordCost : double.MaxValue;
-            var skipSecond = j > 0 ? costs[i, j - 1] + SkippedWordCost : double.MaxValue;
-            if (costs[i, j] < Math.Min(skipMain, skipSecond)) pairs.Add((--i, --j));
-            else if (skipMain <= skipSecond) pairs.Add((--i, null));
-            else pairs.Add((null, --j));
-        }
-
-        pairs.Reverse();
-        return pairs;
     }
 }

@@ -85,7 +85,7 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("""{"pages":[{"markdown":"# Dictée\n\n| **Le** | chat |\n| --- | --- |\n\ndort."}]}""");
         using var http = azure.Client();
-        var lines = await new MistralReader(http, Options, Meter()).ReadAsync(Photo, CancellationToken.None);
+        var lines = await new MistralReader(new(http, Options, Meter())).ReadAsync(Photo, CancellationToken.None);
         Assert.Equal(["Dictée", "Le chat", "dort."], lines.Select(l => string.Join(' ', l.Select(w => w.Text))));
     }
 
@@ -94,7 +94,7 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("""{"pages":[]}""");
         using var http = azure.Client();
-        await new MistralReader(http, Options, Meter()).ReadAsync(Photo, CancellationToken.None);
+        await new MistralReader(new(http, Options, Meter())).ReadAsync(Photo, CancellationToken.None);
         Assert.False(azure.SentInChunks);
     }
 
@@ -103,7 +103,7 @@ public sealed class ReaderTests
     {
         using var azure = new FakeAzure("{}", HttpStatusCode.TooManyRequests);
         using var http = azure.Client();
-        await Assert.ThrowsAsync<HttpRequestException>(() => new MistralReader(http, Options, Meter()).ReadAsync(Photo, CancellationToken.None));
+        await Assert.ThrowsAsync<HttpRequestException>(() => new MistralReader(new(http, Options, Meter())).ReadAsync(Photo, CancellationToken.None));
     }
 
     [Fact]
@@ -125,7 +125,7 @@ public sealed class ReaderTests
         using var azure = new FakeAzure("""{"pages":[]}""", status);
         using var http = azure.Client();
         var meter = Meter();
-        await Record.ExceptionAsync(() => new MistralReader(http, Options, meter).ReadAsync(Photo, CancellationToken.None));
+        await Record.ExceptionAsync(() => new MistralReader(new(http, Options, meter)).ReadAsync(Photo, CancellationToken.None));
         Assert.Equal(microEuros, meter.Take());
     }
 

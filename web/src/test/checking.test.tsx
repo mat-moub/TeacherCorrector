@@ -229,6 +229,16 @@ describe('the checking screen', () => {
     await waitFor(() => expect(mark()).toBeNull())
   })
 
+  it('shows the whole line of a calculation, whose parts have no place of their own', async () => {
+    const lines = read('3 = 13/4?73/4')
+    for (const part of lines[0]) part.place = { left: 0.25, top: 0.5, width: 0.5, height: 0.0625 }
+    open(() => new Response(null, { status: 204 }), lines)
+    await screen.findByRole('button', { name: 'Garder « 13/4 »' })
+    expect(screen.getByRole('button', { name: 'Choisir « 73/4 »' })).toBeInTheDocument()
+    // The photo comes closer once the screen knows which part is looked at.
+    await waitFor(() => expect(screen.getByRole('img', { name: 'Copie de E1 Test' }).parentElement).toHaveStyle({ width: '200%' }))
+  })
+
   it('hides the words set aside, and puts one back', async () => {
     const saved = open(() => new Response(null, { status: 204 }), read('~Zoé Le chat'))
     expect(await screen.findByText(/^1 mot écarté/)).toBeInTheDocument()

@@ -116,3 +116,14 @@ it('frames a photo in the dialog of the form, and sends nothing when it is given
   expect(screen.getByLabelText('Texte dicté')).toHaveValue('Le chat')
   expect(sent).toEqual([])
 })
+
+it('warns that the copies are read again when the kind of the assignment changes', async () => {
+  const sent = open([waiting])
+  await userEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+  const warning = /seront lues à nouveau, comme des maths/
+  expect(screen.queryByText(warning)).not.toBeInTheDocument()
+  await userEvent.selectOptions(screen.getByLabelText('Type'), 'Maths')
+  expect(screen.getByText(warning)).toBeInTheDocument()
+  await userEvent.click(screen.getByRole('button', { name: 'Enregistrer' }))
+  await waitFor(() => expect(sent).toEqual([{ url: '/api/assignments/7', body: expect.objectContaining({ kind: 'Maths' }) }]))
+})

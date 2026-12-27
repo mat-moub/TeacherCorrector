@@ -15,14 +15,13 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
   })
   const set = (change: Partial<typeof form>) => setForm(f => ({ ...f, ...change }))
   const dictation = form.kind === 'Dictation'
-  // The server compares the copies of a saved dictation.
-  const hasReadCopy = existing?.kind === 'Dictation' && [...detail!.copies, ...detail!.unassigned].some(c => c.reading === 'Done' || c.reading === 'Checked')
+  const hasReadCopy = !!detail && [...detail.copies, ...detail.unassigned].some(c => c.reading === 'Done' || c.reading === 'Checked')
   return (
     <FormDialog title={existing ? 'Modifier le devoir' : 'Préparer un devoir'} save={existing ? 'Enregistrer' : 'Créer le devoir'} onClose={onClose}
       onSave={async () => { await onSaved((await api.saveAssignment(form, existing?.id))?.id) }}>
       <Field label="Titre" placeholder="Dictée de la semaine 12" required maxLength={200} value={form.title} onChange={e => set({ title: e.target.value })} />
       <div className="grid gap-5 sm:grid-cols-2">
-        <Select label="Type" value={form.kind} onChange={e => set({ kind: e.target.value as AssignmentKind })}>
+        <Select label="Type" disabled={existing?.isExample} value={form.kind} onChange={e => set({ kind: e.target.value as AssignmentKind })}>
           {Object.entries(kindLabels).map(([kind, label]) => <option key={kind} value={kind}>{label}</option>)}
         </Select>
         <Select label="Classe" disabled={!!existing} value={form.classroomId} onChange={e => set({ classroomId: Number(e.target.value) })}>
@@ -33,8 +32,9 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
         <Field label="Date" type="date" required value={form.givenOn} onChange={e => set({ givenOn: e.target.value })} />
         <Field label="Noté sur" type="number" min={1} max={100} required value={form.maxScore} onChange={e => set({ maxScore: Number(e.target.value) })} />
       </div>
+      {hasReadCopy && form.kind !== existing!.kind && <p className="rounded-md bg-margin-soft px-4 py-3 text-alert">Les copies déjà lues seront lues à nouveau, comme {dictation ? 'des dictées' : 'des maths'}. Cela utilise des crédits, et vos corrections de lecture seront perdues.</p>}
       {dictation
-        ? <ReferenceTextField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canDeduce={hasReadCopy} />
+        ? <ReferenceTextField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canDeduce={hasReadCopy && existing?.kind === 'Dictation'} />
         : <TextArea label="Énoncé et réponses attendues" maxLength={20000} hint="Ils serviront de référence pour la correction. Vous pouvez les compléter plus tard."
             value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />}
     </FormDialog>
