@@ -17,7 +17,7 @@ public static class MathsPartPlaces
     private const double Space = 1;
 
     /// <summary>With less of the room they need between their neighbours, the parts that were not found are placed from the whole line.</summary>
-    private const double MinShareOfRoom = 0.5;
+    private const double MinShareOfRoom = 0.3;
 
     /// <summary>A line higher than this, compared to its width, goes up or down the photo: nothing tells which way.</summary>
     private const double MaxHeight = 2;
@@ -29,7 +29,10 @@ public static class MathsPartPlaces
     {
         var (place, marks) = line;
         if (place.Height > place.Width * MaxHeight) return [.. parts.Select(_ => place)];
-        var expected = Share(parts, place, place.Left, Right(place));
+        var usual = Share(parts, place, place.Left, Right(place));
+
+        // A tick, or the space between two questions, pushes what follows it: the others are looked for between the parts that are sure.
+        var expected = FillHoles(parts, place, usual, Follow(parts, usual, marks, isSure: true));
         return FillHoles(parts, place, expected, Follow(parts, expected, marks));
     }
 
@@ -52,15 +55,17 @@ public static class MathsPartPlaces
 
     private static double Right(WordPlace place) => place.Left + place.Width;
 
-    /// <summary>Gives each part the marks in a row that look the most like it. Null for a part that has none.</summary>
-    private static WordPlace?[] Follow(IReadOnlyList<string> parts, List<WordPlace> expected, IReadOnlyList<SeenMark> marks)
+    /// <summary>Gives each part the marks in a row that look the most like it. Null for a part that has none, or that is misread when only those that are sure are wanted.</summary>
+    private static WordPlace?[] Follow(IReadOnlyList<string> parts, List<WordPlace> expected, IReadOnlyList<SeenMark> marks, bool isSure = false)
     {
         List<List<char>> characters = [.. parts.Select(SeenMark.Characters)];
         var runs = RunAlignment.Find(
             [.. characters.Select(c => c.Count + 1)],
             [.. marks.Select(_ => SeenMark.SkippedCost)],
             (part, run) => SeenMark.Difference(characters[part], Take(run), MisreadCost) + DistanceFrom(expected[part], Length(parts[part]), Take(run)));
-        return [.. runs.Select((run, part) => run.Count == 0 ? null : Frame(characters[part].Count, expected[part], Take(run)))];
+        return [.. runs.Select((run, part) => run.Count == 0 || (isSure && IsMisread(part, run)) ? null : Frame(characters[part].Count, expected[part], WithoutTick(parts[part], Take(run))))];
+
+        bool IsMisread(int part, Run run) => SeenMark.Difference(characters[part], Take(run), MisreadCost) > 0;
 
         List<SeenMark> Take(Run run) => [.. marks.Skip(run.Start).Take(run.Count)];
     }
@@ -71,6 +76,13 @@ public static class MathsPartPlaces
         var frame = SeenMark.Around(marks);
         var distance = Math.Abs(frame.Left + (frame.Width / 2) - expected.Left - (expected.Width / 2)) + Math.Max(0, frame.Width - expected.Width);
         return DistanceCost * distance * length / expected.Width;
+    }
+
+    /// <summary>The teacher's tick after a number is seen as a letter V. A number seen as letters only keeps them.</summary>
+    private static List<SeenMark> WithoutTick(string part, List<SeenMark> marks)
+    {
+        List<SeenMark> digits = [.. marks.Where(mark => !mark.IsLetter)];
+        return MathsText.IsNumber(part) && digits.Count > 0 ? digits : marks;
     }
 
     /// <summary>The frame of the marks. When some of the part was not seen, such as the bottom of a fraction, it is as high as the line.</summary>

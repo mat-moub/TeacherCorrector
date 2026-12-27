@@ -208,7 +208,8 @@ Maths have their own readers, because Document Intelligence loses the fractions 
 - **Document Intelligence** only helps to tell where each number is. Mistral OCR gives the place of a line, or at times of the
   whole page: the line (`Reading/MathsLinePlaces.cs`), then each number and fraction in it (`Reading/MathsPartPlaces.cs`),
   are followed on the digits that Document Intelligence placed. When it does not answer, the numbers share their line by their
-  length. A line that is not found has no frame. The chat model is not asked for places: it gives wrong ones.
+  length. A line that is hardly seen is framed at its height in its block; on a whole page, where nothing tells its height, it
+  has no frame. Neither the chat model nor Azure AI Vision is asked for places: on real copies, they gave worse ones.
 
 A chat model may silently correct a calculation, and Mistral OCR reads some 1 as 7. So only the numbers and the signs are
 compared (`Reading/MathsComparison.cs`): any that differ, or that a single reader saw, are doubtful, and the teacher checks

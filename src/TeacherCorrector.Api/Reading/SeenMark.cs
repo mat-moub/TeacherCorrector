@@ -9,12 +9,17 @@ public sealed record SeenMark(char Character, WordPlace Place)
     /// <summary>A dot or a stroke on paper: too often missed, or seen where there is none.</summary>
     private const string Ignored = "./,;*'’";
 
+    /// <summary>The width of an ignored character, compared to the others.</summary>
+    private const double IgnoredWidth = 0.3;
+
     private enum Kind
     {
         Digit,
         Sign,
         Letter
     }
+
+    public bool IsLetter => KindOf(Character) == Kind.Letter;
 
     public double Middle => Place.Left + (Place.Width / 2);
 
@@ -54,10 +59,12 @@ public sealed record SeenMark(char Character, WordPlace Place)
     private static IEnumerable<SeenMark> Cut(SeenWord word)
     {
         if (word.Place is not { } place) return [];
-        var width = place.Width / word.Text.Length;
-        return word.Text.Select((character, i) => new SeenMark(Simplify(character), place with { Left = place.Left + (i * width), Width = width }))
+        var width = place.Width / word.Text.Sum(WidthOf);
+        return word.Text.Select((character, i) => new SeenMark(Simplify(character), place with { Left = place.Left + (word.Text.Take(i).Sum(WidthOf) * width), Width = WidthOf(character) * width }))
             .Where(mark => !Ignored.Contains(mark.Character));
     }
+
+    private static double WidthOf(char character) => Ignored.Contains(character) ? IgnoredWidth : 1;
 
     private bool IsOn(WordPlace part)
     {
