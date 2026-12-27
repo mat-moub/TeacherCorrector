@@ -27,3 +27,8 @@ export function beside(neighbour: Place, side: 'left' | 'right', width: number):
   if (room < width) return { place: neighbour, isExact: false }
   return { place: { ...neighbour, left: side === 'left' ? neighbour.left - width : right(neighbour), width }, isExact: false }
 }
+
+const percent = (fraction: number) => `${fraction * 100}%`
+
+/** Puts an element over a place of the photo it stands on. */
+export const placeStyle = ({ left, top, width, height }: Place) => ({ left: percent(left), top: percent(top), width: percent(width), height: percent(height) })
