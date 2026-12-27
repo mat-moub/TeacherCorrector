@@ -199,12 +199,16 @@ the pupil's text (name, date, title, teacher's marks) and what name is written o
 cannot correct a mistake. The words it sets aside are neither checked nor graded; the teacher can show them and put them
 back. Without an answer, the whole page is kept.
 
-Maths have their own readers, because Document Intelligence loses the fractions:
+Maths have their own readers, because Document Intelligence loses the fractions and the signs:
 
-- the **chat model** is the main reader: it gives the questions one by one, with their number and their place on the photo,
-  the name written on the copy, and what is not a question (date, instructions, example), which is set aside;
+- the **chat model** is the main reader: it gives the questions one by one, with their number, the name written on the copy,
+  and what is not a question (date, instructions, example), which is set aside;
 - **Mistral OCR** is the second one, without the first one's answer. Each question is looked for anywhere in what it read,
-  since it does not follow the same order.
+  since it does not follow the same order;
+- **Document Intelligence** only helps to tell where each number is. Mistral OCR gives the place of a line, or at times of the
+  whole page: the line (`Reading/MathsLinePlaces.cs`), then each number and fraction in it (`Reading/MathsPartPlaces.cs`),
+  are followed on the digits that Document Intelligence placed. When it does not answer, the numbers share their line by their
+  length. A line that is not found has no frame. The chat model is not asked for places: it gives wrong ones.
 
 A chat model may silently correct a calculation, and Mistral OCR reads some 1 as 7. So only the numbers and the signs are
 compared (`Reading/MathsComparison.cs`): any that differ, or that a single reader saw, are doubtful, and the teacher checks
@@ -222,9 +226,10 @@ A copy sent without its pupil is filed by code, from the name read on it, among 
 The copies can also be sent in the order of the class, as a pile. Pages read before this sorting existed keep all their
 words: delete the page and send it again to have it sorted.
 
-While a word is checked, the photo comes closer to it and highlights it, at the place given by Document Intelligence. A
-word that only Mistral OCR saw has no place: a dashed frame then goes from the word before it to the one after. Pages read
-before places were kept show the photo alone; to have them, delete the page and send it again. The mistake chosen while
+While a word is checked, the photo comes closer to it and highlights it, at the place given by Document Intelligence. In a
+dictation, a word that only Mistral OCR saw has no place; in maths, a number that it did not see has none: a dashed frame then goes from the word before it to the one after. Pages read
+before places were kept show the photo alone; to have them, delete the page and send it again; the same goes for the pages of
+maths read when a number was framed with its whole line. The mistake chosen while
 grading is shown in the same way, on the photo of its page; a forgotten word is framed between its neighbours.
 
 A wrong photo is changed or deleted from the photo itself, while checking or grading, or from the page of the assignment. The

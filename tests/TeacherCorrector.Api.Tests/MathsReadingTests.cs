@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using TeacherCorrector.Api.Credits;
 using TeacherCorrector.Api.Foundry;
@@ -142,16 +143,15 @@ public sealed class MathsReadingTests
     }
 
     [Fact]
-    public async Task ChatModel_Answer_GivesTheQuestions_AndTheirPlace()
+    public async Task ChatModel_Answer_GivesTheQuestions()
     {
         var page = await ReadAsync("""
             {"firstName":"Zoé","lastName":null,"lines":[
-              {"kind":"Example","label":"","text":"ex : 8/4 = 2","left":0,"top":0,"right":0,"bottom":0},
-              {"kind":"Question","label":"1 a.","text":"3 + 4\n= 7","left":100,"top":200,"right":500,"bottom":250}]}
+              {"kind":"Example","label":"","text":"ex : 8/4 = 2"},
+              {"kind":"Question","label":"1 a.","text":"3 + 4\n= 7"}]}
             """);
         Assert.Equal(new("Zoé", ""), page.Name);
-        var place = new WordPlace(0.088, 0.188, 0.424, 0.074);
-        Assert.Equal([new("", "ex : 8/4 = 2", false), new("1a", "3 + 4", true, place), new("1a", "= 7", true, place)], page.Lines);
+        Assert.Equal([new("", "ex : 8/4 = 2", false), new("1a", "3 + 4", true), new("1a", "= 7", true)], page.Lines);
     }
 
     /// <summary>A question written in a frame was once taken for an instruction.</summary>
@@ -160,8 +160,8 @@ public sealed class MathsReadingTests
     {
         var page = await ReadAsync("""
             {"firstName":null,"lastName":null,"lines":[
-              {"kind":"Around","label":"","text":"C 3 + 1/5","left":0,"top":0,"right":0,"bottom":0},
-              {"kind":"Around","label":"","text":"Mardi 12 janvier 2027","left":0,"top":0,"right":0,"bottom":0}]}
+              {"kind":"Around","label":"","text":"C 3 + 1/5"},
+              {"kind":"Around","label":"","text":"Mardi 12 janvier 2027"}]}
             """);
         Assert.Equal([true, false], page.Lines.Select(l => l.IsQuestion));
     }
@@ -169,10 +169,51 @@ public sealed class MathsReadingTests
     [Fact]
     public async Task MathsOcrReader_KeepsSignsAndFractions()
     {
-        using var azure = new FakeAzure("""{"pages":[{"markdown":"# Maths\n\na. $$\\frac{12}{4} = 3$$ ✓\n\n---"}]}""");
-        using var http = azure.Client();
-        var lines = await new MathsOcrReader(new(http, FoundryOptions(), Meter())).ReadAsync(Photo, CancellationToken.None);
+        var lines = await ReadOcrAsync("""{"pages":[{"markdown":"# Maths\n\na. $$\\frac{12}{4} = 3$$ ✓\n\n---"}]}""", new FakeReader());
         Assert.Equal(["Maths", "a 12/4 = 3"], lines.Take(2).Select(l => string.Join(' ', l.Select(w => w.Text))));
+    }
+
+    [Fact]
+    public async Task MathsOcrReader_PlacesEachNumber_OnTheLineOfItsBlock()
+    {
+        var lines = await ReadOcrAsync(OneLine, new FakeReader());
+        var line = Assert.Single(lines);
+        Assert.Equal(["3", "+", "4", "=", "7"], line.Select(w => w.Text));
+        Assert.Equal([0.1, 0.2, 0.3, 0.4, 0.5], line.Select(w => w.Place!.Left));
+        Assert.All(line, w => Assert.Equal((0.1, 0.2, 0.05), (w.Place!.Width, w.Place.Top, w.Place.Height)));
+    }
+
+    /// <summary>The places of Mistral are those of the photo as it is stored, not as the teacher sees it.</summary>
+    [Fact]
+    public async Task MathsOcrReader_PhotoStoredSideways_IsPlacedAsItIsShown()
+    {
+        const string Sideways = """
+            {"pages":[{"markdown":"7","dimensions":{"width":2000,"height":1000},"blocks":[
+              {"content":"7","top_left_x":400,"top_left_y":700,"bottom_right_x":500,"bottom_right_y":900}]}]}
+            """;
+        var photo = new PagePhoto(() => new MemoryStream(ReaderTests.Jpeg(6, (2000, 1000))), "image/jpeg");
+        var lines = await ReadOcrAsync(Sideways, new FakeReader(), photo);
+        Assert.Equal(new WordPlace(0.1, 0.2, 0.2, 0.05), Assert.Single(Assert.Single(lines)).Place);
+    }
+
+    [Fact]
+    public async Task MathsOcrReader_WithoutTheWordsOfTheOtherReader_StillReads()
+    {
+        var lines = await ReadOcrAsync(OneLine, new FakeReader { Failure = new HttpRequestException("over the quota") });
+        Assert.All(Assert.Single(lines), w => Assert.NotNull(w.Place));
+    }
+
+    private const string OneLine = """
+        {"pages":[{"markdown":"3 + 4 = 7","dimensions":{"width":1000,"height":2000},"blocks":[
+          {"content":"3 + 4 = 7","top_left_x":100,"top_left_y":400,"bottom_right_x":600,"bottom_right_y":500}]}]}
+        """;
+
+    private static async Task<IReadOnlyList<IReadOnlyList<SeenWord>>> ReadOcrAsync(string answer, IPageReader wordFinder, PagePhoto? photo = null)
+    {
+        using var azure = new FakeAzure(answer);
+        using var http = azure.Client();
+        var reader = new MathsOcrReader(new(http, FoundryOptions(), Meter()), wordFinder, NullLogger<MathsOcrReader>.Instance);
+        return await reader.ReadAsync(photo ?? Photo, CancellationToken.None);
     }
 
     private static async Task<MathsPage> ReadAsync(string answer)

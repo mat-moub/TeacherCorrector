@@ -50,7 +50,7 @@ public static class MathsComparison
         return lines;
     }
 
-    private static double ShareOfDoubts(ComparedLine line) => line.Parts.Count == 0 ? 1 : line.Parts.Average(p => Judge(p, null) is { IsDoubtful: true } ? 1 : 0);
+    private static double ShareOfDoubts(ComparedLine line) => line.Parts.Count == 0 ? 1 : line.Parts.Average(p => Judge(p) is { IsDoubtful: true } ? 1 : 0);
 
     /// <summary>Pairs a line with the part of the second reading that is the closest to it, among those that answer no line yet.</summary>
     private static ComparedLine Find(MathsLine line, List<LineWord> seen, ComparedLine?[] owners)
@@ -62,7 +62,7 @@ public static class MathsComparison
         var numbers = parts.Count(MathsText.IsNumber);
         var found = pairs.Count(p => p is { Main: { } m, Second: { } s } && MathsText.IsNumber(parts[m]) && MathsText.IsSame(parts[m], seen[s].Seen.Text));
         if (found < numbers * MinShareFound) pairs = [.. parts.Select((_, m) => ((int?)m, (int?)null))];
-        return new(line, [.. pairs.Select(p => new ComparedPart(p.Main is { } m ? parts[m] : null, p.Second is { } s ? seen[s].Seen.Text : null, p.Second))]);
+        return new(line, [.. pairs.Select(p => new ComparedPart(p.Main is { } m ? parts[m] : null, p.Second is { } s ? seen[s].Seen : null, p.Second))]);
     }
 
     private static double PairCost(string main, string second, double shareBefore)
@@ -89,13 +89,13 @@ public static class MathsComparison
 
         void AddRun(int start, int end)
         {
-            List<ComparedPart> missed = [.. Enumerable.Range(start, end - start).Select(s => new ComparedPart(null, seen[s].Seen.Text, s))];
-            if (!missed.Exists(p => MathsText.IsNumber(p.Second!))) return;
+            List<ComparedPart> missed = [.. Enumerable.Range(start, end - start).Select(s => new ComparedPart(null, seen[s].Seen, s))];
+            if (!missed.Exists(p => MathsText.IsNumber(p.Second!.Text))) return;
             var before = start > 0 && seen[start - 1].Line == seen[start].Line ? owners[start - 1] : null;
             var after = end < seen.Count && seen[end].Line == seen[start].Line ? owners[end] : null;
             if (before is not null) before.Parts.AddRange(missed);
             else if (after is not null) after.Parts.InsertRange(0, missed);
-            else if (missed.Exists(p => p.Second == "=")) InsertAfterPrevious(new(null, missed), start);
+            else if (missed.Exists(p => p.Second!.Text == "=")) InsertAfterPrevious(new(null, missed), start);
         }
 
         // Where the second reader saw it: after the line that owns the nearest part before it.
@@ -111,15 +111,15 @@ public static class MathsComparison
     private static List<ReadWord> ToWords(ComparedLine line, string? formerLabel)
     {
         var isSetAside = line.Line is { IsQuestion: false };
-        var words = line.Parts.Select(part => Judge(part, line.Line?.Place)).OfType<ReadWord>().Select(w => isSetAside ? w with { IsSetAside = true } : w).ToList();
-        if (words.Count > 0 && line.Line is { IsQuestion: true, Label: { Length: > 0 } label } && label != formerLabel) words.Insert(0, new(MathsLabel.Format(label), null, false, Place: line.Line.Place));
+        var words = line.Parts.Select(Judge).OfType<ReadWord>().Select(w => isSetAside ? w with { IsSetAside = true } : w).ToList();
+        if (words.Count > 0 && line.Line is { IsQuestion: true, Label: { Length: > 0 } label } && label != formerLabel) words.Insert(0, new(MathsLabel.Format(label), null, false));
         return words;
     }
 
     /// <summary>Null for a word that only the second reader saw: often a mark of the teacher, and never a part of the result.</summary>
-    private static ReadWord? Judge(ComparedPart part, WordPlace? place)
+    private static ReadWord? Judge(ComparedPart part)
     {
-        var (main, second, _) = part;
+        var (main, second, place) = (part.Main, part.Second?.Text, part.Second?.Place);
         if (main is null) return IsWord(second!) ? null : new(second!, null, true, Place: place);
         var isSure = IsWord(main) || (second is not null && MathsText.IsSame(main, second));
         return new(main, isSure ? null : second, !isSure, Place: place);
@@ -128,8 +128,10 @@ public static class MathsComparison
     private static bool IsWord(string part) => !MathsText.IsNumber(part) && !MathsText.IsSign(part);
 
     /// <summary>A part of a line as each reader saw it, null for the one that missed it.</summary>
+    /// <param name="Main">What the main reader read, which does not tell where.</param>
+    /// <param name="Second">What the second reader saw. Its place is that of the part.</param>
     /// <param name="Position">Where the second reader saw it, counted through the page.</param>
-    private sealed record ComparedPart(string? Main, string? Second, int? Position);
+    private sealed record ComparedPart(string? Main, SeenWord? Second, int? Position);
 
     /// <param name="Line">Null for a line that only the second reader saw.</param>
     private sealed record ComparedLine(MathsLine? Line, List<ComparedPart> Parts);

@@ -35,10 +35,13 @@ public static class LineAssembler
         var joined = new List<SeenWord>();
         foreach (var word in words)
         {
-            if (joined.Count > 0 && word.Text.All(ClosingPunctuation.Contains)) joined[^1] = joined[^1] with { Text = joined[^1].Text + word.Text };
+            if (joined.Count > 0 && word.Text.All(ClosingPunctuation.Contains)) joined[^1] = Join(joined[^1], word);
             else joined.Add(word);
         }
 
         return joined;
     }
+
+    private static SeenWord Join(SeenWord word, SeenWord punctuation) =>
+        new(word.Text + punctuation.Text, punctuation.Place is { } place ? word.Place?.Union(place) : word.Place);
 }
