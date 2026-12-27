@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import type { Assignment, DictationResults as Results } from '../api'
+import type { Assignment, AssignmentResults as Results } from '../api'
 import { MistakeKinds } from '../components/charts'
 import { formatScore } from '../format'
 import { ApprovedScores } from './ApprovedScores'
@@ -7,8 +7,8 @@ import { ApprovedScores } from './ApprovedScores'
 /** More would push the copies, which are the work to do, off the screen of a phone. */
 const MAIN_KINDS = 3
 
-/** What the scores approved so far say about a dictation. It fills up as the teacher approves them. */
-export function DictationResults({ assignment, results }: { assignment: Assignment; results: Results }) {
+/** What the scores approved so far say about an assignment. It fills up as the teacher approves them. */
+export function AssignmentResults({ assignment, results }: { assignment: Assignment; results: Results }) {
   const [showsAll, setShowsAll] = useState(false)
   const { average, copies, mistakes } = results
   return (
@@ -22,7 +22,7 @@ export function DictationResults({ assignment, results }: { assignment: Assignme
           </p>
           <ApprovedScores approved={copies} received={assignment.received} />
         </div>
-        <div>
+        {assignment.kind === 'Dictation' && <div>
           <h3 className="mb-3">Erreurs les plus fréquentes</h3>
           {mistakes.length > 0 ? <MistakeKinds mistakes={showsAll ? mistakes : mistakes.slice(0, MAIN_KINDS)} /> : <p>Aucune erreur classée.</p>}
           {mistakes.length > MAIN_KINDS && (
@@ -30,7 +30,7 @@ export function DictationResults({ assignment, results }: { assignment: Assignme
               {showsAll ? 'Voir moins' : `Voir les ${mistakes.length} types d’erreurs`}
             </button>
           )}
-        </div>
+        </div>}
       </div>
     </section>
   )

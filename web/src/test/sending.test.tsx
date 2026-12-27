@@ -69,7 +69,7 @@ describe('the application', () => {
       return json({ assignment, referenceText: '', copies: [
         { copyId: null, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: null, reading: null, score: null, pageIds: sent.length ? [1] : [] },
         { copyId: null, studentId: 2, firstName: 'Adam', lastName: 'Petit', status: null, reading: null, score: null, pageIds: [] },
-      ], unassigned: [] })
+      ], unassigned: [], areStarsOptional: false, questions: [] })
     }))
     render(<MemoryRouter initialEntries={['/envoi?devoir=7']}><App /></MemoryRouter>)
     await userEvent.selectOptions(await screen.findByLabelText('Ranger les copies'), 'order')
@@ -91,7 +91,7 @@ describe('the application', () => {
       }
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
       if (url === '/api/assignments') return json([assignment])
-      return json({ assignment, referenceText: '', copies: [], unassigned: [] })
+      return json({ assignment, referenceText: '', copies: [], unassigned: [], areStarsOptional: false, questions: [] })
     }))
     render(<MemoryRouter initialEntries={['/envoi?devoir=7']}><App /></MemoryRouter>)
     await userEvent.selectOptions(await screen.findByLabelText('Pages par copie'), '3')
@@ -114,7 +114,7 @@ describe('the progress of a sending', () => {
       if (init.method === 'POST') return new Promise<Response>(resolve => { answer = resolve })
       if (url === '/api/session') return json({ id: 'u', firstName: 'Anne', lastName: 'Martin', email: 'anne@ecole.test', isAdministrator: false })
       if (url === '/api/assignments') return json([assignment])
-      return json({ assignment, referenceText: '', copies: [], unassigned: [] })
+      return json({ assignment, referenceText: '', copies: [], unassigned: [], areStarsOptional: false, questions: [] })
     }))
     render(<MemoryRouter initialEntries={['/envoi?devoir=7']}><App /></MemoryRouter>)
     await userEvent.upload(await screen.findByLabelText('Photos des copies'), [photo('a').file])

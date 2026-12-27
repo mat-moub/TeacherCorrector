@@ -9,11 +9,11 @@ public sealed record DictationAverageDto(int AssignmentId, string Title, DateOnl
 
 public sealed record MistakeCountDto(MistakeCategory Category, int Count);
 
-/// <summary>What the scores approved so far say about one dictation.</summary>
-/// <param name="Average">On the scale of the dictation, like the scores beside it.</param>
+/// <summary>What the scores approved so far say about one assignment.</summary>
+/// <param name="Average">On the scale of the assignment, like the scores beside it.</param>
 /// <param name="Copies">The approved scores it rests on.</param>
-/// <param name="Mistakes">The counted ones by kind, the most frequent first.</param>
-public sealed record DictationResultsDto(decimal Average, int Copies, IReadOnlyList<MistakeCountDto> Mistakes);
+/// <param name="Mistakes">The counted ones by kind, the most frequent first. Empty in maths.</param>
+public sealed record AssignmentResultsDto(decimal Average, int Copies, IReadOnlyList<MistakeCountDto> Mistakes);
 
 /// <summary>A pupil in the last dictations graded. Scores are out of 20.</summary>
 /// <param name="Latest">Their score in the last one. Null without an approved score there.</param>
@@ -23,6 +23,6 @@ public sealed record StudentResultDto(int Id, string FirstName, string LastName,
 /// <summary>What the approved scores say about a class.</summary>
 /// <param name="GradedDictations">Those with at least one approved score, since the beginning.</param>
 /// <param name="Dictations">The last of them, the oldest first. The mistakes and the results of the pupils come from these.</param>
-/// <param name="Mistakes">The counted ones by kind, the most frequent first.</param>
+/// <param name="Mistakes">The counted ones by kind, the most frequent first. Empty in maths.</param>
 public sealed record ClassDashboardDto(ClassroomDto Classroom, int GradedDictations, IReadOnlyList<DictationAverageDto> Dictations,
     IReadOnlyList<MistakeCountDto> Mistakes, IReadOnlyList<StudentResultDto> Students);

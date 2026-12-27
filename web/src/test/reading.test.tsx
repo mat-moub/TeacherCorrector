@@ -25,7 +25,7 @@ it('follows the reading of a copy, cancels it and asks for it again', async () =
       reading = 'Done'
       return new Response(null, { status: 202 })
     }
-    return json({ assignment, referenceText: '', copies: [{ copyId: 5, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: 'Received', reading, score: null, pageIds: [3] }], unassigned: [] })
+    return json({ assignment, referenceText: '', copies: [{ copyId: 5, studentId: 1, firstName: 'Zoé', lastName: 'Bernard', status: 'Received', reading, score: null, pageIds: [3] }], unassigned: [], areStarsOptional: false, questions: [] })
   }))
   render(<MemoryRouter initialEntries={['/devoirs/7']}><App /></MemoryRouter>)
   await act(() => vi.advanceTimersByTimeAsync(100))

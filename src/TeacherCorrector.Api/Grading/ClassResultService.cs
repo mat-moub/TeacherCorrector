@@ -20,13 +20,15 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
             .SelectMany(classroom => Recent(classroom).Select(dictation => (classroom.Key, Average: ToAverage(dictation))))
             .ToLookup(a => a.Key, a => a.Average);
 
-    /// <summary>What the scores approved so far say about a dictation. Null until a first one is.</summary>
-    public async Task<DictationResultsDto?> OfDictationAsync(Assignment assignment, CancellationToken ct)
+    /// <summary>What the scores approved so far say about an assignment. Null until a first one is.</summary>
+    public async Task<AssignmentResultsDto?> OfAssignmentAsync(Assignment assignment, CancellationToken ct)
     {
-        var copies = await Approved.Where(s => s.AssignmentId == assignment.Id).Select(s => new { s.Id, s.Grading!.Points, s.Grading.Length }).ToListAsync(ct);
-        if (Average(copies.Select(c => DictationScore.Score(c.Points, c.Length, assignment.MaxScore))) is not { } average) return null;
-        var mistakes = await MistakesAsync([.. copies.Select(c => c.Id)], ct);
-        return new(average, copies.Count, CountByKind(mistakes.SelectMany(m => m)));
+        var gradings = await access.Submissions.Where(s => s.AssignmentId == assignment.Id && s.StudentId != null && s.Grading!.IsApproved)
+            .Select(s => new { s.Id, s.Grading!.Points, s.Grading.Length, s.Grading.HasCareBonus }).ToListAsync(ct);
+        if (Average(gradings.Select(g => CopyGradings.Score(assignment, g.Points, g.Length, g.HasCareBonus))) is not { } average) return null;
+        if (assignment.Kind == AssignmentKind.Maths) return new(average, gradings.Count, []);
+        var mistakes = await MistakesAsync([.. gradings.Select(g => g.Id)], ct);
+        return new(average, gradings.Count, CountByKind(mistakes.SelectMany(m => m)));
     }
 
     public async Task<ClassDashboardDto> DashboardAsync(int classroomId, CancellationToken ct)
@@ -60,9 +62,9 @@ public sealed class ClassResultService(AppDbContext db, SchoolAccess access)
     /// <summary>The kinds of the counted mistakes of each copy. Those whose kind nobody told are left out.</summary>
     private async Task<ILookup<int, MistakeCategory>> MistakesAsync(IReadOnlyCollection<int> submissionIds, CancellationToken ct)
     {
-        var gradings = await db.CopyGradings.Where(g => submissionIds.Contains(g.SubmissionId)).Select(g => new { g.SubmissionId, g.Dictation, g.Length }).ToListAsync(ct);
+        var gradings = await db.CopyGradings.Where(g => submissionIds.Contains(g.SubmissionId)).Select(g => new { g.SubmissionId, g.Details, g.Length }).ToListAsync(ct);
         return gradings
-            .SelectMany(g => DictationScore.Counted(ComparedDictation.Parse(g.Dictation).Words, g.Length).Select(m => (g.SubmissionId, m.Category)))
+            .SelectMany(g => DictationScore.Counted(ComparedDictation.Parse(g.Details).Words, g.Length).Select(m => (g.SubmissionId, m.Category)))
             .Where(m => m.Category is not null).ToLookup(m => m.SubmissionId, m => m.Category!.Value);
     }
 

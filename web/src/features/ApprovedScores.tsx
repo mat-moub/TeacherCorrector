@@ -2,7 +2,7 @@ import type { ReactNode } from 'react'
 import { ShareBar } from '../components/ui'
 import { count } from '../format'
 
-/** How far the grading of a dictation is, in words and as a bar. `children` sits at the end of the words. */
+/** How far the grading of an assignment is, in words and as a bar. `children` sits at the end of the words. */
 export function ApprovedScores({ approved, received, children }: { approved: number; received: number; children?: ReactNode }) {
   return (
     <div>

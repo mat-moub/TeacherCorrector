@@ -1,0 +1,43 @@
+using System.Text.Json;
+
+namespace TeacherCorrector.Api.Grading;
+
+/// <summary>What the comparison of an answer with the expected one found.</summary>
+public enum AnswerFinding
+{
+    /// <summary>The expected answer, and every step is right.</summary>
+    Expected,
+
+    /// <summary>Another result.</summary>
+    OtherResult,
+
+    /// <summary>The question was copied without an answer.</summary>
+    NoAnswer,
+
+    /// <summary>Nothing on the copy answers the question.</summary>
+    NotFound,
+
+    /// <summary>Worth the expected answer, but written otherwise: 3 + 1/4 for 13/4.</summary>
+    OtherForm,
+
+    /// <summary>The expected answer, but a step before it or a check after it is wrong.</summary>
+    WrongStep,
+
+    /// <summary>What is written cannot be computed.</summary>
+    Unclear
+}
+
+/// <summary>A question of the assignment next to what the pupil wrote.</summary>
+/// <param name="Written">The lines of the copy that answer it. Null when there is none.</param>
+/// <param name="IsRight">Null while it takes the teacher to decide.</param>
+/// <param name="Spot">Null when nothing was written.</param>
+public sealed record GradedQuestion(string Label, bool IsStarred, bool IsOptional, string Expected, string? Written, AnswerFinding Finding, bool? IsRight, WordSpot? Spot);
+
+/// <param name="Outside">The lines of the copy that answer no question.</param>
+public sealed record GradedMaths(IReadOnlyList<GradedQuestion> Questions, IReadOnlyList<string> Outside)
+{
+    /// <summary>Reads what <see cref="Format"/> wrote in the database.</summary>
+    public static GradedMaths Parse(string maths) => JsonSerializer.Deserialize<GradedMaths>(maths)!;
+
+    public string Format() => JsonSerializer.Serialize(this);
+}

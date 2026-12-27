@@ -25,12 +25,13 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         var submissions = await db.Submissions.Include(s => s.Pages).Where(s => s.AssignmentId == id).OrderBy(s => s.Id).ToListAsync(ct);
         var received = submissions.Where(s => s.StudentId is not null).ToDictionary(s => s.StudentId!.Value);
         var scores = await db.CopyGradings.Where(g => g.Submission!.AssignmentId == id && g.Submission.StudentId != null)
-            .Select(g => new { StudentId = g.Submission!.StudentId!.Value, g.Points, g.Length, g.IsApproved })
-            .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(DictationScore.Score(g.Points, g.Length, assignment.MaxScore), g.IsApproved), ct);
+            .Select(g => new { StudentId = g.Submission!.StudentId!.Value, g.Points, g.Length, g.HasCareBonus, g.IsApproved })
+            .ToDictionaryAsync(g => g.StudentId, g => new CopyScore(CopyGradings.Score(assignment, g.Points, g.Length, g.HasCareBonus), g.IsApproved), ct);
         var withoutCopy = students.Where(s => !received.ContainsKey(s.Id)).ToList();
         return new(summary, assignment.ReferenceText, [.. students.Select(s => ToCopy(s, received.GetValueOrDefault(s.Id), scores.GetValueOrDefault(s.Id)))],
             [.. submissions.Where(s => s.StudentId is null).Select(s => ToUnassigned(s, withoutCopy))],
-            await results.OfDictationAsync(assignment, ct), await IsReadingPausedAsync(assignment, submissions, ct));
+            await results.OfAssignmentAsync(assignment, ct), await IsReadingPausedAsync(assignment, submissions, ct),
+            assignment.AreStarsOptional, assignment.Kind == AssignmentKind.Maths ? ListQuestions(assignment) : []);
     }
 
     public async Task<int> CreateAsync(AssignmentRequest request, CancellationToken ct)
@@ -48,14 +49,14 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         async () =>
         {
             var assignment = await access.AssignmentAsync(id, ct);
-            var (kind, referenceText, maxScore) = (assignment.Kind, assignment.ReferenceText, assignment.MaxScore);
+            var (kind, reference, maxScore) = (assignment.Kind, Reference(assignment), assignment.MaxScore);
 
             // The copies of the example were never read: their text comes with them.
             if (request.Kind != kind) await access.OwnClassroomAsync(assignment.ClassroomId, ct);
             Apply(assignment, request);
 
-            // The copies were compared with another text.
-            if (assignment.Kind != kind || assignment.ReferenceText != referenceText)
+            // The copies were compared with something else.
+            if (assignment.Kind != kind || Reference(assignment) != reference)
                 await gradings.RemoveAsync(g => g.Submission!.AssignmentId == id, ct);
             else if (assignment.MaxScore != maxScore)
                 await gradings.CheckAsync(g => g.Submission!.AssignmentId == id, ct);
@@ -79,6 +80,12 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         return (await credits.BalanceAsync(teacherId, ct)).Remaining == 0;
     }
 
+    /// <summary>What the copies are compared with.</summary>
+    private static (string Text, bool AreStarsOptional) Reference(Assignment assignment) => (assignment.ReferenceText, assignment.AreStarsOptional);
+
+    private static List<QuestionDto> ListQuestions(Assignment assignment) =>
+        [.. AnswerKey.Parse(assignment.ReferenceText).Select(q => new QuestionDto(q.Label, q.IsStarred, q.IsDoubtful))];
+
     private static void Apply(Assignment assignment, AssignmentRequest request)
     {
         assignment.Title = request.Title.Trim();
@@ -86,6 +93,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
         assignment.GivenOn = request.GivenOn;
         assignment.ReferenceText = request.ReferenceText?.Trim() ?? string.Empty;
         assignment.MaxScore = request.MaxScore;
+        assignment.AreStarsOptional = request.AreStarsOptional && request.Kind == AssignmentKind.Maths;
     }
 
     private CopyDto ToCopy(Student student, Submission? submission, CopyScore? score)

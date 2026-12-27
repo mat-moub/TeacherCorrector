@@ -6,8 +6,8 @@ Helps primary school teachers grade their pupils' copies.
 students and assignments, then send the photographed copies. They are read in the background and filed under the pupil
 whose name they carry, then you check what was read next to the photo, one doubtful word or number after the other. Dictations are then
 graded: you adjust the mistakes found, the score follows, and you approve it. The pages of a dictation and of a class
-show what the scores approved so far say about it. A dictation can also be tried without an account. Copies of maths are
-read and checked, but grading them is not built yet.
+show what the scores approved so far say about it. A dictation can also be tried without an account. Copies of maths
+are graded question by question against the expected answers.
 
 ## Layout
 
@@ -266,6 +266,31 @@ score, and a mistake that does not count, say nothing yet.
 Chat models were tried and rejected for reading the dictations: they silently correct the mistakes. The result is deleted from
 Document Intelligence as soon as it is read. WebP copies cannot be read. Deploy the models as **Data Zone
 Standard**, so that pupils' copies are processed in the European Union.
+
+## Grading maths
+
+The teacher types the expected answers in the assignment, one question per line; the other lines are the wording:
+
+```
+2a) 18/3 = 6
+2d) 17/5 = 3 u + 2/5
+3c*) 3 + 1/4 = 13/4
+```
+
+A star marks a question that the teacher can make optional for the whole assignment: it then counts neither for nor
+against the pupil. The page of the assignment lists the questions it understood, and points out an answer that is not worth
+its own calculation.
+
+No AI takes part in it, so it spends no credit. Each answer is found by the calculation the pupil copied, then by its label
+(`Grading/MathsGrader.cs`), and compared with exact fractions (`Grading/MathsAnswer.cs`):
+
+- the expected answer, with every step right: right;
+- another result, no answer, or nothing on the copy: wrong;
+- the right value written otherwise, a wrong step beside the right answer, or a line that cannot be computed: the teacher
+  decides, and the score cannot be approved before that.
+
+One point of the score is for the care, given by the teacher; the questions share the others equally. The results of a class
+over several assignments still come from the dictations alone.
 
 ## Guides and example
 

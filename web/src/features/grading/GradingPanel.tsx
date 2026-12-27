@@ -1,15 +1,16 @@
-import { ArrowClockwise, ArrowCounterClockwise, Check, Eye, HourglassMedium, LockOpen, SealCheck, X } from '@phosphor-icons/react'
+import { ArrowClockwise, Eye, X } from '@phosphor-icons/react'
 import { useState } from 'react'
 import type { Grading } from '../../api'
-import { FormDialog } from '../../components/dialogs'
 import { Field } from '../../components/fields'
-import { Button, ErrorNote, Extra, ToolButton, Working } from '../../components/ui'
-import { count, formatScore } from '../../format'
+import { Button, ErrorNote, ToolButton, Working } from '../../components/ui'
+import { count } from '../../format'
 import { WordEditor } from '../checking/WordEditor'
 import { CheckField } from './CheckField'
 import type { PageSpot } from './findSpot'
 import { GradedText } from './GradedText'
+import { GradingActions } from './GradingActions'
 import { MistakeEditor } from './MistakeEditor'
+import { ScoreHead } from './ScoreHead'
 import { uncertainWords } from './uncertainWords'
 import { useChosenWord } from './useChosenWord'
 import { useGrading } from './useGrading'
@@ -31,26 +32,14 @@ interface Props {
 export function GradingPanel({ assignmentId, studentId, proposed, onLook, onApproved, onReopened, onRestart }: Props) {
   const { grading, classifying, hasUnknown, error, rewriteWord, changeMistake, changeLength, changeCare, approve, reopen, retryCategories } = useGrading(assignmentId, studentId, proposed)
   const { selected, isRereading, rewriting, select, reread, rereadUncertain, stopRereading, settle } = useChosenWord(grading.words, rewriteWord, onLook)
-  const [busy, setBusy] = useState(false)
-  const [restarting, setRestarting] = useState(false)
   const locked = grading.isApproved
-  const finish = async () => {
-    setBusy(true)
-    if (await approve()) await onApproved()
-    setBusy(false)
-  }
-  const openAgain = async () => { if (await reopen()) await onReopened() }
   const uncertain = uncertainWords(grading.words).length
   const word = selected === undefined ? undefined : grading.words[selected]
   const forgotten = grading.words.filter(w => w.isWithinLength && w.mistake?.category === 'Missing').length
   return (
     // While a word is being corrected, the others may move: nothing else can be changed.
     <div inert={rewriting}>
-      <div className="mb-4 border-b border-violet pb-3">
-        <div className="flex flex-wrap items-center justify-between gap-x-4">
-          <p aria-live="polite"><b className="font-school text-3xl">{formatScore(grading.score)} / {grading.maxScore}</b> <span className="text-lg text-pencil">({grading.percent} %)</span></p>
-          <p className={`flex items-center gap-1.5 font-semibold ${locked ? 'text-done' : 'text-pencil'}`}>{locked ? <><SealCheck size={22} aria-hidden />Note validée</> : <><HourglassMedium size={20} aria-hidden />À valider</>}</p>
-        </div>
+      <ScoreHead grading={grading} aside={<> <span className="text-lg text-pencil">({grading.percent} %)</span></>}>
         <p className="mt-1">{count(grading.length, 'mot')}, {count(grading.countedMistakes, 'erreur comptée', 'erreurs comptées')}{grading.hasCareBonus ? ', +1 pour le soin' : ''}</p>
         {forgotten > 0 && <p className="mt-1 font-semibold text-alert">{count(forgotten, 'mot oublié', 'mots oubliés')}</p>}
         {uncertain > 0 && !locked && (
@@ -59,7 +48,7 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
             <Button aria-label="Revoir les mots incertains" onClick={rereadUncertain}><Eye size={20} aria-hidden />Revoir</Button>
           </div>
         )}
-      </div>
+      </ScoreHead>
       <ErrorNote>{error}</ErrorNote>
       {classifying && <output className="mb-3 block text-pencil"><Working>Recherche du type des erreurs…{locked ? '' : ' Vous pouvez déjà corriger.'}</Working></output>}
       {!classifying && hasUnknown && (
@@ -81,17 +70,8 @@ export function GradingPanel({ assignmentId, studentId, proposed, onLook, onAppr
         <LengthField key={grading.length} length={grading.length} max={grading.textWords} disabled={locked} onChange={changeLength} />
         <CheckField label="+1 pour le soin" checked={grading.hasCareBonus} disabled={locked} onChange={changeCare} />
       </div>
-      <div className="mt-4 flex flex-wrap gap-2">
-        {locked
-          ? <Button onClick={() => void openAgain()}><LockOpen size={20} aria-hidden />Modifier la note</Button>
-          : <Button tone="primary" className="max-sm:w-full" busy={busy} onClick={() => void finish()}><Check size={20} weight="bold" aria-hidden /><span>Valider <Extra>la note</Extra></span></Button>}
-        {!locked && <Button className="max-sm:w-full" disabled={busy} onClick={() => setRestarting(true)}><ArrowCounterClockwise size={20} aria-hidden />Recommencer la correction</Button>}
-      </div>
-      {restarting && (
-        <FormDialog title="Recommencer la correction ?" save="Recommencer" saveIcon={ArrowCounterClockwise} onSave={onRestart} onClose={() => setRestarting(false)}>
-          <p className="text-pencil">Vos choix sur les erreurs, le nombre de mots et le soin seront oubliés, et la correction proposée à nouveau. Le texte de la copie ne change pas.</p>
-        </FormDialog>
-      )}
+      <GradingActions isApproved={locked} approve={approve} reopen={reopen} onApproved={onApproved} onReopened={onReopened} onRestart={onRestart}
+        restartNote="Vos choix sur les erreurs, le nombre de mots et le soin seront oubliés, et la correction proposée à nouveau. Le texte de la copie ne change pas." />
     </div>
   )
 }

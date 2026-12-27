@@ -2,6 +2,7 @@ import { ArrowLeft, Camera, PencilSimple, Plus, Trash } from '@phosphor-icons/re
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { api, kindLabels, pageUrl } from '../api'
+import type { Question } from '../api'
 import { buttonClass } from '../components/buttonClass'
 import { ConfirmDialog, Dialog } from '../components/dialogs'
 import { PageTurner } from '../components/PageTurner'
@@ -12,7 +13,7 @@ import { AssignmentForm } from './AssignmentForm'
 import { CopyGrade } from './CopyGrade'
 import { CopyReading } from './CopyReading'
 import { useDemo } from './demo/demoContext'
-import { DictationResults } from './DictationResults'
+import { AssignmentResults } from './AssignmentResults'
 import { PageActions } from './PageActions'
 import { PageThumbs } from './PageThumbs'
 import { UnassignedCopies } from './UnassignedCopies'
@@ -26,7 +27,9 @@ export function AssignmentPage() {
   const [viewing, setViewing] = useState<Viewing>()
   useRefresh(data && [...data.copies, ...data.unassigned].some(c => c.reading === 'Pending') || false, reload)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
-  const { assignment, copies, unassigned, referenceText, results, isReadingPaused } = data
+  const { assignment, copies, unassigned, referenceText, results, isReadingPaused, questions, areStarsOptional } = data
+  const maths = assignment.kind === 'Maths'
+  const canGrade = maths ? questions.length > 0 : !!referenceText
   const photographed = assignment.received + unassigned.length
   const sent = [...copies.filter(c => c.pageIds.length > 0), ...unassigned]
   const beingRead = isReadingPaused ? 0 : sent.filter(c => c.reading === 'Pending').length
@@ -58,17 +61,19 @@ export function AssignmentPage() {
         </div>
       )}
       <details className="mb-8 rounded-lg bg-blotter px-5 py-3">
-        <summary className="py-1 font-semibold">{assignment.kind === 'Dictation' ? 'Texte dicté' : 'Énoncé et réponses attendues'}</summary>
+        <summary className="py-1 font-semibold">{maths ? 'Énoncé et réponses attendues' : 'Texte dicté'}</summary>
         <p className="max-w-prose py-2 whitespace-pre-wrap">{referenceText || 'Pas encore renseigné. Choisissez « Modifier » pour l’ajouter.'}</p>
+        {maths && questions.length > 0 && <Questions questions={questions} areStarsOptional={areStarsOptional} />}
       </details>
-      {assignment.kind === 'Dictation' && !referenceText && photographed > 0 && (
+      {questions.some(q => q.isDoubtful) && <p className="mb-8 rounded-md bg-margin-soft px-4 py-3 text-alert">Vérifiez la réponse attendue de {questions.filter(q => q.isDoubtful).map(q => q.label).join(', ')} : elle ne correspond pas au calcul.</p>}
+      {!canGrade && photographed > 0 && (
         <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
-          <p>Il manque le texte dicté pour corriger les copies.</p>
-          <Button onClick={() => setOpen('edit')}><Plus size={20} aria-hidden />Ajouter le texte dicté</Button>
+          <p>{maths ? 'Il manque les réponses attendues' : 'Il manque le texte dicté'} pour corriger les copies.</p>
+          <Button onClick={() => setOpen('edit')}><Plus size={20} aria-hidden />{maths ? 'Ajouter les réponses' : 'Ajouter le texte dicté'}</Button>
         </div>
       )}
       <UnassignedCopies unassigned={unassigned} copies={copies} paused={isReadingPaused} onChanged={reload} onView={(c, page) => setViewing({ copyId: c.copyId, name: 'Copie à attribuer', pageIds: c.pageIds, page })} />
-      {results && <DictationResults assignment={assignment} results={results} />}
+      {results && <AssignmentResults assignment={assignment} results={results} />}
       <div className="mb-4 flex flex-wrap items-end justify-between gap-4">
         <h2 className="text-xl">Copies de la classe</h2>
         <Received received={assignment.received} students={assignment.students} />
@@ -85,7 +90,7 @@ export function AssignmentPage() {
                   <PageThumbs pageIds={c.pageIds} owner={`de ${fullName(c)}`} onView={page => setViewing({ copyId: c.copyId!, name: fullName(c), pageIds: c.pageIds, page })} />
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-2 empty:hidden max-sm:w-full">
                     <CopyReading assignmentId={id} copy={c} paused={isReadingPaused} onChanged={reload} />
-                    {assignment.kind === 'Dictation' && <CopyGrade assignment={assignment} copy={c} />}
+                    <CopyGrade assignment={assignment} copy={c} />
                   </div>
                 </>
               )}
@@ -101,6 +106,16 @@ export function AssignmentPage() {
         </ConfirmDialog>
       )}
     </>
+  )
+}
+
+/** What the application understood of the expected answers. */
+function Questions({ questions, areStarsOptional }: { questions: Question[]; areStarsOptional: boolean }) {
+  return (
+    <p className="border-t border-rule py-2 text-pencil">
+      {count(questions.length, 'question')} à corriger : {questions.map(q => `${q.label}${q.isStarred ? '\u00a0★' : ''}`).join(', ')}.
+      {areStarsOptional && questions.some(q => q.isStarred) && ' Celles avec une étoile sont facultatives.'}
+    </p>
   )
 }
 

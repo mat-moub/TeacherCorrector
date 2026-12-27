@@ -23,7 +23,7 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     {
         var userId = current.Id;
         return access.Assignments.Where(a => a.Classroom!.TeacherId == userId && !a.Classroom.IsExample).OrderByDescending(a => a.GivenOn).ThenByDescending(a => a.Id)
-            .Select(a => new GivenAssignment(a.Id, a.Title, a.Kind, a.GivenOn, a.ReferenceText != "", a.ClassroomId, a.Classroom!.Name, a.Classroom.Students.Count, a.Submissions.Count))
+            .Select(a => new GivenAssignment(a.Id, a.Title, a.GivenOn, a.ReferenceText != "", a.ClassroomId, a.Classroom!.Name, a.Classroom.Students.Count, a.Submissions.Count))
             .ToListAsync(ct);
     }
 
@@ -43,8 +43,8 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
         var tasks = new List<HomeTaskDto>();
         Add(HomeTaskKind.Assign, _ => true, c => c.StudentId is null && c.Reading != ReadingStatus.Pending);
         Add(HomeTaskKind.Check, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Done, opensCopy: _ => true);
-        // Without the dictated text, the page of the assignment asks for it.
-        Add(HomeTaskKind.Grade, a => a.Kind == AssignmentKind.Dictation, c => c.StudentId is not null && c.Reading == ReadingStatus.Checked, opensCopy: a => a.HasText);
+        // Without the dictated text or the expected answers, the page of the assignment asks for it.
+        Add(HomeTaskKind.Grade, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Checked, opensCopy: a => a.HasText);
         Add(HomeTaskKind.Retry, _ => true, c => c.StudentId is not null && c.Reading == ReadingStatus.Failed);
         AddTask(HomeTaskKind.Send, [.. FindLatest(assignments).Where(a => a.Students > a.Copies).Select(a => (a, a.Students - a.Copies, (int?)null))]);
         return tasks;
@@ -77,7 +77,7 @@ public sealed class HomeService(SchoolAccess access, ICurrentUser current, Class
     }
 
     /// <param name="Copies">Those that arrived, their pupil known or not.</param>
-    private sealed record GivenAssignment(int Id, string Title, AssignmentKind Kind, DateOnly GivenOn, bool HasText, int ClassroomId, string ClassroomName, int Students, int Copies);
+    private sealed record GivenAssignment(int Id, string Title, DateOnly GivenOn, bool HasText, int ClassroomId, string ClassroomName, int Students, int Copies);
 
     /// <param name="Reading">Null while reading is not set up.</param>
     private sealed record WaitingCopy(int AssignmentId, int? StudentId, ReadingStatus? Reading);

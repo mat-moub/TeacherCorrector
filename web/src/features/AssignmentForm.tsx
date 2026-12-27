@@ -4,6 +4,7 @@ import type { AssignmentDetail, AssignmentKind, Classroom } from '../api'
 import { FormDialog } from '../components/dialogs'
 import { Field, Select, TextArea } from '../components/fields'
 import { today } from '../format'
+import { CheckField } from './grading/CheckField'
 import { ReferenceTextField } from './ReferenceTextField'
 
 export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
@@ -12,6 +13,7 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
   const [form, setForm] = useState({
     title: existing?.title ?? '', kind: existing?.kind ?? 'Dictation' as AssignmentKind, givenOn: existing?.givenOn ?? today(),
     maxScore: existing?.maxScore ?? 20, referenceText: detail?.referenceText ?? '', classroomId: existing?.classroomId ?? classrooms[0]?.id ?? 0,
+    areStarsOptional: detail?.areStarsOptional ?? false,
   })
   const set = (change: Partial<typeof form>) => setForm(f => ({ ...f, ...change }))
   const dictation = form.kind === 'Dictation'
@@ -35,8 +37,14 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
       {hasReadCopy && form.kind !== existing!.kind && <p className="rounded-md bg-margin-soft px-4 py-3 text-alert">Les copies déjà lues seront lues à nouveau, comme {dictation ? 'des dictées' : 'des maths'}. Cela utilise des crédits, et vos corrections de lecture seront perdues.</p>}
       {dictation
         ? <ReferenceTextField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canDeduce={hasReadCopy && existing?.kind === 'Dictation'} />
-        : <TextArea label="Énoncé et réponses attendues" maxLength={20000} hint="Ils serviront de référence pour la correction. Vous pouvez les compléter plus tard."
-            value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />}
+        : (
+          <>
+            <TextArea label="Énoncé et réponses attendues" maxLength={20000} rows={8} placeholder={'2a) 18/3 = 6\n2b) 17/5 = 3 u + 2/5\n3a*) 3 + 1/4 = 13/4'}
+              hint="Une question par ligne : son numéro, le calcul, puis la réponse après « = ». Ajoutez * au numéro d’une question avec une étoile. Les autres lignes ne sont pas corrigées."
+              value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />
+            <CheckField label="Les questions avec une étoile sont facultatives" checked={form.areStarsOptional} onChange={areStarsOptional => set({ areStarsOptional })} />
+          </>
+        )}
     </FormDialog>
   )
 }

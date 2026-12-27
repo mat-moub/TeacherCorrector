@@ -8,7 +8,9 @@ public static class GradingSetup
         services.AddTransient<ITextDeducer, ChatTextDeducer>();
         services.AddScoped<ReferenceTextService>();
         services.AddScoped<GradingLock>();
+        services.AddScoped<CopyGradings>();
         services.AddScoped<GradingService>();
+        services.AddScoped<MathsGradingService>();
         services.AddScoped<ClassResultService>();
         return services;
     }
