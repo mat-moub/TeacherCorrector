@@ -23,8 +23,9 @@ const firstArea: Place = { left: 0.08, top: 0.08, width: 0.84, height: 0.84 }
 
 const percent = (fraction: number) => `${fraction * 100}%`
 
-/** Lets the teacher frame the text on a photo. Only what is inside the frame leaves the device. */
-export function PhotoFrame({ photo, onFramed, onClose }: { photo: File; onFramed: (part: File) => void; onClose: () => void }) {
+/** Lets the teacher frame what is to be read on a photo. Only what is inside the frame leaves the device. */
+export function PhotoFrame({ photo, title, hint, action, onFramed, onClose }:
+  { photo: File; title: string; hint: string; action: string; onFramed: (part: File) => void; onClose: () => void }) {
   const image = useRef<HTMLImageElement>(null)
   const [area, setArea] = useState(firstArea)
   const [error, setError] = useState<string>()
@@ -43,17 +44,17 @@ export function PhotoFrame({ photo, onFramed, onClose }: { photo: File; onFramed
     }
   }
   return (
-    <DialogStep title="Encadrez le texte" onClose={onClose} wide>
+    <DialogStep title={title} onClose={onClose} wide>
       <div className="grid gap-4">
-        <p className="text-pencil">Déplacez le cadre et ses coins autour du texte dicté. Seul ce qui est dedans sera lu.</p>
+        <p className="text-pencil">{hint}</p>
         <div className="relative mx-auto w-fit overflow-hidden">
-          <img ref={image} alt="Texte à encadrer" draggable={false} className="block max-h-[55dvh] max-w-full select-none"
+          <img ref={image} alt="Feuille à encadrer" draggable={false} className="block max-h-[55dvh] max-w-full select-none"
             onError={() => setError('Cette photo ne peut pas être affichée. Essayez avec une autre.')} />
           <Frame area={area} onChange={setArea} />
         </div>
         <ErrorNote>{error}</ErrorNote>
         <DialogActions onClose={onClose}>
-          <Button tone="primary" disabled={!!error} onClick={() => void confirm()}><TextAa size={20} aria-hidden />Lire ce texte</Button>
+          <Button tone="primary" disabled={!!error} onClick={() => void confirm()}><TextAa size={20} aria-hidden />{action}</Button>
         </DialogActions>
       </div>
     </DialogStep>
