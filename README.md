@@ -183,9 +183,10 @@ too long: a call already sent is still billed, but its answer is thrown away. Pa
 are read too. A host that puts an idle site to sleep stops the reading with it: it goes on at the next visit, and nothing
 is lost.
 
-The host gives the application 512 MB and stops it beyond (error 503). A photo is therefore never held whole in memory: it
-goes from the disk to Azure piece by piece (`Foundry/PhotoJsonContent.cs`), and the runtime keeps its own data under
-200 MB (`System.GC.HeapHardLimit`, in the project file).
+The host gives the application 512 MB and stops it beyond (error 503). A photo therefore goes from the disk to Azure piece
+by piece (`Foundry/PhotoJsonContent.cs`), and the runtime keeps its own data under 200 MB (`System.GC.HeapHardLimit`, in the
+project file). Only the zones of a page of maths need its pixels: they take 64 MB at most, for a moment
+(`Reading/PhotoPixels.cs`, with SkiaSharp).
 
 Two readers hosted by Foundry are compared. For a dictation:
 
@@ -199,9 +200,20 @@ the pupil's text (name, date, title, teacher's marks) and what name is written o
 cannot correct a mistake. The words it sets aside are neither checked nor graded; the teacher can show them and put them
 back. Without an answer, the whole page is kept.
 
+A page of maths is first cut into zones (`Reading/MathsZoning.cs`), because a printed calculation beside the pupil's answer
+makes the chat model read the right answer instead of the one written. It gives the frames of the answers, exercise by
+exercise, of the worksheets and of what is around them:
+
+- the answers and the filled worksheets are each read alone, enlarged;
+- a blank worksheet is read alone too, and set aside: if the pupil did write on it, the teacher can put it back;
+- the drawings, the title and the pieces of other sheets are not read by the main reader.
+
+The second reader receives the whole page, with the blank worksheets and the other sheets hidden: it finds the answers that
+no zone holds. A page whose zones are not found, or show no answer, is read whole.
+
 Maths have their own readers, because Document Intelligence loses the fractions and the signs:
 
-- the **chat model** is the main reader: it gives the questions one by one, with their number, the name written on the copy,
+- the **chat model** is the main reader: it gives the questions of a zone one by one, with their number, the name written on the copy,
   and what is not a question (date, instructions, example), which is set aside;
 - **Mistral OCR** is the second one, without the first one's answer. Each question is looked for anywhere in what it read,
   since it does not follow the same order;
@@ -209,7 +221,8 @@ Maths have their own readers, because Document Intelligence loses the fractions 
   whole page: the line (`Reading/MathsLinePlaces.cs`), then each number and fraction in it (`Reading/MathsPartPlaces.cs`),
   are followed on the digits that Document Intelligence placed. When it does not answer, the numbers share their line by their
   length. A line that is hardly seen is framed at its height in its block; on a whole page, where nothing tells its height, it
-  has no frame. Neither the chat model nor Azure AI Vision is asked for places: on real copies, they gave worse ones.
+  has no frame. Neither the chat model nor Azure AI Vision is asked for the place of a number: on real copies, they gave worse
+  ones. The chat model only places whole exercises.
 
 A chat model may silently correct a calculation, and Mistral OCR reads some 1 as 7. So only the numbers and the signs are
 compared (`Reading/MathsComparison.cs`): any that differ, or that a single reader saw, are doubtful, and the teacher checks
@@ -324,7 +337,7 @@ list of teachers.
 Each call to a reader or to the chat model is charged what it costs at the configured prices, to the teacher of the class
 it concerns, even when the head of the school asked for it. A dictated text or an answer key read on a photo has no class:
 the person asking pays. A call that was billed counts, even if its result could not be used. With the default prices, reading a page costs
-about one credit.
+about one credit, and up to one and a half in maths.
 
 Without credit, the pages sent wait to be read, the dictated text and the answer keys can no longer be proposed and the kinds of mistakes are
 not looked for. Checking, grading and scores go on. A call started with a little credit left is completed.

@@ -20,6 +20,10 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
     public WordPlace Union(WordPlace other) =>
         Around([(Left, Top), (Left + Width, Top + Height), (other.Left, other.Top), (other.Left + other.Width, other.Top + other.Height)]);
 
+    /// <summary>The same place with a margin around it, inside the photo.</summary>
+    public WordPlace Widen(double horizontal, double vertical) =>
+        Around([(Left - horizontal, Top - vertical), (Left + Width + horizontal, Top + Height + vertical)]);
+
     /// <summary>The same place once the photo is turned clockwise by some quarter turns.</summary>
     public WordPlace Turn(int quarterTurns)
     {

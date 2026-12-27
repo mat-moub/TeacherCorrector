@@ -24,6 +24,8 @@ public static class ReadingSetup
         services.AddKeyedTransient<IPageReader>(ReaderRole.Main, (provider, _) => provider.GetRequiredService<DocumentIntelligenceReader>());
         services.AddKeyedTransient<IPageReader>(ReaderRole.Second, (provider, _) => provider.GetRequiredService<MistralReader>());
         services.AddKeyedTransient<IPageReader, MathsOcrReader>(ReaderRole.MathsSecond);
+        services.AddTransient<IZoneFinder, ChatZoneFinder>();
+        services.AddTransient<MathsZoning>();
         services.AddTransient<IMathsReader, ChatMathsReader>();
         services.AddTransient<IPageSorter, ChatPageSorter>();
         services.AddKeyedScoped<IAssignmentReader, DictationPageReader>(AssignmentKind.Dictation);
