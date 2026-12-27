@@ -13,7 +13,10 @@ public sealed class PageReadingService(AppDbContext db, SchoolAccess access, Gra
     {
         var page = await access.PageAsync(pageId, ct);
         var reading = await db.PageReadings.AsNoTracking().SingleOrDefaultAsync(r => r.PageId == pageId, ct);
-        return new(page.ReadingStatus, reading is null ? [] : ReadingText.Parse(reading.Lines), reading?.OriginalLines is { } original ? ReadingText.Parse(original) : null);
+        if (reading is null) return new(page.ReadingStatus, [], null, null, null);
+        var isMaths = await access.Submissions.AnyAsync(s => s.Id == page.SubmissionId && s.Assignment!.Kind == AssignmentKind.Maths, ct);
+        return new(page.ReadingStatus, ReadingText.Parse(reading.Lines), reading.OriginalLines is { } original ? ReadingText.Parse(original) : null,
+            isMaths ? PageZoneService.Known(reading.Zones) : null, reading.FoundZones is { } found ? ZoneText.Parse(found) : null);
     }
 
     /// <summary>Keeps the teacher's corrections. A page is approved only once every doubt is settled.</summary>

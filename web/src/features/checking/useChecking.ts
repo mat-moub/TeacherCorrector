@@ -4,7 +4,7 @@ import type { ReadWord } from '../../api'
 import { countDoubts, nextDoubt, numberWords } from './words'
 import type { Lines } from './words'
 
-const forApi = (lines: Lines): ReadWord[][] => lines.map(line => line.map(({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful, isExtra }) => ({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful, isExtra })))
+const forApi = (lines: Lines): ReadWord[][] => lines.map(line => line.map(({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful, isExtra, zone }) => ({ text, alternative, isDoubtful, isSetAside, place, wasDoubtful, isExtra, zone })))
 
 /**
  * The text of a page being checked. Every change is saved at once, so that the teacher can stop and come back.

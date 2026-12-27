@@ -23,8 +23,14 @@ public enum ZoneKind
 /// <param name="Place">On the photo as a browser shows it.</param>
 public sealed record PageZone(ZoneKind Kind, string? Exercise, WordPlace Place)
 {
+    /// <summary>The only zone of a page that was not cut.</summary>
+    public static readonly PageZone Whole = new(ZoneKind.Answers, null, WordPlace.WholePhoto);
+
     /// <summary>Whether the pupil's work is there.</summary>
     public bool IsWork => Kind is ZoneKind.Answers or ZoneKind.FilledSheet;
+
+    /// <summary>Whether what is there is read. The text of a blank worksheet is set aside: it tells which one the pupil had.</summary>
+    public bool IsRead => IsWork || Kind == ZoneKind.BlankSheet;
 
     /// <summary>
     /// Whether what is written there would spoil the reading of the pupil's work: beside a printed calculation, the chat

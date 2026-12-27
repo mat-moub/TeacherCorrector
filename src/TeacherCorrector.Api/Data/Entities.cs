@@ -244,4 +244,10 @@ public sealed class PageReading
 
     /// <summary>The lines as they were read, to undo the corrections. Null for the pages read before this was kept.</summary>
     public string? OriginalLines { get; set; }
+
+    /// <summary>The zones of a page of maths, as the teacher left them, as JSON. Null for a dictation, and for the pages read before they were kept.</summary>
+    public string? Zones { get; set; }
+
+    /// <summary>The zones as they were found, to go back to them.</summary>
+    public string? FoundZones { get; set; }
 }

@@ -8,6 +8,8 @@ namespace TeacherCorrector.Api.Grading;
 /// <summary>What every text proposed by AI needs: a reading set up, a real photo, credit, and an explained refusal when nothing came.</summary>
 public sealed partial class TextProposals(PhotoCheck photos, CreditService credits, IOptions<FoundryOptions> options, ILogger<TextProposals> logger)
 {
+    private const string NotProposed = "Le texte n'a pas pu être proposé. Réessayez dans un instant, ou écrivez-le.";
+
     public void CheckConfigured()
     {
         if (!options.Value.IsConfigured) throw SchoolException.Conflict("La lecture automatique n'est pas configurée sur ce serveur.");
@@ -22,10 +24,14 @@ public sealed partial class TextProposals(PhotoCheck photos, CreditService credi
     }
 
     /// <param name="teacherId">Who pays.</param>
-    public Task<T> AskAsync<T>(string teacherId, Func<CancellationToken, Task<T>> ask, int seconds, CancellationToken ct) =>
-        credits.SpendAsync(teacherId, () => AnswerAsync(ask, seconds, ct), ct);
+    /// <param name="ask">The calls.</param>
+    /// <param name="seconds">The time they have.</param>
+    /// <param name="ct">Cancelled with the request.</param>
+    /// <param name="refusal">What the teacher is told without an answer.</param>
+    public Task<T> AskAsync<T>(string teacherId, Func<CancellationToken, Task<T>> ask, int seconds, CancellationToken ct, string refusal = NotProposed) =>
+        credits.SpendAsync(teacherId, () => AnswerAsync(ask, seconds, refusal, ct), ct);
 
-    private async Task<T> AnswerAsync<T>(Func<CancellationToken, Task<T>> ask, int seconds, CancellationToken ct)
+    private async Task<T> AnswerAsync<T>(Func<CancellationToken, Task<T>> ask, int seconds, string refusal, CancellationToken ct)
     {
         try
         {
@@ -34,7 +40,7 @@ public sealed partial class TextProposals(PhotoCheck photos, CreditService credi
         catch (Exception e) when (FoundryCall.IsUnanswered(e, ct))
         {
             LogNotProposed(e.GetType().Name, (e as HttpRequestException)?.StatusCode);
-            throw SchoolException.Unavailable("Le texte n'a pas pu être proposé. Réessayez dans un instant, ou écrivez-le.");
+            throw SchoolException.Unavailable(refusal);
         }
     }
 

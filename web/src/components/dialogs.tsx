@@ -72,12 +72,12 @@ export const DialogActions = ({ onClose, children }: { onClose: () => void; chil
 )
 
 /** A form in a dialog, or in place of the one it is opened from: closes once saved, stays open with the reason when it could not be. `ready`: whether it can be saved. */
-export function FormDialog({ title, save, saveIcon: SaveIcon = Check, ready = true, onSave, onClose, children }:
-  { title: string; save: string; saveIcon?: Icon; ready?: boolean; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
+export function FormDialog({ title, wide, save, saveIcon: SaveIcon = Check, ready = true, onSave, onClose, children }:
+  { title: string; wide?: boolean; save: string; saveIcon?: Icon; ready?: boolean; onSave: () => Promise<void>; onClose: () => void; children: ReactNode }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   return (
-    <DialogStep title={title} onClose={onClose}>
+    <DialogStep title={title} wide={wide} onClose={onClose}>
       <form className="grid gap-5" onSubmit={async e => {
         e.preventDefault()
         setBusy(true)

@@ -45,6 +45,20 @@ public sealed partial class MathsZoning(IZoneFinder finder, IOptions<FoundryOpti
         return ZonedPhoto.Whole(photo);
     }
 
+    /// <summary>Draws some zones again, framed by the teacher. Null when the photo cannot be cut.</summary>
+    /// <param name="photo">The whole page.</param>
+    /// <param name="zones">Every zone of the page.</param>
+    /// <param name="drawn">Those to draw.</param>
+    /// <param name="ct">Cancelled with the request.</param>
+    public static async Task<IReadOnlyList<ZonePhoto>?> DrawAsync(PagePhoto photo, IReadOnlyList<PageZone> zones, IEnumerable<PageZone> drawn, CancellationToken ct)
+    {
+        using var pixels = await PhotoPixels.OpenAsync(photo, ct);
+        return pixels is null ? null : [.. drawn.Select(zone => Draw(pixels, zone, zone.Place, zones))];
+    }
+
+    /// <summary>Those to read first, from top to bottom.</summary>
+    public static IReadOnlyList<PageZone> Sort(IEnumerable<PageZone> zones) => [.. zones.OrderByDescending(z => z.IsRead).ThenBy(z => z.Place.Top).ThenBy(z => z.Place.Left)];
+
     private static async Task<PagePhoto?> DrawWholeAsync(PagePhoto photo, CancellationToken ct)
     {
         using var pixels = await PhotoPixels.OpenAsync(photo, ct);
@@ -54,25 +68,30 @@ public sealed partial class MathsZoning(IZoneFinder finder, IOptions<FoundryOpti
     /// <summary>Null when the zones do not tell where the pupil's work is.</summary>
     private static async Task<ZonedPhoto?> CutAsync(PagePhoto photo, PageZones found, CancellationToken ct)
     {
-        List<PageZone> read = [.. found.Zones.Where(z => z.IsWork || z.Kind == ZoneKind.BlankSheet).OrderBy(z => z.Place.Top).ThenBy(z => z.Place.Left)];
+        var zones = Sort(found.Zones.Select(zone => zone.Kind == ZoneKind.Answers ? Lengthen(zone, found.Zones) : zone));
+        List<PageZone> read = [.. zones.Where(z => z.IsRead)];
         if (!read.Exists(z => z.IsWork) || read.Count > MaxZones) return null;
         using var pixels = await PhotoPixels.OpenAsync(photo, ct);
         if (pixels is null) return null;
-        List<PageZone> misleading = [.. found.Zones.Where(z => z.IsMisleading)];
+        List<PageZone> misleading = [.. zones.Where(z => z.IsMisleading)];
         var page = misleading.Count == 0
             ? photo
             : pixels.Draw(WordPlace.WholePhoto, Places(misleading), Places(read.Where(z => z.IsWork)), pixels.LongestSide(PageSide));
-        return new(found.Name, page, [.. read.Select(zone => new ZonePhoto(zone, DrawZone(zone)))]);
-
-        PagePhoto DrawZone(PageZone zone) =>
-            pixels.Draw(Frame(zone), Places(read.Union(misleading).Where(other => other != zone)), [zone.Place], ChatSide);
+        return new(found.Name, page, [.. read.Select(zone => Draw(pixels, zone, zone.Place.Widen(SideMargin, EndMargin), zones))], zones);
     }
 
-    /// <summary>A handwritten line is followed to the edge of the photo: the model often cuts its end.</summary>
-    private static WordPlace Frame(PageZone zone)
+    /// <summary>What another zone holds is hidden: it would be read twice, or in the place of the pupil's answer.</summary>
+    private static ZonePhoto Draw(PhotoPixels pixels, PageZone zone, WordPlace part, IReadOnlyList<PageZone> zones) =>
+        new(zone, part, pixels.Draw(part, Places(zones.Where(other => other != zone && (other.IsRead || other.IsMisleading))), [zone.Place], ChatSide));
+
+    /// <summary>
+    /// A handwritten line is followed to the next zone beside it, or to the edge of the photo: the model often cuts its end.
+    /// </summary>
+    private static PageZone Lengthen(PageZone zone, IReadOnlyList<PageZone> zones)
     {
-        var frame = zone.Place.Widen(SideMargin, EndMargin);
-        return zone.Kind == ZoneKind.Answers ? frame with { Width = 1 - frame.Left } : frame;
+        var (top, bottom, right) = (zone.Place.Top + EndMargin, zone.Place.Top + zone.Place.Height - EndMargin, zone.Place.Left + zone.Place.Width);
+        var end = zones.Select(z => z.Place).Where(p => p.Top < bottom && p.Top + p.Height > top && p.Left + p.Width > right).Select(p => Math.Max(p.Left, right)).DefaultIfEmpty(1).Min();
+        return zone with { Place = zone.Place.Union(new(end, zone.Place.Top, 0, 0)) };
     }
 
     private static IEnumerable<WordPlace> Places(IEnumerable<PageZone> zones) => zones.Select(z => z.Place);

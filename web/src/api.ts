@@ -43,10 +43,13 @@ export interface AssignmentInput { title: string; kind: AssignmentKind; givenOn:
 export type ReadingStatus = 'Pending' | 'Done' | 'Failed' | 'Checked'
 /** Where something is on a photo, in fractions of its width and height. */
 export interface Place { left: number; top: number; width: number; height: number }
-/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when the reader that tells the places did not see the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. `isExtra`: in maths, only the second reader saw it. */
-export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean; isExtra?: boolean }
-/** `original`: the lines as they were read, before the teacher's corrections; null on the pages read before they were kept. */
-export interface PageReading { status: ReadingStatus; lines: ReadWord[][]; original: ReadWord[][] | null }
+/** A word read on a page. `alternative` is what the second reader saw instead. `isSetAside`: around the pupil's text (name, date, title, teacher's marks), not graded. `place` is missing when the reader that tells the places did not see the word, and on pages read before places existed. `wasDoubtful`: the teacher settled the doubt. `isExtra`: in maths, only the second reader saw it. `zone`: in maths, the number of the zone it was read in. */
+export interface ReadWord { text: string; alternative: string | null; isDoubtful: boolean; isSetAside: boolean; place?: Place; wasDoubtful?: boolean; isExtra?: boolean; zone?: number }
+export type ZoneKind = 'Answers' | 'FilledSheet' | 'BlankSheet' | 'OtherSheet' | 'Around'
+/** A part of a page of maths. The pupil's answers are in the zones `Answers` and `FilledSheet`, each read alone; a `BlankSheet` is read without being graded; the others are not read. */
+export interface PageZone { kind: ZoneKind; exercise: string | null; place: Place }
+/** `original`: the lines as they were read, before the teacher's corrections; null on the pages read before they were kept. `zones`: how a page of maths is cut, null for a dictation. `foundZones`: the same before the teacher changed them. */
+export interface PageReading { status: ReadingStatus; lines: ReadWord[][]; original: ReadWord[][] | null; zones: PageZone[] | null; foundZones: PageZone[] | null }
 /** Only proposed until the teacher approves it. */
 export interface CopyScore { value: number; isApproved: boolean }
 /** `copyId` is null until a page arrives. `reading` is null without a page, or while the server is not set up to read. `score` is null until the copy is graded. */
@@ -227,6 +230,8 @@ export const api = {
   deleteCopy: (id: number) => request<void>('DELETE', `copies/${id}`),
   reading: (pageId: number) => request<PageReading>('GET', `pages/${pageId}/reading`),
   saveReading: (pageId: number, lines: ReadWord[][], isChecked: boolean) => request<void>('PUT', `pages/${pageId}/reading`, { lines, isChecked }),
+  /** Cuts a page of maths otherwise. The zones that change are read before the answer comes. */
+  changeZones: (pageId: number, zones: PageZone[]) => request<void>('PUT', `pages/${pageId}/zones`, { zones }),
   grading: (assignmentId: number, studentId: number) => request<Grading>('POST', `assignments/${assignmentId}/students/${studentId}/grading`),
   classifyMistakes: (assignmentId: number, studentId: number) => request<Grading>('POST', `assignments/${assignmentId}/students/${studentId}/grading/categories`),
   saveGrading: (assignmentId: number, studentId: number, input: GradingInput) =>

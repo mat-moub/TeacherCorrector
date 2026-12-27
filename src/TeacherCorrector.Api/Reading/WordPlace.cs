@@ -11,8 +11,8 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
     /// <summary>The frame around some points, which may stand slightly outside the photo.</summary>
     public static WordPlace Around(IReadOnlyCollection<(double X, double Y)> points)
     {
-        var (left, right) = (Inside(points.Min(p => p.X)), Inside(points.Max(p => p.X)));
-        var (top, bottom) = (Inside(points.Min(p => p.Y)), Inside(points.Max(p => p.Y)));
+        var (left, right) = (Clamp(points.Min(p => p.X)), Clamp(points.Max(p => p.X)));
+        var (top, bottom) = (Clamp(points.Min(p => p.Y)), Clamp(points.Max(p => p.Y)));
         return new(left, top, Math.Round(right - left, Decimals), Math.Round(bottom - top, Decimals));
     }
 
@@ -24,6 +24,20 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
     public WordPlace Widen(double horizontal, double vertical) =>
         Around([(Left - horizontal, Top - vertical), (Left + Width + horizontal, Top + Height + vertical)]);
 
+    /// <summary>The place on the whole photo, when this one is on a part of it alone.</summary>
+    public WordPlace Inside(WordPlace part) => Around(
+    [
+        (part.Left + (Left * part.Width), part.Top + (Top * part.Height)),
+        (part.Left + ((Left + Width) * part.Width), part.Top + ((Top + Height) * part.Height))
+    ]);
+
+    /// <summary>Whether the middle of the other place is in this one.</summary>
+    public bool Holds(WordPlace other)
+    {
+        var (x, y) = (other.Left + (other.Width / 2), other.Top + (other.Height / 2));
+        return x >= Left && x <= Left + Width && y >= Top && y <= Top + Height;
+    }
+
     /// <summary>The same place once the photo is turned clockwise by some quarter turns.</summary>
     public WordPlace Turn(int quarterTurns)
     {
@@ -32,5 +46,5 @@ public sealed record WordPlace(double Left, double Top, double Width, double Hei
         return place;
     }
 
-    private static double Inside(double value) => Math.Round(Math.Clamp(value, 0, 1), Decimals);
+    private static double Clamp(double value) => Math.Round(Math.Clamp(value, 0, 1), Decimals);
 }

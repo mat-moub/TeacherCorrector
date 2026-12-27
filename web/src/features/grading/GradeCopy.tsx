@@ -10,6 +10,7 @@ import { fullName } from '../../format'
 import { useLoad } from '../../useLoad'
 import { isToGrade, nextCopy } from '../nextCopy'
 import { PageActions } from '../PageActions'
+import { PageFrames } from '../PageFrames'
 import { ClassProgress } from './ClassProgress'
 import type { PageSpot } from './findSpot'
 import { GradingPanel } from './GradingPanel'
@@ -50,6 +51,8 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
   const navigate = useNavigate()
   const [page, setPage] = useState(0)
   const [target, setTarget] = useState<PageSpot>()
+  /** Counts the changes of the frames: the copy is graded anew after each one. */
+  const [cuts, setCuts] = useState(0)
   const pageId = copy.pageIds[page]
   const look = (next?: PageSpot) => {
     setTarget(next)
@@ -69,10 +72,11 @@ function CopyGrading({ assignment, copy, onApproved, onReopened, onPageDeleted }
               onReplaced={async () => { await navigate(`${back}/copies/${copy.studentId}?page=${page + 1}`, { replace: true }) }}
               onDeleted={async whole => { await (whole ? navigate(back, { replace: true }) : onPageDeleted()) }}>
               <Link to={`${back}/copies/${copy.studentId}?retour=correction`} className={barItemClass()}><BookOpenText size={20} aria-hidden />Revoir la lecture</Link>
+              {assignment.kind === 'Maths' && <PageFrames pageId={pageId} onChanged={() => { look(); setCuts(n => n + 1) }} />}
             </PageActions>
           </div>
         )}
-        <Panel assignmentId={assignment.id} studentId={copy.studentId} onLook={look} onApproved={onApproved} onReopened={onReopened} />
+        <Panel key={cuts} assignmentId={assignment.id} studentId={copy.studentId} onLook={look} onApproved={onApproved} onReopened={onReopened} />
       </div>
     </div>
   )

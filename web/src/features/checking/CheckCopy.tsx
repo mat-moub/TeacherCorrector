@@ -15,6 +15,7 @@ import { ChooseStudent } from '../ChooseStudent'
 import { useDemo } from '../demo/demoContext'
 import { isToCheck, nextCopy } from '../nextCopy'
 import { PageActions } from '../PageActions'
+import { PageFrames } from '../PageFrames'
 import { PageText } from './PageText'
 
 /** Where the teacher compares a copy with what was read on it, one page at a time. */
@@ -27,6 +28,8 @@ export function CheckCopy() {
   const studentId = Number(params.studentId)
   const { data, error, reload } = useLoad(() => api.assignment(id), String(id))
   const [choosing, setChoosing] = useState(false)
+  /** Counts the changes of the frames: each one gives the page another text. */
+  const [cuts, setCuts] = useState(0)
   if (!data) return error ? <ErrorNote>{error}</ErrorNote> : <Loading />
 
   const back = `/devoirs/${id}`
@@ -64,8 +67,10 @@ export function CheckCopy() {
           onChosen={async chosen => { await reload(); await navigate(`${back}/copies/${chosen}?page=${page}`, { replace: true }) }} />
       )}
       {copy.score?.isApproved && <p className="mb-4 rounded-md bg-blotter px-4 py-3">La note de cette copie est validée. Pour changer le texte, <Link className="font-semibold underline" to={grading}>rouvrez d’abord la note</Link>.</p>}
-      <CheckPage key={pageId} pageId={pageId} copy={copy} canLeaveDoubts={isMaths} onApproved={async () => { await goOn() }}
-        actions={copy.copyId !== null && <PageActions page={{ copyId: copy.copyId, name: fullName(copy), pageIds: copy.pageIds, index: page - 1, isExample: data.assignment.isExample }} onReplaced={reload} onDeleted={async whole => { await deleted(whole) }} />}
+      <CheckPage key={`${pageId} ${cuts}`} pageId={pageId} copy={copy} canLeaveDoubts={isMaths} onApproved={async () => { await goOn() }}
+        actions={copy.copyId !== null && <PageActions page={{ copyId: copy.copyId, name: fullName(copy), pageIds: copy.pageIds, index: page - 1, isExample: data.assignment.isExample }} onReplaced={reload} onDeleted={async whole => { await deleted(whole) }}>
+          {isMaths && <PageFrames pageId={pageId} onChanged={async () => { setCuts(n => n + 1); await reload() }} />}
+        </PageActions>}
         pages={{ index: page - 1, count: copy.pageIds.length, onTurn: index => turnTo(index + 1) }} />
     </>
   )

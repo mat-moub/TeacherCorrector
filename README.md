@@ -186,7 +186,7 @@ is lost.
 The host gives the application 512 MB and stops it beyond (error 503). A photo therefore goes from the disk to Azure piece
 by piece (`Foundry/PhotoJsonContent.cs`), and the runtime keeps its own data under 200 MB (`System.GC.HeapHardLimit`, in the
 project file). Only the zones of a page of maths need its pixels: they take 64 MB at most, for a moment
-(`Reading/PhotoPixels.cs`, with SkiaSharp).
+(`Reading/PhotoPixels.cs`, with SkiaSharp), and one photo at a time is open.
 
 Two readers hosted by Foundry are compared. For a dictation:
 
@@ -209,7 +209,13 @@ exercise, of the worksheets and of what is around them:
 - the drawings, the title and the pieces of other sheets are not read by the main reader.
 
 The second reader receives the whole page, with the blank worksheets and the other sheets hidden: it finds the answers that
-no zone holds. A page whose zones are not found, or show no answer, is read whole.
+no zone holds. A page whose zones are not found, or show no answer, is read whole. A line of answers is followed to the zone
+beside it, or to the edge of the photo, because its end is often cut.
+
+The zones are kept with the text. The teacher sees them on the photo ("Cadres"), while checking or grading, and can move,
+change, add or delete one, or go back to those that were found (`Reading/PageZoneService.cs`). Only the zones that change are
+read again, by both readers, and charged; the corrections made in the others stay. The grading of the copy is removed. A page
+read before its zones were kept counts as a single one: its first change replaces its whole text.
 
 Maths have their own readers, because Document Intelligence loses the fractions and the signs:
 

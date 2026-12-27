@@ -86,7 +86,8 @@ public sealed class PageReadingQueue(AppDbContext db, IPageStore store, IService
             }
 
             var lines = ReadingText.Format(content.Lines);
-            db.PageReadings.Add(new() { PageId = page.Id, Lines = lines, OriginalLines = lines });
+            var zones = content.Zones is null ? null : ZoneText.Format(content.Zones);
+            db.PageReadings.Add(new() { PageId = page.Id, Lines = lines, OriginalLines = lines, Zones = zones, FoundZones = zones });
             if (content.Name is not null) await IdentifyAsync(page.SubmissionId, content.Name, ct);
             await db.SaveChangesAsync(ct);
         },
