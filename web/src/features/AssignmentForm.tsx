@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { api, kindLabels } from '../api'
 import type { AssignmentDetail, AssignmentKind, Classroom } from '../api'
 import { FormDialog } from '../components/dialogs'
-import { Field, Select, TextArea } from '../components/fields'
+import { Field, Select } from '../components/fields'
 import { today } from '../format'
+import { AnswerKeyField } from './AnswerKeyField'
 import { CheckField } from './grading/CheckField'
 import { ReferenceTextField } from './ReferenceTextField'
 
@@ -39,9 +40,7 @@ export function AssignmentForm({ detail, classrooms, onSaved, onClose }:
         ? <ReferenceTextField value={form.referenceText} onChange={referenceText => set({ referenceText })} assignmentId={existing?.id} canDeduce={hasReadCopy && existing?.kind === 'Dictation'} />
         : (
           <>
-            <TextArea label="Énoncé et réponses attendues" maxLength={20000} rows={8} placeholder={'2a) 18/3 = 6\n2b) 17/5 = 3 u + 2/5\n3a*) 3 + 1/4 = 13/4'}
-              hint="Une question par ligne : son numéro, le calcul, puis la réponse après « = ». Ajoutez * au numéro d’une question avec une étoile. Les autres lignes ne sont pas corrigées."
-              value={form.referenceText} onChange={e => set({ referenceText: e.target.value })} />
+            <AnswerKeyField value={form.referenceText} onChange={referenceText => set({ referenceText })} />
             <CheckField label="Les questions avec une étoile sont facultatives" checked={form.areStarsOptional} onChange={areStarsOptional => set({ areStarsOptional })} />
           </>
         )}

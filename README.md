@@ -51,7 +51,7 @@ The API listens on port 5100 and the front end on port 5200, so that both can ru
 | `OpenAI:Endpoint`, `OpenAI:ApiKey` | Microsoft Foundry resource that hosts the models and both readers. Without a key, reading is refused and the rest works. |
 | `OpenAI:OcrModel` | Name of the Mistral OCR deployment. |
 | `OpenAI:ReadingTimeoutSeconds` | Longest reading of a page, 60 seconds by default. |
-| `OpenAI:ChatModel` | Name of the chat deployment that sorts the words of a page, proposes the kind of each mistake and finds a dictated text. It must accept images. |
+| `OpenAI:ChatModel` | Name of the chat deployment that sorts the words of a page, proposes the kind of each mistake, finds a dictated text and reads an answer key. It must accept images. |
 | `OpenAI:ChatTimeoutSeconds` | Longest wait for each of its answers, 60 seconds by default. |
 | `Mail:ApiKey` | Key of the Brevo account that sends the messages. |
 | `Mail:SenderAddress` | Who the messages come from, on a domain authenticated in Brevo. |
@@ -281,7 +281,13 @@ A star marks a question that the teacher can make optional for the whole assignm
 against the pupil. The page of the assignment lists the questions it understood, and points out an answer that is not worth
 its own calculation.
 
-No AI takes part in it, so it spends no credit. Each answer is found by the calculation the pupil copied, then by its label
+The answers can also be read on a photo of the blank worksheet, of its answers or of a copy the teacher has marked; the photo
+is not kept. The chat model only copies what is written (`Grading/ChatExerciseReader.cs`), and the code settles the answers
+(`Grading/AnswerKeyDraft.cs`): the one on the photo when it is worth its calculation, otherwise the result it computes, written
+the way the exercise asks. What it cannot compute is left to the teacher, who is told where each answer comes from and reads
+them over before saving. A calculation misread on the photo is the one mistake that nothing else finds.
+
+No AI takes part in the grading itself, so it spends no credit. Each answer is found by the calculation the pupil copied, then by its label
 (`Grading/MathsGrader.cs`), and compared with exact fractions (`Grading/MathsAnswer.cs`):
 
 - the expected answer, with every step right: right;
@@ -310,11 +316,11 @@ midnight, French time; what is left is lost. An administrator can add credits to
 list of teachers.
 
 Each call to a reader or to the chat model is charged what it costs at the configured prices, to the teacher of the class
-it concerns, even when the head of the school asked for it. A dictated text read on a photo has no class: the person asking
-pays. A call that was billed counts, even if its result could not be used. With the default prices, reading a page costs
+it concerns, even when the head of the school asked for it. A dictated text or an answer key read on a photo has no class:
+the person asking pays. A call that was billed counts, even if its result could not be used. With the default prices, reading a page costs
 about one credit.
 
-Without credit, the pages sent wait to be read, the dictated text can no longer be proposed and the kinds of mistakes are
+Without credit, the pages sent wait to be read, the dictated text and the answer keys can no longer be proposed and the kinds of mistakes are
 not looked for. Checking, grading and scores go on. A call started with a little credit left is completed.
 
 The prices are estimates from public price lists: compare them with the Azure invoice.

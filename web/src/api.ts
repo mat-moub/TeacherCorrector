@@ -71,6 +71,11 @@ export interface Grading {
 }
 export interface GradingInput { length: number; hasCareBonus: boolean; mistakes: (Mistake & { position: number })[] }
 
+/** Where the answer of a question read on a photo comes from. `Replaced`: computed, because the one on the photo was wrong. `Unverified`: it cannot be computed. `Missing`: left to the teacher. `Ungradable`: not a calculation. */
+export type AnswerSource = 'Photo' | 'Computed' | 'Replaced' | 'Unverified' | 'Missing' | 'Ungradable'
+/** The exercises of a photo and their expected answers, one question per line. Not saved. */
+export interface AnswerKeyDraft { text: string; questions: { label: string; source: AnswerSource }[] }
+
 /** `OtherForm`: worth the answer, but written otherwise. `WrongStep`: the answer, after or before a wrong calculation. `Unclear`: it cannot be computed. */
 export type AnswerFinding = 'Expected' | 'OtherResult' | 'NoAnswer' | 'NotFound' | 'OtherForm' | 'WrongStep' | 'Unclear'
 /** `written` and `spot` are null when nothing on the copy answers. `isRight` is null while the teacher has to decide. `isOptional`: it does not count in the score. */
@@ -202,6 +207,7 @@ export const api = {
   deleteAssignment: (id: number) => request<void>('DELETE', `assignments/${id}`),
 
   readText: (photo: File) => request<{ text: string }>('POST', 'reference-text/photo', photoForm(photo)),
+  readAnswerKey: (photo: File) => request<AnswerKeyDraft>('POST', 'answer-key/photo', photoForm(photo)),
   deduceText: (assignmentId: number) => request<{ text: string }>('POST', `assignments/${assignmentId}/reference-text`),
 
   sendPage: (assignmentId: number, studentId: number, file: File) =>

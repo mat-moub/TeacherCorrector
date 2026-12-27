@@ -19,7 +19,7 @@ src/TeacherCorrector.Api/
   Controllers/     HTTP only: receive, call a service, answer
   Services/        Business rules, access rights, photo storage
   Reading/         OCR of the pages: the two readers of each kind of assignment, their comparison, the words set aside, the pupil's name, the queue
-  Grading/         Dictated text (typed, read or deduced), comparison with it, kinds of mistakes; expected answers of maths, exact calculation; scales, results of a class
+  Grading/         Dictated text (typed, read or deduced), comparison with it, kinds of mistakes; expected answers of maths (typed or read on a photo), exact calculation; scales, results of a class
   Guides/          Guided discovery of the features, example to practice on
   Foundry/         Settings, clients and time limit of the Azure resource shared by the readers and the chat model
   Demo/            Trial without an account: temporary account, quotas, erasure, routes open to it

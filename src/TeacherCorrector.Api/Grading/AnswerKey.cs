@@ -26,9 +26,18 @@ public sealed record ExpectedAnswer(string Label, bool IsStarred, string Text)
 /// <summary>Finds the questions in what the teacher typed: one per line, "2a) 18/3 = 6". The other lines are the wording of the exercises.</summary>
 public static partial class AnswerKey
 {
+    /// <summary>Stands for an answer still to be written. Its line is no question yet.</summary>
+    public const string Blank = "…";
+
+    /// <summary>The line of a question, as <see cref="Parse"/> reads it.</summary>
+    public static string Write(string label, bool isStarred, string text) => $"{label}{(isStarred ? "*" : "")}) {text}";
+
+    /// <summary>Whether a label, once normalized, is one that <see cref="Parse"/> finds.</summary>
+    public static bool IsLabel(string label) => Label().IsMatch(label);
+
     /// <summary>In the order of the text. A label used twice keeps its first question.</summary>
     public static IReadOnlyList<ExpectedAnswer> Parse(string text) =>
-        [.. text.Split('\n').Select(line => Question().Match(line)).Where(m => m.Success).Select(ToAnswer).Where(a => a.Answer is { IsEmpty: false } && a.Statement is { IsEmpty: false }).DistinctBy(a => a.Label)];
+        [.. text.Split('\n').Where(line => !Unanswered().IsMatch(line)).Select(line => Question().Match(line)).Where(m => m.Success).Select(ToAnswer).Where(a => a.Answer is { IsEmpty: false } && a.Statement is { IsEmpty: false }).DistinctBy(a => a.Label)];
 
     private static ExpectedAnswer ToAnswer(Match line) =>
         new(MathsLabel.Normalize(line.Groups["label"].Value), line.Groups["star"].Captures.Count > 0, line.Groups["text"].Value.Trim());
@@ -36,4 +45,10 @@ public static partial class AnswerKey
     // A bare number needs a mark after it: "18 = 6 x 3" has no label. Nor is "6 x 7" the question 6x.
     [GeneratedRegex(@"^\s*(?<star>[*★☆])?\s*(?<label>(?:\d+\s*[.)]?\s*)?[a-wyz](?=[\s.):*★☆])|\d+(?=\s*[*★☆]?\s*[.):]\s))\s*(?<star>[*★☆])?\s*[.):]*\s*(?<star>[*★☆])?\s*(?<text>[\d(][^=]*=.+)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex Question();
+
+    [GeneratedRegex(@"^(?:\d+[a-wyz]?|[a-wyz])$", RegexOptions.CultureInvariant)]
+    private static partial Regex Label();
+
+    [GeneratedRegex(@"…|\.{3}|\?")]
+    private static partial Regex Unanswered();
 }
