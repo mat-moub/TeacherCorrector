@@ -343,6 +343,9 @@ public sealed class FakeExerciseReader : IExerciseReader
 {
     public IReadOnlyList<ExerciseLine> Lines { get; set; } = [];
     public Exception? Failure { get; set; }
+
+    /// <summary>The last photo received.</summary>
+    public PagePhoto? Photo { get; private set; }
     private AiMeter? meter;
 
     public FakeExerciseReader BilledBy(IServiceProvider provider)
@@ -355,6 +358,7 @@ public sealed class FakeExerciseReader : IExerciseReader
     {
         ct.ThrowIfCancellationRequested();
         if (Failure is not null) throw Failure;
+        Photo = photo;
         meter?.AddChat(0, SchoolRequests.TokensForOneCredit);
         return Task.FromResult(Lines);
     }

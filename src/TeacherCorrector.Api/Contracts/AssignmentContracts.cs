@@ -30,8 +30,9 @@ public sealed record AssignmentDetailDto(AssignmentDto Assignment, string Refere
     AssignmentResultsDto? Results, bool IsReadingPaused, bool AreStarsOptional, IReadOnlyList<QuestionDto> Questions);
 
 /// <summary>A question found in the expected answers of a maths assignment.</summary>
+/// <param name="Sheet">The name of its worksheet. Null when the assignment has a single one.</param>
 /// <param name="IsDoubtful">The answer typed is not worth its own calculation.</param>
-public sealed record QuestionDto(string Label, bool IsStarred, bool IsDoubtful);
+public sealed record QuestionDto(string? Sheet, string Label, bool IsStarred, bool IsDoubtful);
 
 /// <summary>The pupil a copy belongs to.</summary>
 /// <param name="StudentId">A pupil of the class. Null to add one, whose first name is then required.</param>

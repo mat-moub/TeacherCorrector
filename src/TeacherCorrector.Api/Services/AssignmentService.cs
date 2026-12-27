@@ -84,7 +84,7 @@ public sealed class AssignmentService(AppDbContext db, SchoolAccess access, Subm
     private static (string Text, bool AreStarsOptional) Reference(Assignment assignment) => (assignment.ReferenceText, assignment.AreStarsOptional);
 
     private static List<QuestionDto> ListQuestions(Assignment assignment) =>
-        [.. AnswerKey.Parse(assignment.ReferenceText).Select(q => new QuestionDto(q.Label, q.IsStarred, q.IsDoubtful))];
+        [.. Worksheet.Parse(assignment.ReferenceText).SelectMany(sheet => sheet.Questions.Select(q => new QuestionDto(sheet.Name, q.Label, q.IsStarred, q.IsDoubtful)))];
 
     private static void Apply(Assignment assignment, AssignmentRequest request)
     {

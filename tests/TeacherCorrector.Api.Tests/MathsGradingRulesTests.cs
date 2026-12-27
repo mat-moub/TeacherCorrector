@@ -79,7 +79,10 @@ public sealed class MathsGradingRulesTests
     [InlineData("3 + 1/4 = 13/4 car 3 x 4 = 13", AnswerFinding.WrongStep)]
     [InlineData("2 + 1/4 = 13/4", AnswerFinding.WrongStep)]
     [InlineData("3 + 1/4 = 13/4 14", AnswerFinding.Unclear)]
-    [InlineData("3 + 1/4\n12/4 + 1/4 = 13/4", AnswerFinding.Unclear)]
+    [InlineData("3 + 1/4\n12/4 + 1/4 = 13/4", AnswerFinding.Expected)]
+    [InlineData("3 = 12/4\n12/4 + 1/4 = 13/4", AnswerFinding.Expected)]
+    [InlineData("3 = 11/4\n12/4 + 1/4 = 13/4", AnswerFinding.WrongStep)]
+    [InlineData("3 = 12/4\n12/4 + 1/4 = 14/4", AnswerFinding.Unclear)]
     [InlineData("3 x 4 = 12\n12 + 2 = 14", AnswerFinding.Unclear)]
     public void Answer_IsOnlyDecidedWithoutADoubt(string? written, AnswerFinding expected) =>
         Assert.Equal(expected, MathsAnswer.Judge(written, AnswerKey.Parse("1a 3 + 1/4 = 13/4")[0]));
@@ -115,6 +118,56 @@ public sealed class MathsGradingRulesTests
         Assert.Equal([true, true], maths.Questions.Select(q => q.IsRight));
     }
 
+    private const string Fractions = "1a 3/2 = 1 u + 1/2\n1b 7/5 = 1 u + 2/5\n1c 9/6 = 1 u + 3/6";
+
+    [Fact]
+    public void AnswersWithoutALabel_AreFoundInTheirOrder() =>
+        Assert.Equal("1 u + 1/2 Expected True|1 u + 2/5 Expected True|1 u + 3/6 Expected True", Show(Grade(Fractions, false, "1 u + 1/2", "1 u + 2/5", "1 u + 3/6")));
+
+    /// <summary>Nothing tells that it answers this question: only the right answer leaves no doubt.</summary>
+    [Fact]
+    public void WrongAnswerWithoutALabel_IsLeftToTheTeacher() =>
+        Assert.Equal("1 u + 1/2 Expected True|1 u + 4/5 Unnumbered|1 u + 3/6 Expected True", Show(Grade(Fractions, false, "1 u + 1/2", "1 u + 4/5", "1 u + 3/6")));
+
+    [Fact]
+    public void CalculationWithoutALabel_IsFoundByWhatItIsWorth() =>
+        Assert.Equal("3 x 1/2 = 1 u + 1/2 Expected True|7 x 1/5 = 1 u + 2/5 Expected True|NotFound False", Show(Grade(Fractions, false, "3 x 1/2 = 1 u + 1/2", "7 x 1/5 = 1 u + 2/5")));
+
+    [Fact]
+    public void SameAnswerTwice_AnswersTwoQuestions() =>
+        Assert.Equal("6 Expected True|6 Expected True", Show(Grade("1a 18/3 = 6\n1b 24/4 = 6", false, "6", "6")));
+
+    /// <summary>A result alone never takes the place of an answer that has its label.</summary>
+    [Fact]
+    public void ResultAlone_BeforeALabelledAnswer_StaysOutside()
+    {
+        var maths = Grade("1a 3 + 4 = 7\n1b 5 + 4 = 9", false, "1a) 7", "15", "1b) 9");
+        Assert.Equal(["7", "9"], maths.Questions.Select(q => q.Written));
+        Assert.Equal(["15"], maths.Outside);
+    }
+
+    [Fact]
+    public void StepsOnTheirOwnLines_StayWithTheirQuestion() =>
+        Assert.Equal("1 = 6/6\n6/6 + 3/6 = 9/6 Expected True|9 Expected True", Show(Grade("1a 1 + 3/6 = 9/6\n1b 5 + 4 = 9", false, "1a) 1 = 6/6", "6/6 + 3/6 = 9/6", "1b) 9")));
+
+    [Theory]
+    [InlineData("8 + 1 = 9", null)]
+    [InlineData("Bravo", false)]
+    public void MissingAnswer_IsOnlyWrong_WhenNothingElseIsWritten(string rest, bool? expected) =>
+        Assert.Equal((AnswerFinding.NotFound, expected), Grade("1a 3 + 4 = 7\n1b 6 + 4 = 10", false, "1a) 7", $"z) {rest}").Questions.Select(q => (q.Finding, q.IsRight)).Last());
+
+    [Fact]
+    public void AnswerBesideTheWrongLabel_IsPointedOutForBothQuestions()
+    {
+        var questions = Grade("1a 3 + 4 = 7\n1b 6 + 4 = 10\n1c 5 + 4 = 9", false, "1a) 10", "1c) 9").Questions;
+        Assert.Equal([(AnswerFinding.Misplaced, null, "1b", null), (AnswerFinding.NotFound, null, null, "1a"), (AnswerFinding.Expected, true, null, null)],
+            questions.Select(q => (q.Finding, q.IsRight, q.ExpectedBeside, q.WrittenBeside)));
+    }
+
+    [Fact]
+    public void WrongAnswerToACopiedCalculation_StaysWrong() =>
+        Assert.Equal("3 + 4 = 10 OtherResult False|NotFound False", Show(Grade("1a 3 + 4 = 7\n1b 6 + 4 = 10", false, "1a) 3 + 4 = 10")));
+
     [Fact]
     public void Stars_AreOptional_OnlyWhenTheTeacherSaysSo()
     {
@@ -136,5 +189,8 @@ public sealed class MathsGradingRulesTests
     private static MathsExpression Side(string text) => new(MathsText.Split(text));
 
     private static GradedMaths Grade(string key, bool areStarsOptional, params string[] lines) =>
-        MathsGrader.Grade([(1, ReadingText.Format(lines.Select(l => l.Split(' ').Select(w => new ReadWord(w, null, false)))))], AnswerKey.Parse(key), areStarsOptional);
+        MathsGrader.Grade(CopyLine.Read([(1, ReadingText.Format(lines.Select(l => l.Split(' ').Select(w => new ReadWord(w, null, false)))))]), AnswerKey.Parse(key), areStarsOptional);
+
+    /// <summary>What was found for each question, with its verdict.</summary>
+    private static string Show(GradedMaths maths) => string.Join('|', maths.Questions.Select(q => $"{q.Written} {q.Finding} {q.IsRight}".Trim()));
 }

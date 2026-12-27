@@ -9,15 +9,17 @@ public static class MathsAnswer
         var chains = MathsChain.Split(written);
         var main = chains.FirstOrDefault(c => c.Sides[0].IsWrittenAs(expected.Statement));
 
+        // "1 = 6/6", then "6/6 + 3/6 = 9/6": the steps first, each on its line, and the answer at the end of the last one.
+        if (main is null || HasNoAnswer(main, expected)) main = chains.LastOrDefault(c => !HasNoAnswer(c, expected) && Steps(c).TrueForAll(IsTrue)) ?? main;
+
         // A calculation of its own beside the question: the answer may be in either.
         var isAlone = chains.Count == 1;
         main ??= chains[0];
-        var steps = main.Sides.Where(side => !side.IsEmpty).ToList();
-        if (HasNoAnswer(main, steps, expected)) return isAlone ? AnswerFinding.NoAnswer : AnswerFinding.Unclear;
+        if (HasNoAnswer(main, expected)) return isAlone ? AnswerFinding.NoAnswer : AnswerFinding.Unclear;
 
         var last = main.Sides[^1];
         if (last.IsWrittenAs(expected.Answer))
-            return steps.TrueForAll(IsTrue) && chains.All(c => c == main || IsConsistent(c)) ? AnswerFinding.Expected : AnswerFinding.WrongStep;
+            return Steps(main).TrueForAll(IsTrue) && chains.All(c => c == main || IsConsistent(c)) ? AnswerFinding.Expected : AnswerFinding.WrongStep;
         if (last.Value is null || expected.Value is null) return AnswerFinding.Unclear;
         if (last.Value == expected.Value) return AnswerFinding.OtherForm;
         return isAlone || main.Sides[0].IsWrittenAs(expected.Statement) ? AnswerFinding.OtherResult : AnswerFinding.Unclear;
@@ -33,8 +35,10 @@ public static class MathsAnswer
         _ => null
     };
 
-    private static bool HasNoAnswer(MathsChain main, List<MathsExpression> steps, ExpectedAnswer expected) =>
-        main.Sides[^1].IsEmpty || (steps.Count == 1 && steps[0].IsWrittenAs(expected.Statement));
+    private static bool HasNoAnswer(MathsChain chain, ExpectedAnswer expected) =>
+        chain.Sides[^1].IsEmpty || (Steps(chain) is [var only] && only.IsWrittenAs(expected.Statement));
+
+    private static List<MathsExpression> Steps(MathsChain chain) => [.. chain.Sides.Where(side => !side.IsEmpty)];
 
     private static bool IsConsistent(MathsChain chain) => chain.Sides.All(side => side.Value is { } value && value == chain.Sides[0].Value);
 }

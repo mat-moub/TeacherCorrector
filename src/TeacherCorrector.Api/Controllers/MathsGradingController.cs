@@ -18,6 +18,11 @@ public sealed class MathsGradingController(MathsGradingService gradings) : Contr
     public Task<MathsGradingDto> SaveAsync(int assignmentId, int studentId, MathsGradingRequest request, CancellationToken ct) =>
         gradings.SaveAsync(assignmentId, studentId, request, ct);
 
+    /// <summary>Grades the copy anew with another worksheet of the assignment.</summary>
+    [HttpPut("sheet")]
+    public Task<MathsGradingDto> ChooseSheetAsync(int assignmentId, int studentId, SheetRequest request, CancellationToken ct) =>
+        gradings.ChooseSheetAsync(assignmentId, studentId, request.Sheet, ct);
+
     /// <summary>Forgets the changes of the teacher. The next POST prepares the grading again.</summary>
     [HttpDelete]
     public async Task<IActionResult> RestartAsync(int assignmentId, int studentId, CancellationToken ct)

@@ -300,19 +300,31 @@ A star marks a question that the teacher can make optional for the whole assignm
 against the pupil. The page of the assignment lists the questions it understood, and points out an answer that is not worth
 its own calculation.
 
+Pupils of different levels can have different worksheets in the same assignment: a line `Fiche B` starts another one
+(`Grading/Worksheet.cs`). Each copy is graded with the worksheet whose calculations stand on it, those of a worksheet glued
+there included (`Grading/WorksheetSearch.cs`). When the copy does not tell, the teacher chooses before the score can be
+approved, and can change it at any time.
+
 The answers can also be read on a photo of the blank worksheet, of its answers or of a copy the teacher has marked; the photo
 is not kept. The chat model only copies what is written (`Grading/ChatExerciseReader.cs`), and the code settles the answers
 (`Grading/AnswerKeyDraft.cs`): the one on the photo when it is worth its calculation, otherwise the result it computes, written
 the way the exercise asks. What it cannot compute is left to the teacher, who is told where each answer comes from and reads
-them over before saving. A calculation misread on the photo is the one mistake that nothing else finds.
+them over before saving. A calculation misread on the photo is the one mistake that nothing else finds. A photo whose numbers are already used for
+other calculations is added as another worksheet.
 
-No AI takes part in the grading itself, so it spends no credit. Each answer is found by the calculation the pupil copied, then by its label
-(`Grading/MathsGrader.cs`), and compared with exact fractions (`Grading/MathsAnswer.cs`):
+They can be found without any photo too, on the copies already sent (`Grading/CopiedWorksheetService.cs`). The text already
+read tells which copies show the same worksheet (`Grading/WorksheetCopies.cs`): one of each is cut into zones again, and its
+worksheet, blank if possible, is read as above.
+
+No AI takes part in the grading itself, so it spends no credit. Each answer is found by the calculation the pupil copied, then by its label,
+then by the order of the questions (`Grading/AnswerSearch.cs`), and compared with exact fractions (`Grading/MathsAnswer.cs`):
 
 - the expected answer, with every step right: right;
 - another result, no answer, or nothing on the copy: wrong;
 - the right value written otherwise, a wrong step beside the right answer, or a line that cannot be computed: the teacher
-  decides, and the score cannot be approved before that.
+  decides, and the score cannot be approved before that;
+- a wrong answer that only its order gives to the question, or that is the one expected for another question, and a missing
+  answer while a part of the copy answers no question: the teacher decides too.
 
 One point of the score is for the care, given by the teacher; the questions share the others equally. The results of a class
 over several assignments still come from the dictations alone.

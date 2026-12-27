@@ -29,6 +29,17 @@ public sealed class MathsGradingService(AppDbContext db, CopyGradings gradings)
         return ToDto(grading, copy.Assignment!);
     }
 
+    /// <summary>Grades the copy anew with the worksheet the teacher chose. The care stays.</summary>
+    public async Task<MathsGradingDto> ChooseSheetAsync(int assignmentId, int studentId, string name, CancellationToken ct)
+    {
+        var copy = await FindCopyAsync(assignmentId, studentId, ct);
+        var grading = await gradings.FindOpenAsync(copy, ct);
+        var sheet = Worksheet.Parse(copy.Assignment!.ReferenceText).SingleOrDefault(s => s.Name == name) ?? throw SchoolException.Invalid("Cette fiche n'existe pas dans le devoir.");
+        Write(grading, Grade(copy.Assignment, ReadLines(await gradings.PagesAsync(copy, ct)), new(sheet, true)));
+        await db.SaveChangesAsync(ct);
+        return ToDto(grading, copy.Assignment);
+    }
+
     /// <summary>Forgets what the teacher changed: the next grading is prepared anew.</summary>
     public async Task RestartAsync(int assignmentId, int studentId, CancellationToken ct) =>
         await gradings.RestartAsync(await FindCopyAsync(assignmentId, studentId, ct), ct);
@@ -38,8 +49,7 @@ public sealed class MathsGradingService(AppDbContext db, CopyGradings gradings)
     {
         var copy = await FindCopyAsync(assignmentId, studentId, ct);
         var grading = await gradings.FindAsync(copy, ct);
-        if (isApproved && MathsScore.Counted(GradedMaths.Parse(grading.Details).Questions).Any(q => q.IsRight is null))
-            throw SchoolException.Conflict("Dites d'abord si chaque question est juste ou fausse.");
+        if (isApproved) CheckDecided(GradedMaths.Parse(grading.Details));
         grading.IsApproved = isApproved;
         await db.SaveChangesAsync(ct);
         return ToDto(grading, copy.Assignment!);
@@ -48,15 +58,31 @@ public sealed class MathsGradingService(AppDbContext db, CopyGradings gradings)
     private Task<Submission> FindCopyAsync(int assignmentId, int studentId, CancellationToken ct) =>
         gradings.FindCopyAsync(assignmentId, studentId, AssignmentKind.Maths, ct);
 
+    private static void CheckDecided(GradedMaths maths)
+    {
+        if (!maths.IsSheetSure) throw SchoolException.Conflict("Dites d'abord quelle est la fiche de cette copie.");
+        if (MathsScore.Counted(maths.Questions).Any(q => q.IsRight is null)) throw SchoolException.Conflict("Dites d'abord si chaque question est juste ou fausse.");
+    }
+
     private static CopyGrading Prepare(Submission copy, List<SubmissionPage> pages)
     {
-        var key = AnswerKey.Parse(copy.Assignment!.ReferenceText);
-        if (key.Count == 0) throw SchoolException.Conflict("Ajoutez d'abord les réponses attendues au devoir, une question par ligne : « 2a) 18/3 = 6 ».");
-        var maths = MathsGrader.Grade(pages.Select(p => (p.Id, p.Reading!.Lines)), key, copy.Assignment.AreStarsOptional);
-        if (!MathsScore.Counted(maths.Questions).Any()) throw SchoolException.Conflict("Toutes les questions ont une étoile : décochez « facultatives » dans le devoir pour les compter.");
+        var sheets = Worksheet.Parse(copy.Assignment!.ReferenceText);
+        if (sheets.Count == 0) throw SchoolException.Conflict("Ajoutez d'abord les réponses attendues au devoir, une question par ligne : « 2a) 18/3 = 6 ».");
+        var lines = ReadLines(pages);
+        var choice = WorksheetSearch.Find(sheets, [.. pages.SelectMany(p => WorksheetSearch.Calculations(p.Reading!.Lines))], lines);
         var grading = new CopyGrading { SubmissionId = copy.Id, Details = "" };
-        Write(grading, maths);
+        Write(grading, Grade(copy.Assignment, lines, choice));
         return grading;
+    }
+
+    private static IReadOnlyList<CopyLine> ReadLines(List<SubmissionPage> pages) => CopyLine.Read(pages.Select(p => (p.Id, p.Reading!.Lines)));
+
+    private static GradedMaths Grade(Assignment assignment, IReadOnlyList<CopyLine> lines, WorksheetChoice choice)
+    {
+        var maths = MathsGrader.Grade(lines, choice.Sheet.Questions, assignment.AreStarsOptional) with { Sheet = choice.Sheet.Name, IsSheetSure = choice.IsSure };
+        return MathsScore.Counted(maths.Questions).Any()
+            ? maths
+            : throw SchoolException.Conflict("Toutes les questions ont une étoile : décochez « facultatives » dans le devoir pour les compter.");
     }
 
     private static void Write(CopyGrading grading, GradedMaths maths)
@@ -70,6 +96,7 @@ public sealed class MathsGradingService(AppDbContext db, CopyGradings gradings)
     private static MathsGradingDto ToDto(CopyGrading grading, Assignment assignment)
     {
         var maths = GradedMaths.Parse(grading.Details);
-        return new(maths.Questions, maths.Outside, grading.Points, grading.Length, grading.HasCareBonus, CopyGradings.Score(assignment, grading.Points, grading.Length, grading.HasCareBonus), assignment.MaxScore, grading.IsApproved);
+        return new(maths.Questions, maths.Outside, grading.Points, grading.Length, grading.HasCareBonus, CopyGradings.Score(assignment, grading.Points, grading.Length, grading.HasCareBonus), assignment.MaxScore, grading.IsApproved,
+            maths.Sheet, maths.IsSheetSure, [.. Worksheet.Parse(assignment.ReferenceText).Select(sheet => sheet.Name).OfType<string>()]);
     }
 }

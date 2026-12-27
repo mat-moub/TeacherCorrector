@@ -65,7 +65,7 @@ export function AssignmentPage() {
         <p className="max-w-prose py-2 whitespace-pre-wrap">{referenceText || 'Pas encore renseigné. Choisissez « Modifier » pour l’ajouter.'}</p>
         {maths && questions.length > 0 && <Questions questions={questions} areStarsOptional={areStarsOptional} />}
       </details>
-      {questions.some(q => q.isDoubtful) && <p className="mb-8 rounded-md bg-margin-soft px-4 py-3 text-alert">Vérifiez la réponse attendue de {questions.filter(q => q.isDoubtful).map(q => q.label).join(', ')} : elle ne correspond pas au calcul.</p>}
+      {questions.some(q => q.isDoubtful) && <p className="mb-8 rounded-md bg-margin-soft px-4 py-3 text-alert">Vérifiez la réponse attendue de {questions.filter(q => q.isDoubtful).map(q => q.sheet ? `${q.label} (fiche ${q.sheet})` : q.label).join(', ')} : elle ne correspond pas au calcul.</p>}
       {!canGrade && photographed > 0 && (
         <div className="mb-8 flex flex-wrap items-center gap-x-4 gap-y-2">
           <p>{maths ? 'Il manque les réponses attendues' : 'Il manque le texte dicté'} pour corriger les copies.</p>
@@ -111,12 +111,18 @@ export function AssignmentPage() {
 
 /** What the application understood of the expected answers. */
 function Questions({ questions, areStarsOptional }: { questions: Question[]; areStarsOptional: boolean }) {
+  const sheets = [...new Set(questions.map(q => q.sheet))]
   return (
-    <p className="border-t border-rule py-2 text-pencil">
-      {count(questions.length, 'question')} à corriger : {questions.map(q => `${q.label}${q.isStarred ? '\u00a0★' : ''}`).join(', ')}.
-      {areStarsOptional && questions.some(q => q.isStarred) && ' Celles avec une étoile sont facultatives.'}
-    </p>
+    <div className="border-t border-rule py-2 text-pencil">
+      {sheets.map(sheet => <SheetQuestions key={sheet} sheet={sheet} questions={questions.filter(q => q.sheet === sheet)} />)}
+      {sheets.length > 1 && <p>Chaque copie est corrigée avec la fiche dont elle reprend les calculs.</p>}
+      {areStarsOptional && questions.some(q => q.isStarred) && <p>Celles avec une étoile sont facultatives.</p>}
+    </div>
   )
+}
+
+function SheetQuestions({ sheet, questions }: { sheet: string | null; questions: Question[] }) {
+  return <p>{sheet && <b>Fiche {sheet} : </b>}{count(questions.length, 'question')} à corriger : {questions.map(q => `${q.label}${q.isStarred ? '\u00a0★' : ''}`).join(', ')}.</p>
 }
 
 interface Viewing { copyId: number; name: string; pageIds: number[]; page: number }

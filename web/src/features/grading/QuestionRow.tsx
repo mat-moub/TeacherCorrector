@@ -10,6 +10,15 @@ const notes: Partial<Record<AnswerFinding, string>> = {
   OtherForm: 'Bonne valeur, écrite autrement',
   WrongStep: 'Bonne réponse, mais une étape est fausse',
   Unclear: 'Réponse à lire vous-même',
+  Unnumbered: 'Réponse sans numéro : est-ce bien celle de cette question ?',
+}
+
+/** What to look at before deciding, when an answer may be somewhere else. */
+function noteOf({ finding, isRight, writtenBeside, expectedBeside }: GradedQuestion) {
+  if (expectedBeside) return `C’est la réponse attendue en ${expectedBeside} : est-elle au bon endroit ?`
+  if (writtenBeside) return `Peut-être écrite à côté de ${writtenBeside}`
+  if (finding === 'NotFound' && isRight === null) return 'Pas trouvée, mais une partie de la copie n’est pas corrigée : voyez sous les questions'
+  return notes[finding]
 }
 
 interface Props {
@@ -23,7 +32,8 @@ interface Props {
 
 /** The answer of the pupil next to the expected one, and whether it is right. */
 export function QuestionRow({ question, selected, locked, onLook, onDecide }: Props) {
-  const { label, isStarred, isOptional, expected, written, finding, isRight } = question
+  const { label, isStarred, isOptional, expected, written, isRight } = question
+  const note = noteOf(question)
   const ref = useInSight(selected)
   return (
     <li className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-rule py-2 ${isRight === null && !isOptional ? '-mx-2 rounded bg-margin-soft px-2' : ''}`}>
@@ -34,7 +44,7 @@ export function QuestionRow({ question, selected, locked, onLook, onDecide }: Pr
           <span className="whitespace-pre-line">{written ?? '…'}</span>
         </span>
         {isRight !== true && <span className="block text-sm">Attendu : <b className="font-school text-base">{expected}</b></span>}
-        {notes[finding] && <span className={`block text-sm font-semibold ${isRight === null ? 'text-alert' : 'text-pencil'}`}>{notes[finding]}</span>}
+        {note && <span className={`block text-sm font-semibold ${isRight === null ? 'text-alert' : 'text-pencil'}`}>{note}</span>}
         {isOptional && <span className="block text-sm text-pencil">Facultative : ne compte pas dans la note</span>}
       </button>
       <fieldset disabled={locked} className="flex gap-1">
