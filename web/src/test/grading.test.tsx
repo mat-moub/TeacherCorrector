@@ -86,6 +86,14 @@ it('shows the score before the kinds of mistakes, then saves what the teacher ch
   ])
 })
 
+it('gives a copy the room of a large screen, and keeps the lists narrow', async () => {
+  open(async () => json(proposal('Spelling')))
+  await screen.findByText('13,3 / 20')
+  expect(screen.getByRole('main')).not.toHaveClass('max-w-5xl')
+  await userEvent.click(screen.getByRole('link', { name: 'Retour au devoir' }))
+  expect(screen.getByRole('main')).toHaveClass('max-w-5xl')
+})
+
 it('changes the kind of a mistake with one tap on its letter', async () => {
   const saved = open(async () => json(proposal('Spelling')))
   await userEvent.click(await screen.findByRole('button', { name: /^« cha ».*Orthographe/ }))

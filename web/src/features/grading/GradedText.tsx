@@ -17,7 +17,7 @@ export function GradedText({ words, selected, canReread, onSelect }: Props) {
   // A word has no other identity than its place, which only changes when the reading is corrected.
   const placed = words.map((word, position) => ({ word, position }))
   return (
-    <p className="flex flex-wrap items-start gap-x-1.5 gap-y-2 font-school text-lg">
+    <p className="flex flex-wrap items-start gap-x-1.5 gap-y-2 font-school text-lg 2xl:text-xl">
       {placed.map(({ word, position }) => word.mistake || (canReread && word.reading?.isUncertain)
         ? <WordButton key={position} word={word} selected={position === selected} onSelect={() => onSelect(position)} />
         : <span key={position} className={`py-1 ${word.isWithinLength ? '' : 'text-pencil'}`}>{word.written}</span>)}
