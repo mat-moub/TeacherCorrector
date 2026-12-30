@@ -95,7 +95,7 @@ export function PageText({ pageId, read, original, canLeaveDoubts, onLook, onApp
 function SetAsideWord({ word, onPutBack }: { word: Word; onPutBack: () => void }) {
   return (
     <button type="button" aria-label={`Remettre « ${word.text} » dans le texte`} onClick={onPutBack}
-      className="min-h-10 rounded px-1.5 font-school text-lg text-pencil line-through hover:bg-blotter">
+      className="min-h-10 rounded px-1.5 font-school text-lg 2xl:text-xl text-pencil line-through hover:bg-blotter">
       {word.text}
     </button>
   )
@@ -108,7 +108,7 @@ function WordButton({ word, selected, onSelect }: { word: Word; selected: boolea
     : { look: `hover:bg-blotter ${word.wasDoubtful ? uncertainClass : ''}`, note: word.wasDoubtful ? ', déjà vérifié' : '' }
   return (
     <button ref={ref} type="button" aria-pressed={selected} aria-label={word.text + note} onClick={onSelect}
-      className={`min-h-10 rounded px-1.5 font-school text-lg ${inSightClass} ${look} ${selected ? 'ring-2 ring-ink' : ''}`}>
+      className={`min-h-10 rounded px-1.5 font-school text-lg 2xl:text-xl ${inSightClass} ${look} ${selected ? 'ring-2 ring-ink' : ''}`}>
       {word.text}
     </button>
   )

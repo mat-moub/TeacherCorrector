@@ -40,7 +40,7 @@ export function QuestionRow({ question, selected, locked, onLook, onDecide }: Pr
     <li className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-rule py-2 ${isRight === null && !isOptional ? '-mx-2 rounded bg-margin-soft px-2' : ''}`}>
       <button ref={ref} type="button" aria-pressed={selected} onClick={onLook} disabled={!question.spot}
         className={`min-h-11 min-w-0 flex-1 basis-56 rounded px-1 text-left enabled:hover:bg-blotter ${inSightClass} ${selected ? 'ring-2 ring-ink' : ''}`}>
-        <span className="font-school text-lg">
+        <span className="font-school text-lg 2xl:text-xl">
           <b>{label}</b>{isStarred && <><Star size={14} weight="fill" aria-hidden className="ml-1 inline" /><span className="sr-only"> avec une étoile</span></>}{' '}
           <span className="whitespace-pre-line">{written ?? '…'}</span>
         </span>
